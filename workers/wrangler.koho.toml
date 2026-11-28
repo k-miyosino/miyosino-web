@@ -12,14 +12,13 @@ account_id = "e6544c934cee9bfb0cdfc5b155ce8aeb"
 # wrangler secret put KINTONE_APP_ID_PLACES --config wrangler.koho.toml   （入れない。周辺施設は Places API で自動で入れるので、リンク集に出さない。KOHO.md 4-1）
 # --- 段階 2: 言葉で頼むと PR ができる（KOHO.md 5 章） ---
 # wrangler secret put KOHO_GITHUB_TOKEN --config wrangler.koho.toml      （このリポジトリだけの fine-grained トークン。Contents・Pull requests の読み書き）
-# D1 は次のコマンドで作り、表示された database_id を下に書く。テーブルは migrations/koho
-#   npx wrangler d1 create miyosino-koho
+# D1 は作成済み（npx wrangler d1 create miyosino-koho）。テーブルは migrations/koho を次のコマンドで適用する
 #   npx wrangler d1 migrations apply miyosino-koho --remote --config wrangler.koho.toml
 
 [[d1_databases]]
 binding = "KOHO_DB"
 database_name = "miyosino-koho"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "199276c9-6fde-4f2e-8e8f-9943123fa762"
 migrations_dir = "migrations/koho"
 
 [vars]
