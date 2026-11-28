@@ -5,13 +5,29 @@
  * 設計と設定の手順は KOHO.md。
  *
  * エンドポイント（すべて Authorization: Bearer <JWT> が必要）:
- * - GET /koho/links  リンク集（kintone のアプリ・microCMS・「ここで直す」の早見表）
+ * - GET  /koho/links     リンク集（kintone のアプリ・microCMS・「ここで直す」の早見表）
+ * - GET  /koho/requests  「言葉で頼む」の依頼と状態、今月の件数（段階 2）
+ * - POST /koho/requests  依頼する（月の上限まで。D1 に記録し、GitHub の repository_dispatch で Action に渡す）
  *
- * 段階 1 では kintone・microCMS には問い合わせない（リンクを作って返すだけ）。
+ * kintone・microCMS には問い合わせない（リンクを作って返すだけ）。
+ * D1: KOHO_DB（miyosino-koho）。GitHub: KOHO_GITHUB_TOKEN（このリポジトリだけの fine-grained トークン）
  */
 
 import { corsHeaders, jsonResponse } from './_cors';
 import { JWTPayload, verifyJWT } from './_jwt';
+import {
+  GitHubPull,
+  KOHO_PAGES,
+  KohoRequestRow,
+  dispatchPayload,
+  isFinal,
+  jstMonth,
+  monthlyLimit,
+  parseKohoRequest,
+  requestBranch,
+  statusFromPull,
+  toView,
+} from './_koho-requests';
 import {
   KOHO_GUIDE,
   KohoCatalogEnv,
@@ -21,6 +37,151 @@ import {
 
 interface Env extends KohoCatalogEnv {
   JWT_SECRET: string;
+  /** 「言葉で頼む」の依頼の記録（段階 2。なければ依頼の機能だけ使えない） */
+  KOHO_DB?: D1Database;
+  /** repository_dispatch を送り、PR の状態を読むトークン */
+  KOHO_GITHUB_TOKEN?: string;
+  /** 'owner/repo'（wrangler.koho.toml の vars） */
+  KOHO_GITHUB_REPO?: string;
+  /** 月の上限件数（wrangler.koho.toml の vars。既定 20） */
+  KOHO_MONTHLY_LIMIT?: string;
+}
+
+// 依頼（POST /koho/requests）があるので、プリフライトで POST を許す
+const METHODS = 'GET, POST, OPTIONS';
+const REPO_PATTERN = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
+// 一度に状態を問い合わせる依頼の数（GitHub API の回数を抑える）
+const MAX_STATUS_LOOKUPS = 10;
+
+interface RequestsConfig {
+  db: D1Database;
+  token: string;
+  repo: string;
+}
+
+function requestsConfig(env: Env): RequestsConfig | null {
+  const repo = env.KOHO_GITHUB_REPO ?? '';
+  if (!env.KOHO_DB || !env.KOHO_GITHUB_TOKEN || !REPO_PATTERN.test(repo)) return null;
+  return { db: env.KOHO_DB, token: env.KOHO_GITHUB_TOKEN, repo };
+}
+
+function github(config: RequestsConfig, path: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(`https://api.github.com/repos/${config.repo}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${config.token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'miyosino-koho',
+      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+    },
+  });
+}
+
+async function countThisMonth(db: D1Database, month: string): Promise<number> {
+  const row = await db
+    .prepare("SELECT COUNT(*) AS n FROM koho_requests WHERE month = ? AND status != 'failed'")
+    .bind(month)
+    .first<{ n: number }>();
+  return Number(row?.n ?? 0);
+}
+
+/** PR ができたか・マージされたかを GitHub に問い合わせ、変わっていれば記録を直す */
+async function refreshStatuses(config: RequestsConfig, rows: KohoRequestRow[]): Promise<void> {
+  const owner = config.repo.split('/')[0];
+  const targets = rows.filter((r) => !isFinal(r.status)).slice(0, MAX_STATUS_LOOKUPS);
+  await Promise.all(
+    targets.map(async (row) => {
+      const head = encodeURIComponent(`${owner}:${requestBranch(row.id)}`);
+      const response = await github(config, `/pulls?state=all&head=${head}`);
+      if (!response.ok) {
+        console.error('[Koho] Failed to read pull requests:', response.status);
+        return;
+      }
+      const pulls = (await response.json()) as GitHubPull[];
+      const pull = Array.isArray(pulls) ? pulls[0] : undefined;
+      const status = statusFromPull(pull);
+      if (status === row.status && (pull?.html_url ?? null) === row.pr_url) return;
+      row.status = status;
+      row.pr_number = pull?.number ?? null;
+      row.pr_url = pull?.html_url ?? null;
+      await config.db
+        .prepare('UPDATE koho_requests SET status = ?, pr_number = ?, pr_url = ? WHERE id = ?')
+        .bind(row.status, row.pr_number, row.pr_url, row.id)
+        .run();
+    })
+  );
+}
+
+async function handleListRequests(config: RequestsConfig, env: Env, origin?: string): Promise<Response> {
+  const now = new Date();
+  const month = jstMonth(now);
+  const { results } = await config.db
+    .prepare(
+      'SELECT id, month, page, body, requested_by_name, created_at, status, pr_number, pr_url FROM koho_requests ORDER BY id DESC LIMIT 30'
+    )
+    .all<KohoRequestRow>();
+  const rows = results ?? [];
+  await refreshStatuses(config, rows);
+  return jsonResponse(
+    {
+      month,
+      used: await countThisMonth(config.db, month),
+      limit: monthlyLimit(env.KOHO_MONTHLY_LIMIT),
+      pages: KOHO_PAGES.map(({ key, name }) => ({ key, name })),
+      requests: rows.map((r) => toView(r, now)),
+    },
+    200,
+    origin
+  );
+}
+
+async function handleCreateRequest(
+  request: Request,
+  config: RequestsConfig,
+  env: Env,
+  payload: JWTPayload,
+  origin?: string
+): Promise<Response> {
+  const parsed = parseKohoRequest(await request.json().catch(() => null));
+  if (!parsed.ok) return jsonResponse({ error: 'invalid', messages: parsed.errors }, 400, origin);
+
+  const month = jstMonth(new Date());
+  const limit = monthlyLimit(env.KOHO_MONTHLY_LIMIT);
+  if ((await countThisMonth(config.db, month)) >= limit) {
+    return jsonResponse(
+      { error: 'limit', messages: [`今月の依頼は ${limit} 件までです。来月になったら、また頼めます`] },
+      429,
+      origin
+    );
+  }
+
+  const inserted = await config.db
+    .prepare(
+      'INSERT INTO koho_requests (month, page, body, requested_by, requested_by_name) VALUES (?, ?, ?, ?, ?) RETURNING id'
+    )
+    .bind(month, parsed.value.page, parsed.value.body, payload.sub, payload.name)
+    .first<{ id: number }>();
+  const id = Number(inserted?.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return jsonResponse({ error: 'Internal server error' }, 500, origin);
+  }
+
+  const dispatched = await github(config, '/dispatches', {
+    method: 'POST',
+    body: JSON.stringify(dispatchPayload(id, parsed.value)),
+  });
+  if (!dispatched.ok) {
+    // 本文は個人情報を含みうるのでログに出さない
+    console.error('[Koho] repository_dispatch failed:', dispatched.status);
+    await config.db.prepare("UPDATE koho_requests SET status = 'failed' WHERE id = ?").bind(id).run();
+    return jsonResponse(
+      { error: 'dispatch_failed', messages: ['依頼を GitHub に渡せませんでした。時間をおいて、もう一度送ってください'] },
+      502,
+      origin
+    );
+  }
+  return jsonResponse({ id }, 201, origin);
 }
 
 // 利用者を識別できなかったときの sub（auth.ts と同じ）
@@ -52,7 +213,7 @@ export default {
     const origin = request.headers.get('Origin') || undefined;
 
     if (request.method === 'OPTIONS') {
-      return new Response(null, { headers: corsHeaders(origin) });
+      return new Response(null, { headers: corsHeaders(origin, METHODS) });
     }
     if (!env.JWT_SECRET || !env.KINTONE_DOMAIN) {
       console.error('[Koho] Required environment variables are not set');
@@ -75,6 +236,16 @@ export default {
         200,
         origin
       );
+    }
+    if (path === '/koho/requests' && (request.method === 'GET' || request.method === 'POST')) {
+      const config = requestsConfig(env);
+      if (!config) {
+        console.error('[Koho] KOHO_DB, KOHO_GITHUB_TOKEN or KOHO_GITHUB_REPO is not set');
+        return jsonResponse({ error: 'not_configured' }, 503, origin);
+      }
+      return request.method === 'GET'
+        ? handleListRequests(config, env, origin)
+        : handleCreateRequest(request, config, env, auth, origin);
     }
     return jsonResponse({ error: 'Not found' }, 404, origin);
   },

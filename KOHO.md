@@ -136,18 +136,33 @@
 - **マージは必ず人が行う**（決定済み。レビューとマージはシステム管理者）。自動ではマージしない。依頼の文章によっては思わぬ所まで直すことがあるため
 - **直してよい範囲を絞る**: 表示の文言・画像の差し替えなど、ページの中身だけ。Worker・認証・設定のファイルは触らないよう、Action の指示と、PR の変更ファイルの確認（範囲外のファイルが入っていたら PR に印を付ける）の両方で守る
 - **リポジトリは公開されている**: PR と依頼の本文はだれでも見られる。広報ページで「個人情報は書かない」と案内する。依頼した人の名前は PR には書かず、D1 の記録にだけ残す
-- **回数の上限**: AI の利用料は依頼の回数で決まるので、1 日あたりの依頼の上限を決める（10 章）
+- **回数の上限**: AI の利用料は依頼の回数で決まるので、依頼は月 20 件までにする（決定済み。日本時間の月で数え、GitHub に渡せなかった依頼は数えない）
 - **確かめやすくする**: PR に、直す前と直したあとの画面のスクリーンショットを付ける（Action の中で画面を開いて撮る）。システム管理者が画面の変化を見てレビューできるように
 - **CLAUDE.md の決まりを守る**: Action の中の Claude もこのリポジトリの `CLAUDE.md` に従う（型チェック・ESLint・テストを通してから PR にする）
 
-### 5-3. 必要なもの
+### 5-3. 作ったもの（2026-11）
 
-| もの | どこに | 備考 |
+| 部品 | ファイル | すること |
 |---|---|---|
-| GitHub の書き込み用トークン（repository_dispatch を送る） | `miyosino-koho` のシークレット | このリポジトリだけ、必要な権限だけの fine-grained トークン |
-| Anthropic の API キー | GitHub Secrets | Action が使う。チャットボットのキーとは分けて、利用料を分けて見られるようにする |
-| D1 `miyosino-koho` | Cloudflare | 依頼の記録 |
-| `.github/workflows/koho-edit.yml` | リポジトリ | 作るときに claude-code-action の今の使い方を確かめて書く |
+| 依頼の画面 | `src/components/member/koho/KohoRequestSection.tsx` | 広報ページの「ページの文章を言葉で頼む」。ページを選んで書く → 確認 → 頼む。今月の件数・これまでの依頼と状態（受付／PR ができた／マージ済み／取りやめ）・PR へのリンクを出す。受付から 1 時間たっても PR がなければ「システム管理者に確かめてもらってください」と出す |
+| 受付 | `workers/api/koho.ts`・`_koho-requests.ts` | `GET /koho/requests`（依頼と状態・今月の件数）、`POST /koho/requests`（月の上限まで受け付け、D1 に記録し、repository_dispatch `koho-edit` を送る）。状態はブランチ `koho/request-<依頼番号>` の PR を GitHub に問い合わせて決め、D1 に残す。依頼した人の名前は GitHub に渡さない |
+| 記録 | `workers/migrations/koho/0001_create_koho_requests.sql` | D1 `miyosino-koho` の `koho_requests` |
+| 直す | `.github/workflows/koho-edit.yml` | Claude（claude-code-action、`--model claude-opus-5-5`・`--max-turns 40`）がソースを直す。使えるのはファイルの読み書きと、型チェック・ESLint・テストだけ（push・PR はさせない。読み取りだけの GITHUB_TOKEN を渡す） |
+| サブエージェント | `.claude/agents/koho-finder.md`（Haiku）・`koho-checker.md`（Sonnet） | 直す場所探しと、直したあとの型チェック・ESLint・テスト。中心の Opus は依頼を読んで直すことと説明に集中し、読むだけ・動かすだけの仕事を安いモデルに任せて利用料を抑える |
+| 範囲の確かめ | `.github/koho/check-paths.sh` | 変わったファイルを、直してよい範囲（公開ページの中身・画像・定数）の中と外に分ける。範囲の外があれば PR を下書きにし、ファイルを PR に書く |
+| PR | `.github/koho/open-pr.sh` | ブランチ `koho/request-<依頼番号>` に積み、develop 向けの PR（ラベル「広報の依頼」）を作る。PR の説明は、依頼の本文と Claude が書いた `.koho-summary.md`。変更がなければ PR は作らない |
+
+まだできないこと: 画像の差し替え（画像のファイルを依頼に付けられない）、直す前と後のスクリーンショット（ビルドに本番の環境変数が要るため）。
+
+### 5-4. 使い始める準備
+
+1. **D1 を作る**（`workers/` で）: `npx wrangler d1 create miyosino-koho` を実行し、表示された `database_id` を `wrangler.koho.toml` の `REPLACE_WITH_D1_DATABASE_ID` と入れ替える（この入れ替えが済むまで、main にマージすると koho Worker のデプロイが失敗する）。続けて `npx wrangler d1 migrations apply miyosino-koho --remote --config wrangler.koho.toml`
+2. **GitHub のトークン**: このリポジトリだけの fine-grained トークンを作る（Contents と Pull requests の読み書き。Metadata の読み取りは自動で付く）。同じトークンを次の 2 か所に入れる
+   - koho Worker: `npx wrangler secret put KOHO_GITHUB_TOKEN --config wrangler.koho.toml`（repository_dispatch を送り、PR の状態を読む）
+   - GitHub Secrets の `KOHO_PR_TOKEN`（Action が push と PR に使う。GITHUB_TOKEN で作った PR では Test Frontend などが動かないため）
+3. **Anthropic の API キー**: Claude Console で、チャットボットと同じ組織に「広報」のワークスペースを作り、その中で API キーを作って GitHub Secrets の `KOHO_ANTHROPIC_API_KEY` に入れる。請求はチャットボットと 1 つのまま、利用料はワークスペースごとに分けて見られる。Console の「Spend limits」で、広報のワークスペースに月の上限金額も決めておく（件数の上限と合わせて二重の歯止めにする）
+4. 月の上限件数は `wrangler.koho.toml` の `KOHO_MONTHLY_LIMIT`（20）。変えるときはここを直して main に出す
+5. 広報委員のアカウントで、試しに 1 件頼む → Actions の「Koho Edit」が動き、PR ができることを確かめる
 
 ## 6. 段階 3: よく使う情報の入力画面
 
@@ -168,10 +183,7 @@
 
 ### 決めてほしいこと
 
-段階 2 を作り始める前に:
-
-1. **1 日あたりの依頼の上限**
-2. **Anthropic の API キー**: チャットボットとは分けて作ってよいか
+いまはない。
 
 ### 決まったこと
 
@@ -185,3 +197,6 @@
 | 2026-11 | 判定用のアプリの名前を「広報委員判定」「事務員判定」にする（コードはアプリ ID だけを見るので、名前を変えても動きは変わらない） | 3 章 |
 | 2026-11 | 「広報」グループには、リンク集の kintone のアプリ（お知らせなど）の追加・編集の権限がある | 4-1 |
 | 2026-11 | 周辺施設はリンク集に出さない（Places API で毎月自動で入れるので、広報委員は手で書かない）。koho Worker に `KINTONE_APP_ID_PLACES` を入れない | 4-1 |
+| 2026-11 | 「言葉で頼む」の依頼の上限は、1 日ではなく月で数え、月 20 件まで | 5-2 |
+| 2026-11 | Anthropic の API キーは、チャットボットと同じ組織の「広報」ワークスペースで作る（請求は 1 つのまま、利用料を分けて見る。ワークスペースに月の上限金額も決める） | 5-4 |
+| 2026-11 | 依頼を直す Claude は Opus を中心にし、場所探し（Haiku）と確かめ（Sonnet）をサブエージェントに任せて利用料を抑える | 5-3 |
