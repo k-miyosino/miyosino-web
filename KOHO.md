@@ -156,7 +156,7 @@
 
 ### 5-4. 使い始める準備
 
-1. **D1 を作る**（`workers/` で）: `npx wrangler d1 create miyosino-koho` を実行し、表示された `database_id` を `wrangler.koho.toml` の `REPLACE_WITH_D1_DATABASE_ID` と入れ替える（この入れ替えが済むまで、main にマージすると koho Worker のデプロイが失敗する）。続けて `npx wrangler d1 migrations apply miyosino-koho --remote --config wrangler.koho.toml`
+1. **D1 のテーブルを作る**（`workers/` で）: D1 `miyosino-koho` は作成済みで、`database_id` も `wrangler.koho.toml` に書いてある（2026-11）。残りはテーブルを作るだけ: `npx wrangler d1 migrations apply miyosino-koho --remote --config wrangler.koho.toml`
 2. **GitHub のトークン**: このリポジトリだけの fine-grained トークンを作る（Contents と Pull requests の読み書き。Metadata の読み取りは自動で付く）。同じトークンを次の 2 か所に入れる
    - koho Worker: `npx wrangler secret put KOHO_GITHUB_TOKEN --config wrangler.koho.toml`（repository_dispatch を送り、PR の状態を読む）
    - GitHub Secrets の `KOHO_PR_TOKEN`（Action が push と PR に使う。GITHUB_TOKEN で作った PR では Test Frontend などが動かないため）
