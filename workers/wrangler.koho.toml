@@ -19,7 +19,7 @@ account_id = "e6544c934cee9bfb0cdfc5b155ce8aeb"
 [[d1_databases]]
 binding = "KOHO_DB"
 database_name = "miyosino-koho"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "199276c9-6fde-4f2e-8e8f-9943123fa762"
 migrations_dir = "migrations/koho"
 
 [vars]
