@@ -32,7 +32,7 @@ body_file=$(mktemp)
   echo
   printf '%s\n' "$REQ_BODY" | sed 's/^/> /'
   echo
-  if [ -n "${OUTSIDE:-}" ]; then
+  if [[ -n "${OUTSIDE:-}" ]]; then
     echo "### ⚠ 直してよい範囲の外のファイルが変わっています"
     echo
     echo "次のファイルは、広報の依頼で直してよい範囲（公開ページの中身・画像・定数）の外です。この PR は下書きにしています。変更が依頼に必要かを確かめてください。"
@@ -42,7 +42,7 @@ body_file=$(mktemp)
   fi
   echo "### Claude の説明"
   echo
-  if [ -s .koho-summary.md ]; then
+  if [[ -s .koho-summary.md ]]; then
     cat .koho-summary.md
   else
     echo "（説明はありません）"
@@ -58,7 +58,7 @@ body_file=$(mktemp)
 
 gh label create "$label" --color "1d7a5f" --description "広報ページの「言葉で頼む」から作られた PR" 2>/dev/null || true
 draft=()
-if [ -n "${OUTSIDE:-}" ]; then
+if [[ -n "${OUTSIDE:-}" ]]; then
   draft=(--draft)
 fi
 gh pr create --base develop --head "$branch" \

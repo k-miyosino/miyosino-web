@@ -43,7 +43,7 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Claude が直す
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@9f8ede8e419ef9c96137a6e6da7e943d25a08412 # v1.0.292
         with:
           anthropic_api_key: ${{ secrets.KOHO_ANTHROPIC_API_KEY }}
           # Claude には読み取りだけの GITHUB_TOKEN を渡す（push・PR は次の手順が行う）

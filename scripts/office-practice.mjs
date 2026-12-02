@@ -277,9 +277,13 @@ async function handleKohoRequests(req, res, path) {
   const errors = [];
   if (!page) errors.push('直すページを選んでください');
   if (body.length < 10) errors.push('どこを、どう直すかを 10 文字以上で書いてください');
-  if (errors.length > 0) return send(res, 400, { error: 'invalid', messages: errors }) || true;
+  if (errors.length > 0) {
+    send(res, 400, { error: 'invalid', messages: errors });
+    return true;
+  }
   if (kohoRequests.length >= KOHO_LIMIT) {
-    return send(res, 429, { error: 'limit', messages: [`今月の依頼は ${KOHO_LIMIT} 件までです`] }) || true;
+    send(res, 429, { error: 'limit', messages: [`今月の依頼は ${KOHO_LIMIT} 件までです`] });
+    return true;
   }
   const id = kohoRequests.length + 1;
   kohoRequests.push({

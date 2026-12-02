@@ -10,7 +10,7 @@ ALLOWED='^(src/app/(page\.tsx|features/|community/|facilities/|surrounding/|acce
 # Claude が書く作業メモ（PR の説明に使う）は、変更に数えない
 changed_files=$(git status --porcelain --untracked-files=all | sed -E 's/^.{3}//; s/^.* -> //' | grep -v '^\.koho-summary\.md$' || true)
 
-if [ -z "$changed_files" ]; then
+if [[ -z "$changed_files" ]]; then
   echo "changed=false" >> "$GITHUB_OUTPUT"
   echo "outside=" >> "$GITHUB_OUTPUT"
   exit 0
@@ -21,7 +21,7 @@ echo "changed=true" >> "$GITHUB_OUTPUT"
 echo "outside=$(printf '%s' "$outside" | paste -sd ',' - | sed 's/,/, /g')" >> "$GITHUB_OUTPUT"
 echo "変更したファイル:"
 printf '%s\n' "$changed_files"
-if [ -n "$outside" ]; then
+if [[ -n "$outside" ]]; then
   echo "範囲の外のファイル:"
   printf '%s\n' "$outside"
 fi
