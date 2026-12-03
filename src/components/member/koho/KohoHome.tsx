@@ -7,6 +7,7 @@ import {
   fetchKohoLinks,
 } from '@/repositories/koho/kohoRepository';
 import { KohoGuideRow, KohoLinks } from '@/types/koho';
+import KohoRequestSection from './KohoRequestSection';
 
 const EDIT_IN_STYLE: Record<KohoGuideRow['editIn'], string> = {
   kintone: 'bg-blue-100 text-blue-900',
@@ -15,8 +16,8 @@ const EDIT_IN_STYLE: Record<KohoGuideRow['editIn'], string> = {
 };
 
 /**
- * 広報ページ（段階 1。KOHO.md 4 章）。
- * kintone の各アプリ・microCMS へのリンクと、「この部分はここで直す」の早見表を並べる。
+ * 広報ページ（KOHO.md 4・5 章）。
+ * kintone の各アプリ・microCMS へのリンクと、「この部分はここで直す」の早見表、ページの文章を言葉で頼む欄を並べる。
  * リンクの中身は koho Worker が広報委員にだけ返す
  */
 export default function KohoHome() {
@@ -170,12 +171,7 @@ export default function KohoHome() {
         </div>
       </section>
 
-      <section className="flex flex-col gap-2 bg-gray-100 rounded-2xl p-6">
-        <h2 className="text-xl font-bold">ページの文章を直したいとき</h2>
-        <p className="text-base text-gray-700">
-          アクセスの説明や団地の紹介など、ページの文章そのものを直すときは、いまはシステム管理者に頼んでください。言葉で頼むと直せるしくみは準備中です。
-        </p>
-      </section>
+      <KohoRequestSection />
     </div>
   );
 }

@@ -146,7 +146,7 @@ export const KOHO_GUIDE: KohoGuideRow[] = [
   {
     area: '「コミュニティ」のページのいちばん上の見出しと説明文',
     editIn: 'ソース',
-    target: 'いまはシステム管理者に頼む（言葉で頼むと直せるしくみは準備中）',
+    target: '広報ページの「ページの文章を言葉で頼む」から頼む',
   },
   { area: '共有施設・サービスのページ', editIn: 'microCMS', target: '共有施設・サービス' },
   { area: '「特徴」のページの季節の写真', editIn: 'microCMS', target: '季節の写真' },
@@ -154,6 +154,6 @@ export const KOHO_GUIDE: KohoGuideRow[] = [
   {
     area: '各ページの文章（アクセスの説明・団地の紹介など）',
     editIn: 'ソース',
-    target: 'いまはシステム管理者に頼む（言葉で頼むと直せるしくみは準備中）',
+    target: '広報ページの「ページの文章を言葉で頼む」から頼む',
   },
 ];
