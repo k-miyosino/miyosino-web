@@ -246,6 +246,62 @@ function handleCommon(req, res, url, path) {
 }
 
 /** 広報ページの API（workers/api/koho.ts と同じ形。リンク先は練習用の仮のもの）。扱ったら true */
+// ---- 広報ページの「言葉で頼む」（練習用。GitHub には送らない。止めると消える） ----
+
+const KOHO_PAGES = [
+  { key: 'home', name: 'トップ' },
+  { key: 'features', name: '特徴' },
+  { key: 'community', name: 'コミュニティ' },
+  { key: 'access', name: 'アクセス' },
+];
+const KOHO_LIMIT = 20;
+const kohoRequests = [];
+
+/** 「言葉で頼む」の API（workers/api/koho.ts の /koho/requests と同じ形）。扱ったら true */
+async function handleKohoRequests(req, res, path) {
+  if (path !== '/koho/requests') return false;
+  if (req.method === 'GET') {
+    send(res, 200, {
+      month: todayJst().slice(0, 7),
+      used: kohoRequests.length,
+      limit: KOHO_LIMIT,
+      pages: KOHO_PAGES,
+      requests: [...kohoRequests].reverse(),
+    });
+    return true;
+  }
+  if (req.method !== 'POST') return false;
+  const input = (await readBody(req)) ?? {};
+  const page = KOHO_PAGES.find((p) => p.key === input.page);
+  const body = String(input.body ?? '').trim();
+  const errors = [];
+  if (!page) errors.push('直すページを選んでください');
+  if (body.length < 10) errors.push('どこを、どう直すかを 10 文字以上で書いてください');
+  if (errors.length > 0) {
+    send(res, 400, { error: 'invalid', messages: errors });
+    return true;
+  }
+  if (kohoRequests.length >= KOHO_LIMIT) {
+    send(res, 429, { error: 'limit', messages: [`今月の依頼は ${KOHO_LIMIT} 件までです`] });
+    return true;
+  }
+  const id = kohoRequests.length + 1;
+  kohoRequests.push({
+    id,
+    page: page.name,
+    body,
+    requestedBy: '練習 事務員',
+    createdAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
+    // 練習用: 送るとすぐ「PR ができた」ことにする
+    status: 'pr_open',
+    prUrl: 'https://github.com/k-miyosino/miyosino-web/pulls',
+    stalled: false,
+  });
+  console.log(`[練習] 広報の依頼 ${id} を受け付けました（${page.name}）`);
+  send(res, 201, { id });
+  return true;
+}
+
 function handleKoho(req, res, path) {
   if (path !== '/koho/links') return false;
   const app = (key, name, appId, where, note = '') => ({
@@ -369,6 +425,7 @@ const server = createServer(async (req, res) => {
   const path = url.pathname.replace(/\/$/, '');
   if (req.method === 'OPTIONS') return send(res, 204, null);
   if (handleCommon(req, res, url, path) || handleKoho(req, res, path)) return;
+  if (await handleKohoRequests(req, res, path)) return;
   if (await handleOffice(req, res, url, path)) return;
   return send(res, 404, { error: 'Not found' });
 });

@@ -27,3 +27,25 @@ export interface KohoLinks {
   microcms: KohoMicrocms;
   guide: KohoGuideRow[];
 }
+
+/** 「言葉で頼む」の依頼（workers/api/_koho-requests.ts の KohoRequestView と合わせる） */
+export interface KohoRequest {
+  id: number;
+  page: string;
+  body: string;
+  requestedBy: string;
+  createdAt: string;
+  /** received（受付）／pr_open／merged／closed／failed */
+  status: string;
+  prUrl: string | null;
+  /** 受付から時間がたっても PR ができていない */
+  stalled: boolean;
+}
+
+export interface KohoRequests {
+  month: string;
+  used: number;
+  limit: number;
+  pages: { key: string; name: string }[];
+  requests: KohoRequest[];
+}
