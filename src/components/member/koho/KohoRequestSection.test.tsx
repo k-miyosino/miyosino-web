@@ -32,10 +32,8 @@ vi.mock('@/repositories/koho/kohoRepository', () => {
   };
 });
 
-import KohoRequestSection, {
-  statusLabel,
-  validateRequest,
-} from './KohoRequestSection';
+import KohoRequestSection, { validateRequest } from './KohoRequestSection';
+import { bodyPreview, isDone, statusLabel } from './KohoRequestList';
 import {
   KohoNotConfiguredError,
   KohoRequestError,
@@ -179,5 +177,65 @@ describe('ページの文章を言葉で頼む', () => {
     fetchMock.mockRejectedValue(new KohoNotConfiguredError());
     render(<KohoRequestSection />);
     expect(await screen.findByText(/まだ準備中です/)).toBeTruthy();
+  });
+});
+
+describe('これまでの依頼の一覧', () => {
+  it('長い本文は折りたたむ（2 行・80 文字まで）', () => {
+    expect(bodyPreview('短い依頼')).toBeNull();
+    expect(bodyPreview('1行目\n2行目')).toBeNull();
+    expect(bodyPreview('1行目\n2行目\n3行目')).toBe('1行目\n2行目…');
+    expect(bodyPreview('あ'.repeat(81))).toBe(`${'あ'.repeat(80)}…`);
+  });
+
+  it('マージ済み・取りやめ・送れなかった依頼は「済んだ依頼」', () => {
+    expect(isDone(request({ status: 'merged' }))).toBe(true);
+    expect(isDone(request({ status: 'closed' }))).toBe(true);
+    expect(isDone(request({ status: 'failed' }))).toBe(true);
+    expect(isDone(request({ status: 'pr_open' }))).toBe(false);
+    expect(isDone(request())).toBe(false);
+  });
+
+  it('「続きを見る」で全文を開き、「たたむ」で戻す', async () => {
+    const long = `${'い'.repeat(100)}おわり`;
+    fetchMock.mockResolvedValue(data({ requests: [request({ body: long })] }));
+    render(<KohoRequestSection />);
+    const more = await screen.findByRole('button', { name: '続きを見る' });
+    expect(screen.queryByText(long)).toBeNull();
+    fireEvent.click(more);
+    expect(screen.getByText(long)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'たたむ' }));
+    expect(screen.queryByText(long)).toBeNull();
+  });
+
+  it('動いている依頼を上に出し、済んだ依頼はたたんで 10 件ずつ出す', async () => {
+    const done = Array.from({ length: 12 }, (_, i) =>
+      request({ id: 100 - i, status: 'merged', body: `済んだ依頼 ${i + 1}` })
+    );
+    fetchMock.mockResolvedValue(
+      data({
+        requests: [request({ id: 200, body: '動いている依頼' }), ...done],
+      })
+    );
+    render(<KohoRequestSection />);
+    expect(await screen.findByText('動いている依頼')).toBeTruthy();
+    expect(screen.getByText('済んだ依頼（12 件）')).toBeTruthy();
+    expect(screen.getByText('済んだ依頼 10')).toBeTruthy();
+    expect(screen.queryByText('済んだ依頼 11')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'もっと見る（あと 2 件）' })
+    );
+    expect(screen.getByText('済んだ依頼 12')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /もっと見る/ })).toBeNull();
+  });
+
+  it('済んだ依頼しかなければ、動いている依頼はないと出す', async () => {
+    fetchMock.mockResolvedValue(
+      data({ requests: [request({ status: 'closed' })] })
+    );
+    render(<KohoRequestSection />);
+    expect(
+      await screen.findByText('いま動いている依頼はありません。')
+    ).toBeTruthy();
   });
 });

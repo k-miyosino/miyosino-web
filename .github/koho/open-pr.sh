@@ -1,8 +1,8 @@
 #!/bin/bash
 # 広報の依頼（koho-edit.yml）: Claude が直した内容をブランチ koho/request-<依頼番号> に積み、develop 向けの PR を作る。
-# 依頼の本文は環境変数で受け取り、コマンドの文字列には埋め込まない（シェルとして解釈させないため）。
+# 依頼の本文は PR に載せない（リポジトリは公開。本文は広報ページの「これまでの依頼」で見られる）。
 #
-# 環境変数: REQ_ID・REQ_PAGE・REQ_PAGE_PATH・REQ_BODY（依頼）、OUTSIDE（範囲外のファイル）、
+# 環境変数: REQ_ID・REQ_PAGE・REQ_PAGE_PATH（依頼）、OUTSIDE（範囲外のファイル）、
 #           GH_TOKEN（push と PR に使う fine-grained トークン。GITHUB_TOKEN だと PR で CI が動かない）
 set -euo pipefail
 
@@ -16,7 +16,7 @@ label="広報の依頼"
 git config user.name "miyosino-koho"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 git checkout -b "$branch"
-git add -A -- . ':(exclude).koho-summary.md'
+git add -A -- . ':(exclude).koho-summary.md' ':(exclude).koho-request.md'
 git commit -q -m "広報の依頼 #${REQ_ID}: ${REQ_PAGE}のページを直す"
 git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
 
@@ -27,10 +27,7 @@ body_file=$(mktemp)
   echo "広報ページの「言葉で頼む」から届いた依頼を、Claude（GitHub Actions の koho-edit.yml）が直しました。**マージはシステム管理者がレビューしてから行ってください**（自動ではマージしません）。"
   echo
   echo "- ページ: ${REQ_PAGE}（\`${REQ_PAGE_PATH}\`）"
-  echo
-  echo "### 依頼の本文"
-  echo
-  printf '%s\n' "$REQ_BODY" | sed 's/^/> /'
+  echo "- 依頼の本文: 広報ページ（\`/member/koho\`）の「これまでの依頼」で、依頼番号 ${REQ_ID} を見てください（公開のリポジトリなので、ここには載せていません）"
   echo
   if [[ -n "${OUTSIDE:-}" ]]; then
     echo "### ⚠ 直してよい範囲の外のファイルが変わっています"
