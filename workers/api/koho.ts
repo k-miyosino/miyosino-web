@@ -177,7 +177,7 @@ async function handleCreateRequest(
     console.error('[Koho] repository_dispatch failed:', dispatched.status, reason);
     await config.db.prepare("UPDATE koho_requests SET status = 'failed' WHERE id = ?").bind(id).run();
     return jsonResponse(
-      { error: 'dispatch_failed', messages: ['依頼を GitHub に渡せませんでした。時間をおいて、もう一度送ってください'] },
+      { error: 'dispatch_failed', messages: ['依頼を受け付けられませんでした。時間をおいて、もう一度送ってください'] },
       502,
       origin
     );

@@ -123,8 +123,7 @@ export default function KohoRequestSection() {
               </p>
               <ul className="text-base text-amber-900 bg-amber-50 rounded-lg px-4 py-3 list-disc pl-8 flex flex-col gap-1">
                 <li>
-                  依頼の文章は GitHub
-                  には載せませんが、直した結果はホームページでだれでも見られます。個人の名前・電話番号などは書かないでください
+                  依頼の文章には、個人の名前・電話番号などは書かないでください
                 </li>
                 <li>
                   画像の差し替えは、まだできません。システム管理者に頼んでください
@@ -137,8 +136,8 @@ export default function KohoRequestSection() {
 
               {sentId !== null && (
                 <output className="block bg-green-50 border border-green-300 text-green-900 rounded-lg p-4 text-lg">
-                  依頼番号 {sentId} で受け付けました。数分で PR
-                  ができ、下の一覧に出ます。
+                  依頼番号 {sentId} で受け付けました。数分で AI
+                  が直し、下の一覧に出ます。
                 </output>
               )}
 

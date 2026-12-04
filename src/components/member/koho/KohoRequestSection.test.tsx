@@ -98,15 +98,15 @@ describe('validateRequest・statusLabel', () => {
   });
 
   it('状態を広報委員に分かることばにする（時間がたっても PR がなければ管理者に）', () => {
-    expect(statusLabel(request()).text).toContain('Claude が直しています');
+    expect(statusLabel(request()).text).toContain('AI が直しています');
     expect(statusLabel(request({ stalled: true })).text).toContain(
       'システム管理者に確かめて'
     );
     expect(statusLabel(request({ status: 'pr_open' })).text).toContain(
-      'PR ができました'
+      '直しました'
     );
     expect(statusLabel(request({ status: 'merged' })).text).toContain(
-      'マージ済み'
+      '確認済み'
     );
   });
 });
@@ -117,8 +117,8 @@ describe('ページの文章を言葉で頼む', () => {
     expect(
       await screen.findByText('今月の依頼: 3 / 20 件（あと 17 件）')
     ).toBeTruthy();
-    expect(screen.getByText(/PR ができました/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'PR を見る' })).toBeTruthy();
+    expect(screen.getByText(/直しました（/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: '直した内容を見る' })).toBeTruthy();
 
     // 入力が足りなければ確認に進まない
     fireEvent.click(screen.getByRole('button', { name: '確認へ →' }));
