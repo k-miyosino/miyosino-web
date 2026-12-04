@@ -7,8 +7,8 @@ set -euo pipefail
 # 直してよい範囲: 公開ページの中身と画像・定数だけ（組合員専用ページ・認証・Workers・設定・CI は外）
 ALLOWED='^(src/app/(page\.tsx|features/|community/|facilities/|surrounding/|access/|contact/|privacy/)|src/components/(home|features|community|facilities|surrounding|access|contact|layout|shared|ui)/|src/shared/constants/|public/)'
 
-# Claude が書く作業メモ（PR の説明に使う）は、変更に数えない
-changed_files=$(git status --porcelain --untracked-files=all | sed -E 's/^.{3}//; s/^.* -> //' | grep -v '^\.koho-summary\.md$' || true)
+# 依頼の本文（.koho-request.md）と Claude が書く作業メモ（.koho-summary.md。PR の説明に使う）は、変更に数えない
+changed_files=$(git status --porcelain --untracked-files=all | sed -E 's/^.{3}//; s/^.* -> //' | grep -Ev '^\.koho-(request|summary)\.md$' || true)
 
 if [[ -z "$changed_files" ]]; then
   echo "changed=false" >> "$GITHUB_OUTPUT"
