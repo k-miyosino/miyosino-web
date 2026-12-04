@@ -214,7 +214,8 @@ export default function KohoRequestSection() {
               </p>
               <ul className="text-base text-amber-900 bg-amber-50 rounded-lg px-4 py-3 list-disc pl-8 flex flex-col gap-1">
                 <li>
-                  依頼の文章は、だれでも見られる場所（GitHub）に載ります。個人の名前・電話番号などは書かないでください
+                  依頼の文章は GitHub
+                  には載せませんが、直した結果はホームページでだれでも見られます。個人の名前・電話番号などは書かないでください
                 </li>
                 <li>
                   画像の差し替えは、まだできません。システム管理者に頼んでください
