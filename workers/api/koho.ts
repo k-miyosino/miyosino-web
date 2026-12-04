@@ -172,8 +172,9 @@ async function handleCreateRequest(
     body: JSON.stringify(dispatchPayload(id, parsed.value)),
   });
   if (!dispatched.ok) {
-    // 本文は個人情報を含みうるのでログに出さない
-    console.error('[Koho] repository_dispatch failed:', dispatched.status);
+    // 依頼の本文は個人情報を含みうるのでログに出さない。GitHub の返事（エラーの説明）だけを出す
+    const reason = (await dispatched.text().catch(() => '')).slice(0, 300);
+    console.error('[Koho] repository_dispatch failed:', dispatched.status, reason);
     await config.db.prepare("UPDATE koho_requests SET status = 'failed' WHERE id = ?").bind(id).run();
     return jsonResponse(
       { error: 'dispatch_failed', messages: ['依頼を GitHub に渡せませんでした。時間をおいて、もう一度送ってください'] },
