@@ -144,7 +144,7 @@
 
 | 部品 | ファイル | すること |
 |---|---|---|
-| 依頼の画面 | `src/components/member/koho/KohoRequestSection.tsx` | 広報ページの「ページの文章を言葉で頼む」。ページを選んで書く → 確認 → 頼む。今月の件数・これまでの依頼と状態（受付／PR ができた／マージ済み／取りやめ）・PR へのリンクを出す。受付から 1 時間たっても PR がなければ「システム管理者に確かめてもらってください」と出す |
+| 依頼の画面 | `src/components/member/koho/KohoRequestSection.tsx`・`KohoRequestList.tsx` | 広報ページの「ページの文章を言葉で頼む」。ページを選んで書く → 確認 → 頼む。今月の件数・これまでの依頼と状態（受付／PR ができた／マージ済み／取りやめ）・PR へのリンクを出す。一覧は動いている依頼を上に出し、済んだ依頼（マージ済み・取りやめ・送れなかった）はたたんで 10 件ずつ出す。長い本文は 2 行・80 文字で折りたたみ、「続きを見る」で開く（2026-12）。受付から 1 時間たっても PR がなければ「システム管理者に確かめてもらってください」と出す |
 | 受付 | `workers/api/koho.ts`・`_koho-requests.ts` | `GET /koho/requests`（依頼と状態・今月の件数）、`POST /koho/requests`（月の上限まで受け付け、D1 に記録し、repository_dispatch `koho-edit` を送る）。状態はブランチ `koho/request-<依頼番号>` の PR を GitHub に問い合わせて決め、D1 に残す。依頼した人の名前は GitHub に渡さない |
 | 記録 | `workers/migrations/koho/0001_create_koho_requests.sql` | D1 `miyosino-koho` の `koho_requests` |
 | 直す | `.github/workflows/koho-edit.yml` | Claude（claude-code-action、`--model claude-opus-5-5`・`--max-turns 40`）がソースを直す。使えるのはファイルの読み書きと、型チェック・ESLint・テストだけ（push・PR はさせない。読み取りだけの GITHUB_TOKEN を渡す） |

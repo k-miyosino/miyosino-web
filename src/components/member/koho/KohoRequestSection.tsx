@@ -7,50 +7,11 @@ import {
   createKohoRequest,
   fetchKohoRequests,
 } from '@/repositories/koho/kohoRepository';
-import { KohoRequest, KohoRequests } from '@/types/koho';
+import { KohoRequests } from '@/types/koho';
+import KohoRequestList from './KohoRequestList';
 
 export const MIN_BODY = 10;
 export const MAX_BODY = 1000;
-
-/** 依頼の状態を、広報委員に見せることばにする */
-export function statusLabel(request: KohoRequest): {
-  text: string;
-  tone: 'gray' | 'blue' | 'green' | 'amber';
-} {
-  switch (request.status) {
-    case 'pr_open':
-      return {
-        text: 'PR ができました（システム管理者の確認待ち）',
-        tone: 'blue',
-      };
-    case 'merged':
-      return {
-        text: 'マージ済み（staging・本番への公開を待っています）',
-        tone: 'green',
-      };
-    case 'closed':
-      return { text: '取りやめ（PR を閉じました）', tone: 'gray' };
-    case 'failed':
-      return { text: '送れませんでした（数えていません）', tone: 'amber' };
-    default:
-      return request.stalled
-        ? {
-            text: 'PR ができていません。システム管理者に確かめてもらってください',
-            tone: 'amber',
-          }
-        : {
-            text: '受付（Claude が直しています。数分かかります）',
-            tone: 'gray',
-          };
-  }
-}
-
-const TONE_CLASS = {
-  gray: 'bg-gray-100 text-gray-800',
-  blue: 'bg-blue-100 text-blue-900',
-  green: 'bg-green-100 text-green-900',
-  amber: 'bg-amber-100 text-amber-900',
-};
 
 /** 送る前の確かめ（画面に出すエラー）。最後は koho Worker の確認が正 */
 export function validateRequest(page: string, body: string): string[] {
@@ -65,58 +26,6 @@ export function validateRequest(page: string, body: string): string[] {
     );
   }
   return errors;
-}
-
-/** これまでの依頼の一覧 */
-function RequestList({ requests }: { requests: KohoRequest[] }) {
-  return (
-    <div className="flex flex-col gap-3">
-      <h3 className="text-xl font-bold">これまでの依頼</h3>
-      {requests.length === 0 ? (
-        <p className="text-base text-gray-600">まだ依頼はありません。</p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {requests.map((r) => {
-            const label = statusLabel(r);
-            return (
-              <li
-                key={r.id}
-                className="bg-white border border-gray-300 rounded-2xl p-5 flex flex-col gap-2"
-              >
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="text-lg font-bold">
-                    依頼番号 {r.id}・{r.page}
-                  </span>
-                  <span
-                    className={`rounded-md px-2 py-0.5 text-sm font-bold ${TONE_CLASS[label.tone]}`}
-                  >
-                    {label.text}
-                  </span>
-                </span>
-                <span className="text-base whitespace-pre-wrap">{r.body}</span>
-                <span className="text-sm text-gray-600">
-                  {r.requestedBy} ・ {r.createdAt.slice(0, 10)}
-                  {r.prUrl && (
-                    <>
-                      {' ・ '}
-                      <a
-                        href={r.prUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-blue-700 underline"
-                      >
-                        PR を見る
-                      </a>
-                    </>
-                  )}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
-  );
 }
 
 /**
@@ -312,7 +221,7 @@ export default function KohoRequestSection() {
               )}
             </div>
 
-            <RequestList requests={data.requests} />
+            <KohoRequestList requests={data.requests} />
           </>
         ))}
     </section>
