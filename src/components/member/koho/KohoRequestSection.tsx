@@ -136,8 +136,8 @@ export default function KohoRequestSection() {
 
               {sentId !== null && (
                 <output className="block bg-green-50 border border-green-300 text-green-900 rounded-lg p-4 text-lg">
-                  依頼番号 {sentId} で受け付けました。数分で PR
-                  ができ、下の一覧に出ます。
+                  依頼番号 {sentId} で受け付けました。数分で AI
+                  が直し、下の一覧に出ます。
                 </output>
               )}
 
