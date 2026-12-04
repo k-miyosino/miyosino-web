@@ -19,26 +19,29 @@ export function statusLabel(request: KohoRequest): {
   switch (request.status) {
     case 'pr_open':
       return {
-        text: 'PR ができました（システム管理者の確認待ち）',
+        text: '直しました（システム管理者の確認待ち）',
         tone: 'blue',
       };
     case 'merged':
       return {
-        text: 'マージ済み（staging・本番への公開を待っています）',
+        text: '確認済み（ホームページへの反映を待っています）',
         tone: 'green',
       };
     case 'closed':
-      return { text: '取りやめ（PR を閉じました）', tone: 'gray' };
+      return {
+        text: '取りやめ（システム管理者が取り下げました）',
+        tone: 'gray',
+      };
     case 'failed':
       return { text: '送れませんでした（数えていません）', tone: 'amber' };
     default:
       return request.stalled
         ? {
-            text: 'PR ができていません。システム管理者に確かめてもらってください',
+            text: 'まだ直せていません。システム管理者に確かめてもらってください',
             tone: 'amber',
           }
         : {
-            text: '受付（Claude が直しています。数分かかります）',
+            text: '受付（AI が直しています。数分かかります）',
             tone: 'gray',
           };
   }
@@ -106,7 +109,7 @@ function RequestItem({ request }: { request: KohoRequest }) {
               rel="noopener noreferrer"
               className="text-blue-700 underline"
             >
-              PR を見る
+              直した内容を見る
             </a>
           </>
         )}
