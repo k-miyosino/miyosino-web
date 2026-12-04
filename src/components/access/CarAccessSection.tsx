@@ -12,7 +12,7 @@ export function CarAccessSection() {
             高速道路による車アクセス
           </p>
           <p className="mt-6 text-lg leading-8 text-gray-600">
-            関越道・圏央道から約10分の好立地。駐車場も完備しています。
+            関越道・圏央道から約10分の好立地。駐車場も完備しています。お車でお越しの際は、敷地内の来客用駐車場をご利用ください。
           </p>
         </div>
 
