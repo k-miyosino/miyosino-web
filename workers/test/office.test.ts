@@ -4,7 +4,16 @@
 
 import { describe, expect, it } from 'vitest';
 import office from '../api/office';
-import { OwnershipRecord, PropertyRecord, buildUnits, todayJst } from '../api/_office';
+import {
+  OwnershipRecord,
+  ParkingRecord,
+  PropertyRecord,
+  buildParkings,
+  buildUnitDetail,
+  buildUnits,
+  propertyOfDisplay,
+  todayJst,
+} from '../api/_office';
 import { TEST_SECRET, json, makeToken, silenceConsole, stubFetch } from './helpers';
 
 silenceConsole();
@@ -157,6 +166,157 @@ describe('住戸の一覧（GET /office/units）', () => {
     const response = await office.fetch(request('/office/units', token), env);
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: 'Internal server error' });
+  });
+});
+
+function parking(
+  id: string,
+  member: string,
+  start: string | null,
+  end: string | null,
+  status = '有効',
+  userCode = `${member.slice(0, 6).replace('-', '')}user`
+): ParkingRecord {
+  return {
+    $id: { value: id },
+    member: { value: member },
+    user: { value: [{ code: userCode, name: member }] },
+    start_date: { value: start },
+    end_date: { value: end },
+    parking_fee: { value: '3000' },
+    status: { value: status },
+  };
+}
+
+describe('住戸の詳細（GET /office/units/:物件名）', () => {
+  const envWithParking = { ...env, KINTONE_APP_ID_PARKING: '136' };
+
+  it('所有の記録（新しい順）と、その住戸の組合員の駐車場の契約を返す', async () => {
+    const calls = stubKintone({
+      '133': [property('1', '01-101', '1', '101')],
+      '132': [
+        ownership('10', '01-101', '01-101前の人', '2010-04-01', '2020-03-31', '01101mae'),
+        ownership('11', '01-101', '01-101山田 太郎', '2020-04-01', null, '01101yamada'),
+      ],
+      '136': [
+        parking('5', '01-101山田 太郎', '2021-01-01', null, '有効', '01101yamada'),
+        // 表示の先頭がよく似た別の住戸（like は部分一致）は除く
+        parking('6', '01-1010別の人', '2021-01-01', null, '有効', '011010other'),
+      ],
+    });
+    const token = await makeToken({ clerk: true });
+    const response = await office.fetch(request('/office/units/01-101', token), envWithParking);
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      unit: { name: string };
+      ownerships: { member: string; current: boolean }[];
+      parkings: { id: string; current: boolean }[];
+    };
+    expect(body.unit.name).toBe('01-101');
+    expect(body.ownerships.map((o) => [o.member, o.current])).toEqual([
+      ['01-101山田 太郎', true],
+      ['01-101前の人', false],
+    ]);
+    expect(body.parkings.map((p) => p.id)).toEqual(['5']);
+    // 駐車場は、物件名とログイン名で絞ってから読む
+    const parkingQuery = calls.find((c) => c.url.searchParams.get('app') === '136')?.url.searchParams.get('query');
+    expect(parkingQuery).toContain('member like "01-101"');
+    expect(parkingQuery).toContain('user in ("01101mae", "01101yamada")');
+  });
+
+  it('駐車場契約のアプリが未設定なら、parkings は null（kintone の駐車場は読まない）', async () => {
+    const calls = stubKintone({ '133': [property('1', '01-101', '1', '101')], '132': [] });
+    const token = await makeToken({ clerk: true });
+    const response = await office.fetch(request('/office/units/01-101', token), env);
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { parkings: unknown }).parkings).toBeNull();
+    expect(calls.length).toBe(2);
+  });
+
+  it('物件名の形でなければ 404（kintone に問い合わせない）。ない住戸も 404', async () => {
+    const calls = stubKintone({ '133': [], '132': [] });
+    const token = await makeToken({ clerk: true });
+    const bad = await office.fetch(request('/office/units/01-101%22%20or', token), env);
+    expect(bad.status).toBe(404);
+    expect(calls.length).toBe(0);
+    const missing = await office.fetch(request('/office/units/09-999', token), env);
+    expect(missing.status).toBe(404);
+  });
+
+  it('事務員でなければ 403', async () => {
+    const token = await makeToken({ admin: true });
+    const response = await office.fetch(request('/office/units/01-101', token), env);
+    expect(response.status).toBe(403);
+  });
+});
+
+describe('駐車場の契約の一覧（GET /office/parking）', () => {
+  it('すべての契約を住戸の順に返し、今日続いている有効な契約に current を立てる', async () => {
+    const today = todayJst();
+    stubKintone({
+      '136': [
+        parking('1', '02-101渡辺', '2020-01-01', null),
+        parking('2', '01-101山田', '2020-01-01', '2020-12-31'),
+        parking('3', '01-102鈴木', '2020-01-01', null, '無効'),
+      ],
+    });
+    const token = await makeToken({ clerk: true });
+    const response = await office.fetch(request('/office/parking', token), { ...env, KINTONE_APP_ID_PARKING: '136' });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      date: string;
+      available: boolean;
+      parkings: { id: string; propertyName: string; current: boolean; fee: number }[];
+    };
+    expect(body.date).toBe(today);
+    expect(body.available).toBe(true);
+    expect(body.parkings.map((p) => [p.propertyName, p.current])).toEqual([
+      ['01-101', false],
+      ['01-102', false],
+      ['02-101', true],
+    ]);
+    expect(body.parkings[0].fee).toBe(3000);
+  });
+
+  it('駐車場契約のアプリが未設定なら available: false', async () => {
+    const calls = stubKintone({});
+    const token = await makeToken({ clerk: true });
+    const response = await office.fetch(request('/office/parking', token), env);
+    expect(await response.json()).toMatchObject({ available: false, parkings: [] });
+    expect(calls.length).toBe(0);
+  });
+});
+
+describe('propertyOfDisplay・buildUnitDetail・buildParkings', () => {
+  it('表示の先頭の物件名を取る（空白があってもなくても。続く数字は物件名に含めない）', () => {
+    expect(propertyOfDisplay('01-101田中 太郎')).toBe('01-101');
+    expect(propertyOfDisplay('01-101 田中')).toBe('01-101');
+    expect(propertyOfDisplay('01-1010田中')).toBe('01-1010');
+    expect(propertyOfDisplay('田中')).toBe('');
+  });
+
+  it('月額が空や数でなければ null。所有の記録の状況も返す', () => {
+    const detail = buildUnitDetail(
+      { ...property('1', '01-101', '1', '101'), management_fee: { value: '12000' }, repair_reserve_fee: { value: '' } },
+      [{ ...ownership('10', '01-101', '01-101山田', '2020-04-01', null), status: { value: '所有中' } }],
+      [],
+      '2026-12-06'
+    );
+    expect(detail.unit.managementFee).toBe(12000);
+    expect(detail.unit.repairReserveFee).toBeNull();
+    expect(detail.ownerships[0].status).toBe('所有中');
+    expect(detail.parkings).toEqual([]);
+  });
+
+  it('終了日を過ぎた・開始前の契約は current にしない', () => {
+    const list = buildParkings(
+      [parking('1', '01-101山田', '2027-01-01', null), parking('2', '01-101山田', '2020-01-01', '2026-12-06')],
+      '2026-12-06'
+    );
+    expect(list.map((p) => [p.id, p.current])).toEqual([
+      ['1', false],
+      ['2', true],
+    ]);
   });
 });
 

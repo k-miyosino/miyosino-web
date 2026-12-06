@@ -4,6 +4,8 @@ import {
   OfficeLedgerPreview,
   OfficeLedgerResult,
   OfficeMe,
+  OfficeParkingList,
+  OfficeUnitDetail,
   OfficeUnits,
 } from '@/types/office';
 import { getToken } from '@/shared/utils/auth';
@@ -65,6 +67,20 @@ export function fetchOfficeMe(): Promise<OfficeMe> {
 
 export function fetchOfficeUnits(): Promise<OfficeUnits> {
   return requestOfficeApi<OfficeUnits>('/office/units');
+}
+
+/** 住戸の詳細（所有の記録・月額・駐車場の契約） */
+export function fetchOfficeUnitDetail(
+  propertyName: string
+): Promise<OfficeUnitDetail> {
+  return requestOfficeApi<OfficeUnitDetail>(
+    `/office/units/${encodeURIComponent(propertyName)}`
+  );
+}
+
+/** 駐車場の契約の一覧（終わったもの・無効のものも含む） */
+export function fetchOfficeParking(): Promise<OfficeParkingList> {
+  return requestOfficeApi<OfficeParkingList>('/office/parking');
 }
 
 /** 台帳がどう変わるかを確かめる（書き込まない）。入力の誤りは OfficeInputError で返る */
