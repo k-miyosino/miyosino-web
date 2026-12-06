@@ -15,6 +15,15 @@ export interface BuildingShape {
   rotate?: number;
 }
 
+/**
+ * 号棟の書き方をそろえる（'01'・'1'・' 1 ' を同じ '1' にする）。
+ * 台帳（M_物件）の号棟は、1 桁の号棟を '01' のように 0 を付けて持っていることがあるため
+ */
+export function buildingKey(building: string): string {
+  const trimmed = building.trim();
+  return /^\d+$/.test(trimmed) ? String(Number(trimmed)) : trimmed;
+}
+
 export const MAP_WIDTH = 870;
 export const MAP_HEIGHT = 612;
 

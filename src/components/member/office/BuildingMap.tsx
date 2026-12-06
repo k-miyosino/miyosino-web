@@ -1,9 +1,14 @@
 'use client';
 
-import { BUILDING_SHAPES, MAP_HEIGHT, MAP_WIDTH } from './buildingLayout';
+import {
+  BUILDING_SHAPES,
+  MAP_HEIGHT,
+  MAP_WIDTH,
+  buildingKey,
+} from './buildingLayout';
 
 interface Props {
-  /** 台帳にある号棟（ここにない棟は灰色にして押せなくする） */
+  /** 台帳にある号棟（ここにない棟は灰色にして押せなくする。'01' と '1' は同じ号棟とみなす） */
   available: string[];
   /** 選んでいる号棟 */
   selected: string | null;
@@ -23,8 +28,10 @@ export default function BuildingMap({
   onSelect,
   flagged = [],
 }: Readonly<Props>) {
-  const availableSet = new Set(available);
-  const flaggedSet = new Set(flagged);
+  // 配置図の号棟（'1'）から、台帳の号棟の書き方（'01' など）を引けるようにする。選んだときは台帳の書き方で返す
+  const availableByKey = new Map(available.map((b) => [buildingKey(b), b]));
+  const flaggedSet = new Set(flagged.map(buildingKey));
+  const selectedKey = selected === null ? null : buildingKey(selected);
 
   return (
     <svg
@@ -56,8 +63,9 @@ export default function BuildingMap({
       />
 
       {BUILDING_SHAPES.map((shape) => {
-        const enabled = availableSet.has(shape.building);
-        const active = shape.building === selected;
+        const original = availableByKey.get(shape.building);
+        const enabled = original !== undefined;
+        const active = shape.building === selectedKey;
         const cx = shape.x + shape.width / 2;
         const cy = shape.y + shape.height / 2;
         const fill = active
@@ -71,7 +79,7 @@ export default function BuildingMap({
             ? 'stroke-blue-900'
             : 'stroke-gray-500';
         const select = () => {
-          if (enabled) onSelect(shape.building);
+          if (original !== undefined) onSelect(original);
         };
         return (
           <g
