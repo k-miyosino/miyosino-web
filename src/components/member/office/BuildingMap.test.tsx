@@ -6,7 +6,12 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import BuildingMap from './BuildingMap';
-import { BUILDING_SHAPES, MAP_HEIGHT, MAP_WIDTH } from './buildingLayout';
+import {
+  BUILDING_SHAPES,
+  MAP_HEIGHT,
+  MAP_WIDTH,
+  buildingKey,
+} from './buildingLayout';
 
 afterEach(cleanup);
 
@@ -86,5 +91,34 @@ describe('buildingLayout の斜めの棟', () => {
         }
       }
     }
+  });
+});
+
+describe('号棟の書き方の違い', () => {
+  it('buildingKey は 0 を付けた号棟（01）と付けない号棟（1）をそろえる', () => {
+    expect(buildingKey('01')).toBe('1');
+    expect(buildingKey(' 9 ')).toBe('9');
+    expect(buildingKey('10')).toBe('10');
+    expect(buildingKey('A棟')).toBe('A棟');
+  });
+
+  it('台帳の号棟が 01 の形でも押せ、選んだときは台帳の書き方（01）で返す', () => {
+    const onSelect = vi.fn();
+    render(
+      <BuildingMap
+        available={['01', '09', '10']}
+        selected="09"
+        flagged={['01']}
+        onSelect={onSelect}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: '1号棟' }));
+    expect(onSelect).toHaveBeenCalledWith('01');
+    expect(
+      screen.getByRole('button', { name: '9号棟' }).getAttribute('aria-pressed')
+    ).toBe('true');
+    expect(
+      screen.getByRole('button', { name: '2号棟（台帳にない）' })
+    ).toBeTruthy();
   });
 });
