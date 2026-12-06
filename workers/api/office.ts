@@ -7,6 +7,8 @@
  * エンドポイント（すべて Authorization: Bearer <JWT> が必要）:
  * - GET  /office/me                       ログイン中の事務員（画面の表示の確認用）
  * - GET  /office/units                    住戸の一覧と、今日の時点で所有中の組合員
+ * - GET  /office/units/:物件名             住戸の詳細（所有の記録・月額・その住戸の組合員の駐車場の契約）
+ * - GET  /office/parking                  駐車場の契約の一覧（終わったもの・無効のものも含む。画面で絞る）
  * - POST /office/ledger/preview           名義変更・氏名の変更で、台帳がどう変わるか（書き込まない。確認画面用）
  * - POST /office/ledger                   名義変更・氏名の変更を台帳に反映する（1 回の bulkRequest。更新記録も残す）
  * - GET  /office/ledger/logs?date=        その日（既定は今日）の台帳の更新記録
@@ -21,7 +23,17 @@ import {
   jsonResponse as sharedJsonResponse,
 } from './_cors';
 import { JWTPayload, verifyJWT } from './_jwt';
-import { OwnershipRecord, PropertyRecord, buildUnits, todayJst } from './_office';
+import {
+  OwnershipDetailRecord,
+  OwnershipRecord,
+  ParkingRecord,
+  PropertyDetailRecord,
+  PropertyRecord,
+  buildParkings,
+  buildUnitDetail,
+  buildUnits,
+  todayJst,
+} from './_office';
 import {
   BulkRequest,
   LOG_FIELDS,
@@ -236,6 +248,56 @@ async function handleUnits(env: Env, origin?: string): Promise<Response> {
   ]);
   const date = todayJst();
   return jsonResponse({ date, units: buildUnits(properties, ownerships, date) }, 200, origin);
+}
+
+const PROPERTY_NAME_PATTERN = /^\d{2}-\d{3,4}$/;
+const LOGIN_CODE_PATTERN = /^[A-Za-z0-9._@-]{1,64}$/;
+const PARKING_VIEW_FIELDS = ['$id', 'member', 'user', 'start_date', 'end_date', 'parking_fee', 'status'];
+
+/** 住戸の詳細（物件名は形を確かめたものだけをクエリに入れる） */
+async function handleUnitDetail(env: Env, propertyName: string, origin?: string): Promise<Response> {
+  const [properties, ownerships] = await Promise.all([
+    fetchAllRecords<PropertyDetailRecord>(
+      env,
+      env.KINTONE_APP_ID_PROPERTY,
+      ['$id', 'property_name', 'building', 'room_number', 'management_fee', 'repair_reserve_fee'],
+      `property_name = "${propertyName}"`
+    ),
+    fetchAllRecords<OwnershipDetailRecord>(
+      env,
+      env.KINTONE_APP_ID_OWNERSHIP,
+      ['$id', 'property', 'member', 'start_date', 'end_date', 'status', 'user', 'management_fee', 'repair_reserve_fee'],
+      `property = "${propertyName}"`
+    ),
+  ]);
+  const property = properties.find((p) => p.property_name.value === propertyName);
+  if (!property) return jsonResponse({ error: 'Not found' }, 404, origin);
+
+  let parkings: ParkingRecord[] | null = null;
+  if (env.KINTONE_APP_ID_PARKING) {
+    // その住戸を持っていた組合員のログイン名と、表示の先頭の物件名で拾う（like は部分一致なので buildUnitDetail で絞り直す）
+    const codes = [
+      ...new Set(ownerships.map((o) => o.user.value[0]?.code ?? '').filter((c) => LOGIN_CODE_PATTERN.test(c))),
+    ];
+    const byUser = codes.length > 0 ? ` or user in (${codes.map((c) => `"${c}"`).join(', ')})` : '';
+    parkings = await fetchAllRecords<ParkingRecord>(
+      env,
+      env.KINTONE_APP_ID_PARKING,
+      PARKING_VIEW_FIELDS,
+      `(member like "${propertyName}"${byUser})`
+    );
+  }
+  return jsonResponse(buildUnitDetail(property, ownerships, parkings, todayJst()), 200, origin);
+}
+
+/** 駐車場の契約の一覧。駐車場契約のアプリを設定していなければ available: false */
+async function handleParking(env: Env, origin?: string): Promise<Response> {
+  const date = todayJst();
+  if (!env.KINTONE_APP_ID_PARKING) {
+    return jsonResponse({ date, available: false, parkings: [] }, 200, origin);
+  }
+  const records = await fetchAllRecords<ParkingRecord>(env, env.KINTONE_APP_ID_PARKING, PARKING_VIEW_FIELDS);
+  return jsonResponse({ date, available: true, parkings: buildParkings(records, date) }, 200, origin);
 }
 
 const OWNERSHIP_FIELDS = [
@@ -474,6 +536,15 @@ async function route(
   }
   if (request.method === 'GET' && path === '/office/units') {
     return handleUnits(env, origin);
+  }
+  const unitMatch = /^\/office\/units\/([^/]+)$/.exec(path);
+  if (request.method === 'GET' && unitMatch) {
+    const name = unitMatch[1];
+    if (!PROPERTY_NAME_PATTERN.test(name)) return jsonResponse({ error: 'Not found' }, 404, origin);
+    return handleUnitDetail(env, name, origin);
+  }
+  if (request.method === 'GET' && path === '/office/parking') {
+    return handleParking(env, origin);
   }
   if (!path.startsWith('/office/ledger')) {
     return jsonResponse({ error: 'Not found' }, 404, origin);

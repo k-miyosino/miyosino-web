@@ -10,13 +10,18 @@ import {
 import { OfficeMe } from '@/types/office';
 import OfficeLedgerForm from './OfficeLedgerForm';
 import OfficeLedgerLogList from './OfficeLedgerLogList';
+import OfficeParkingSection from './OfficeParkingSection';
+import OfficeUnitDetailView from './OfficeUnitDetailView';
 import OfficeUnitsSection from './OfficeUnitsSection';
 
-type View = 'home' | 'units' | 'logs' | 'ledger';
+type View = 'home' | 'units' | 'unit' | 'parking' | 'logs' | 'ledger';
+
+/** 住戸の詳細を開いた元（戻るボタンの行き先） */
+type UnitOrigin = 'units' | 'parking';
 
 /**
  * 事務員専用ページのトップ（OFFICE.md 0-5）。
- * 事務員が IT に慣れていない前提で、文字とボタンを大きくし、やることをカードで並べる
+ * 事務員が IT に慣れていない前提で、文字とボタンを大きくし、やることをメニューのカードで並べる
  */
 export default function OfficeHome() {
   const [me, setMe] = useState<OfficeMe | null>(null);
@@ -24,6 +29,10 @@ export default function OfficeHome() {
   const [view, setView] = useState<View>('home');
   // 今日の更新の数（読めなければ null のまま。トップの表示だけに使う）
   const [todayCount, setTodayCount] = useState<number | null>(null);
+  // 開いている住戸と、どこから開いたか・住戸の一覧で選んでいた号棟
+  const [unitName, setUnitName] = useState<string | null>(null);
+  const [unitOrigin, setUnitOrigin] = useState<UnitOrigin>('units');
+  const [building, setBuilding] = useState<string | null>(null);
 
   useEffect(() => {
     // 事務員のトークンでなければ、Worker に問い合わせずに「事務員だけ」と出す
@@ -75,17 +84,47 @@ export default function OfficeHome() {
     return <OfficeLedgerForm onDone={() => setView('home')} />;
   }
 
-  if (view === 'units' || view === 'logs') {
+  const openUnit = (origin: UnitOrigin) => (name: string) => {
+    setUnitName(name);
+    setUnitOrigin(origin);
+    setView('unit');
+    window.scrollTo({ top: 0 });
+  };
+
+  if (view !== 'home') {
+    const back =
+      view === 'unit'
+        ? {
+            label:
+              unitOrigin === 'parking'
+                ? '← 駐車場の契約に戻る'
+                : '← 住戸の一覧に戻る',
+            to: unitOrigin as View,
+          }
+        : { label: '← メニューに戻る', to: 'home' as View };
     return (
       <div className="flex flex-col gap-6">
         <button
           type="button"
-          onClick={() => setView('home')}
+          onClick={() => setView(back.to)}
           className="self-start text-lg font-medium text-blue-700 hover:text-blue-900 min-h-11"
         >
-          ← トップに戻る
+          {back.label}
         </button>
-        {view === 'units' ? <OfficeUnitsSection /> : <OfficeLedgerLogList />}
+        {view === 'units' && (
+          <OfficeUnitsSection
+            onOpenUnit={openUnit('units')}
+            initialBuilding={building}
+            onSelectBuilding={setBuilding}
+          />
+        )}
+        {view === 'unit' && unitName && (
+          <OfficeUnitDetailView key={unitName} propertyName={unitName} />
+        )}
+        {view === 'parking' && (
+          <OfficeParkingSection onOpenUnit={openUnit('parking')} />
+        )}
+        {view === 'logs' && <OfficeLedgerLogList />}
       </div>
     );
   }
@@ -94,54 +133,63 @@ export default function OfficeHome() {
     <div className="flex flex-col gap-8 text-gray-900">
       <p className="text-lg text-gray-600">{me.name} さん（事務員）</p>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-2xl font-bold">届を受け取ったら</h2>
-        <button
-          type="button"
+      <MenuGroup title="届を受け取ったら">
+        <MenuCard
+          title="台帳を更新する"
+          description="名義変更（組合員名義変更届）・氏名の変更を、台帳に反映します"
           onClick={() => setView('ledger')}
-          className="text-left flex flex-wrap items-center justify-between gap-6 bg-white border-[3px] border-blue-700 hover:bg-blue-50 rounded-2xl p-6 sm:p-8 transition-colors"
-        >
-          <span className="flex flex-col gap-1">
-            <span className="text-2xl font-bold">台帳を更新する</span>
-            <span className="text-lg text-gray-600">
-              名義変更（組合員名義変更届）・氏名の変更を、台帳に反映します
-            </span>
-          </span>
-          <span className="text-xl font-bold text-white bg-blue-700 rounded-xl px-6 py-4">
-            入力する →
-          </span>
-        </button>
-      </section>
+        />
+      </MenuGroup>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-bold text-gray-600">そのほかの仕事</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => setView('logs')}
-            className="text-left bg-white border-2 border-blue-700 hover:bg-blue-50 rounded-2xl p-6 flex flex-col gap-2 min-h-36 transition-colors"
-          >
-            <span className="text-xl font-bold text-blue-800">
-              今日の更新{todayCount === null ? '' : `（${todayCount} 件）`} →
-            </span>
-            <span className="text-base text-gray-600">
-              今日、台帳に反映したものを見ます。まちがえたものは、ここから取り消せます
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setView('units')}
-            className="text-left bg-white border-2 border-blue-700 hover:bg-blue-50 rounded-2xl p-6 flex flex-col gap-2 min-h-36 transition-colors"
-          >
-            <span className="text-xl font-bold text-blue-800">
-              住戸と組合員を見る →
-            </span>
-            <span className="text-base text-gray-600">
-              号棟ごとに、いま所有している組合員を確かめます
-            </span>
-          </button>
-        </div>
-      </section>
+      <MenuGroup title="台帳を調べる">
+        <MenuCard
+          title="住戸と組合員"
+          description="号棟・部屋を選んで、いまの組合員、所有の記録、管理費・修繕積立費、駐車場の契約を見ます"
+          onClick={() => setView('units')}
+        />
+        <MenuCard
+          title="駐車場の契約"
+          description="いま契約中の駐車場の一覧を見ます。終わった契約も出せます"
+          onClick={() => setView('parking')}
+        />
+      </MenuGroup>
+
+      <MenuGroup title="記録">
+        <MenuCard
+          title={`今日の更新${todayCount === null ? '' : `（${todayCount} 件）`}`}
+          description="今日、台帳に反映したものを見ます。まちがえたものは、ここから取り消せます"
+          onClick={() => setView('logs')}
+        />
+      </MenuGroup>
     </div>
+  );
+}
+
+function MenuGroup({
+  title,
+  children,
+}: Readonly<{ title: string; children: React.ReactNode }>) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-xl font-bold text-gray-700">{title}</h2>
+      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    </section>
+  );
+}
+
+function MenuCard({
+  title,
+  description,
+  onClick,
+}: Readonly<{ title: string; description: string; onClick: () => void }>) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="text-left bg-white border-2 border-blue-700 hover:bg-blue-50 rounded-2xl p-6 flex flex-col gap-2 min-h-36 transition-colors"
+    >
+      <span className="text-xl font-bold text-blue-800">{title} →</span>
+      <span className="text-base text-gray-600">{description}</span>
+    </button>
   );
 }
