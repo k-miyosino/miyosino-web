@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { Photo } from '@/types/media';
 import { fetchTopImages } from '@/repositories/microcms/contentRepository';
 import HeroImage from './HeroImage';
 
@@ -6,12 +7,12 @@ import HeroImage from './HeroImage';
 // 背景は濃い緑にしておき、写真が無いときや読み込み中・読み込めなかったときも白い見出しが読めるようにする。
 export default async function HeroSection() {
   const photos = await fetchTopImages();
-  const heroPhoto =
-    photos.length > 0
-      ? photos.reduce((prev, current) =>
-          prev.order <= current.order ? prev : current
-        )
-      : null;
+  // order がいちばん小さい写真（同じなら先のもの）。写真が無ければ null
+  const heroPhoto = photos.reduce<Photo | null>(
+    (min, current) =>
+      min === null || current.order < min.order ? current : min,
+    null
+  );
 
   return (
     <section className="relative overflow-hidden h-[70vh] min-h-[500px] bg-gradient-to-br from-green-700 to-green-900">
