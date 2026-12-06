@@ -5,7 +5,9 @@ dist/
 
 # Wrangler
 .wrangler/
-.dev.vars
+# .dev.vars とそのコピー（.dev.vars.2・.dev.vars.bak など）は秘密情報。見本の .dev.vars.example だけ追跡する
+.dev.vars*
+!.dev.vars.example
 
 # 環境変数
 .env

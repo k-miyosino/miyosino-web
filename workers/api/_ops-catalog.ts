@@ -287,7 +287,7 @@ function githubSecret(name: string): OpsPlace {
   };
 }
 
-const JWT_WORKERS = [
+export const JWT_WORKERS = [
   'auth',
   'announcements',
   'applications',
@@ -308,10 +308,11 @@ export const OPS_SECRETS: OpsSecret[] = [
     name: 'JWT_SECRET',
     purpose: 'ログインの印（トークン）に署名し、本物かを確かめる',
     registeredIn: JWT_WORKERS.map((name) => worker(name)),
-    issuer: { label: '自分で作る（npm run generate-jwt-secret）' },
+    issuer: { label: '自分で作る（npm run rotate-jwt-secret。値は画面にも出さない。だれも知らなくてよい）' },
     rotate: [
-      'workers/ で npm run generate-jwt-secret を実行して新しい値を作る',
-      'npm run set-jwt-secret で、使っているすべての Worker にまとめて設定する',
+      'workers/ で npm run rotate-jwt-secret -- --dry-run を実行し、入れる Worker の一覧を見る（コードが JWT_SECRET を読む Worker を自動で見つける）',
+      'npm run rotate-jwt-secret を実行する。新しい値を作り、すべての Worker に入れる（途中で失敗したら、もう一度実行して全部を入れ直す）',
+      'ログインし直して、お知らせ・事務員ページ・運用ダッシュボードなどが開くかを確かめる',
     ],
     after: 'ログイン中の全員がログアウトされ、ログインし直しになる',
   },
@@ -363,8 +364,8 @@ export const OPS_SECRETS: OpsSecret[] = [
     ],
     issuer: { label: 'kintone の各アプリの設定 → API トークン（事務処理専用に作る。請求アプリのトークンとは分ける）' },
     rotate: [
-      '次のアプリで、事務処理専用のトークンを作り直して「アプリを更新」する（削除の権限は付けない）。閲覧・追加・編集: M_組合員・所有状況・駐車場契約・台帳の更新記録。閲覧: M_物件・M_棟・M_棟タイプ',
-      '全部をカンマでつなぎ（空白は入れない）、wrangler secret put KINTONE_API_TOKEN_OFFICE --config wrangler.office.toml で設定する',
+      '次のアプリで、事務処理専用のトークンを作り直して「アプリを更新」する（削除の権限は付けない。かっこの中は本番のアプリ ID）。閲覧・追加・編集: M_組合員（131）・所有状況（132）・駐車場契約（136）・台帳の更新記録（147）。閲覧: M_物件（133）・M_棟（134）・M_棟タイプ（135）',
+      '各アプリの「API トークン」の画面に出るトークンの文字列（アプリ ID ではない）を、全部カンマでつなぎ（空白は入れない）、wrangler secret put KINTONE_API_TOKEN_OFFICE --config wrangler.office.toml で設定する',
       '事務員ページで住戸の詳細と駐車場の契約が開くのを確かめてから、古いトークンを消す（請求アプリのトークンは消さない）',
     ],
     after: 'トークンが 1 つでも足りないと、そのアプリを読むところで kintone に断られ、住戸の詳細などが開けなくなる',
@@ -700,7 +701,7 @@ export const OPS_SETTINGS: OpsSetting[] = [
     purpose:
       '事務員ページ: M_組合員駐車場契約（任意。設定しないと駐車場の表示・登録・更新ができない。設定するときは、このアプリのトークンも KINTONE_API_TOKEN_OFFICE に入れる）',
     registeredIn: [worker('office')],
-    values: appIds('136'),
+    values: appIds('136', '43'),
   },
   {
     id: 'kintone-app-id-history',

@@ -5,7 +5,7 @@ account_id = "e6544c934cee9bfb0cdfc5b155ce8aeb"
 
 # シークレットは wrangler secret put コマンドで設定してください
 # wrangler secret put ANTHROPIC_API_KEY --config wrangler.chat.toml
-# wrangler secret put JWT_SECRET --config wrangler.chat.toml   （npm run set-jwt-secret でも設定される）
+# wrangler secret put JWT_SECRET --config wrangler.chat.toml   （npm run rotate-jwt-secret でも設定される）
 
 # 利用回数を数える D1 データベース
 # 作成済み（npx wrangler d1 create miyosino-chat で作ったときの database_id）

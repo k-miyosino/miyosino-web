@@ -5,11 +5,11 @@ import { OfficeLedgerInput, OfficeLedgerType } from '@/types/office';
  * 画面から切り離して、テストしやすくする。最後は office Worker の確認が正
  */
 
-export type LedgerStep =
-  'type' | 'unit' | 'newName' | 'newLogin' | 'dates' | 'confirm';
+export type LedgerStep = 'unit' | 'newName' | 'newLogin' | 'dates' | 'confirm';
 
 export interface LedgerDraft {
-  type: OfficeLedgerType | null;
+  /** 手続き（事務員ページのメニューで選ぶ） */
+  type: OfficeLedgerType;
   propertyName: string;
   /** 今所有中の組合員の表示（画面に出すだけ。Worker が改めて調べる） */
   ownerDisplay: string;
@@ -24,9 +24,8 @@ export interface LedgerDraft {
   transferDate: string;
 }
 
-/** 手順の見出し（1 画面に 1 つの質問。上に「いま 3 / 6」と出す） */
+/** 手順の見出し（1 画面に 1 つの質問。上に「いま 3 / 5」と出す） */
 export const STEP_TITLES: Record<LedgerStep, string> = {
-  type: 'どの手続きですか',
   unit: 'どのお部屋ですか',
   newName: '新しい氏名',
   newLogin: '新しい組合員のログイン名',
@@ -35,20 +34,20 @@ export const STEP_TITLES: Record<LedgerStep, string> = {
 };
 
 /**
- * 手続きごとの手順。名義変更は紙の「組合員名義変更届」の順番（お部屋 → 新しい組合員 → 負担となる日・名義変更日）に、
+ * 手続きごとの手順。手続きはメニューで選ぶので、お部屋から始める。
+ * 名義変更は紙の「組合員名義変更届」の順番（お部屋 → 新しい組合員 → 負担となる日・名義変更日）に、
  * 管理者から伝えられたログイン名を足したもの
  */
-export function stepsFor(type: OfficeLedgerType | null): LedgerStep[] {
+export function stepsFor(type: OfficeLedgerType): LedgerStep[] {
   if (type === '名義変更') {
-    return ['type', 'unit', 'newName', 'newLogin', 'dates', 'confirm'];
+    return ['unit', 'newName', 'newLogin', 'dates', 'confirm'];
   }
-  if (type === '氏名の変更') return ['type', 'unit', 'newName', 'confirm'];
-  return ['type'];
+  return ['unit', 'newName', 'confirm'];
 }
 
-export function emptyDraft(): LedgerDraft {
+export function emptyDraft(type: OfficeLedgerType): LedgerDraft {
   return {
-    type: null,
+    type,
     propertyName: '',
     ownerDisplay: '',
     nameMode: 'split',
@@ -132,7 +131,6 @@ function checkDates(draft: LedgerDraft): string[] {
 const STEP_CHECKS: Partial<
   Record<LedgerStep, (draft: LedgerDraft) => string[]>
 > = {
-  type: (draft) => (draft.type ? [] : ['手続きを選んでください']),
   unit: checkUnit,
   newName: checkNewName,
   newLogin: checkNewLogin,
@@ -149,7 +147,6 @@ export function toLedgerInput(
   draft: LedgerDraft,
   submitKey: string
 ): OfficeLedgerInput {
-  if (!draft.type) throw new Error('手続きを選んでから送ってください');
   const common = {
     type: draft.type,
     submitKey,
