@@ -7,7 +7,7 @@ import { FALLBACK_IMAGE_URL } from '@/shared/constants';
 
 // トップの写真。写真の URL はビルドのときに HTML に入っているので、ページを開くとすぐ読み込みが始まる。
 // 読み込めなかったときは写真を消し、下の濃い緑の背景のまま見出しを読めるようにする。
-export default function HeroImage({ photo }: { photo: Photo }) {
+export default function HeroImage({ photo }: Readonly<{ photo: Photo }>) {
   const [imageError, setImageError] = useState(false);
 
   if (imageError) {
