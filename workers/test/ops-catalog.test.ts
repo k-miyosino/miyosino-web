@@ -1,6 +1,6 @@
 /**
- * 運用ダッシュボードの秘密情報・設定値の一覧（_ops-catalog.ts）が、実際の設定と合っていること。
- * Worker のコードが読む環境変数と、GitHub Actions が使う Secrets が、どれも一覧に載っているかを確かめる
+ * 運用ダッシュボードの秘密情報・設定値の一覧（_ops-catalog.ts）と、見本の .dev.vars.example が、実際の設定と合っていること。
+ * Worker のコードが読む環境変数と、GitHub Actions が使う Secrets が、どれも一覧（と見本）に載っているかを確かめる
  * （新しい secret を足して一覧に載せ忘れると、ここで気づく）
  */
 
@@ -77,6 +77,18 @@ describe('運用ダッシュボードの秘密情報・設定値の一覧', () =
       (name) => name !== 'GITHUB_TOKEN' && !name.startsWith('NEXT_PUBLIC_') && !listedNames.includes(name)
     );
     expect(missing).toEqual([]);
+  });
+
+  it('Worker のコードが読む環境変数は、どれも見本の .dev.vars.example に載っている', () => {
+    const example = readFileSync(join(WORKERS_DIR, '.dev.vars.example'), 'utf8');
+    const documented = new Set([...example.matchAll(/^#?\s*([A-Z][A-Z0-9_]+)=/gm)].map((m) => m[1]));
+    const missing = new Set<string>();
+    for (const config of workerConfigs()) {
+      for (const variable of envNames(config.main)) {
+        if (!config.ignored.has(variable) && !documented.has(variable)) missing.add(variable);
+      }
+    }
+    expect([...missing]).toEqual([]);
   });
 
   it('id は重ならず、秘密情報の種類はどれも定義にある', () => {
