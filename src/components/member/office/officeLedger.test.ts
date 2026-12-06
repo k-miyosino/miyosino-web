@@ -18,8 +18,7 @@ import {
 
 function transferDraft(overrides: Partial<LedgerDraft> = {}): LedgerDraft {
   return {
-    ...emptyDraft(),
-    type: '名義変更',
+    ...emptyDraft('名義変更'),
     propertyName: '01-101',
     ownerDisplay: '01-101 山田',
     familyName: ' 佐藤 ',
@@ -34,7 +33,6 @@ function transferDraft(overrides: Partial<LedgerDraft> = {}): LedgerDraft {
 describe('stepsFor', () => {
   it('名義変更は紙の名義変更届の順番にログイン名を足し、最後に確認', () => {
     expect(stepsFor('名義変更')).toEqual([
-      'type',
       'unit',
       'newName',
       'newLogin',
@@ -43,23 +41,14 @@ describe('stepsFor', () => {
     ]);
   });
 
-  it('氏名の変更は短い。選ぶ前は手続きの画面だけ', () => {
-    expect(stepsFor('氏名の変更')).toEqual([
-      'type',
-      'unit',
-      'newName',
-      'confirm',
-    ]);
-    expect(stepsFor(null)).toEqual(['type']);
+  it('氏名の変更は短い。どちらも手続きはメニューで選ぶので、お部屋から始める', () => {
+    expect(stepsFor('氏名の変更')).toEqual(['unit', 'newName', 'confirm']);
   });
 });
 
 describe('validateStep', () => {
-  it('手続き・お部屋を選ばないと進めない。所有者がいないお部屋も進めない', () => {
-    expect(validateStep(emptyDraft(), 'type')).toEqual([
-      '手続きを選んでください',
-    ]);
-    expect(validateStep(emptyDraft(), 'unit')).toEqual([
+  it('お部屋を選ばないと進めない。所有者がいないお部屋も進めない', () => {
+    expect(validateStep(emptyDraft('名義変更'), 'unit')).toEqual([
       'お部屋を選んでください',
     ]);
     expect(
@@ -132,10 +121,6 @@ describe('toLedgerInput', () => {
       propertyName: '01-101',
       newName: '佐藤 次郎',
     });
-  });
-
-  it('手続きを選んでいなければ送らない', () => {
-    expect(() => toLedgerInput(emptyDraft(), 'k')).toThrow();
   });
 });
 

@@ -27,7 +27,9 @@ import {
 } from './officeLedger';
 
 interface Props {
-  /** トップに戻る */
+  /** 手続き（事務員ページのメニューで選ぶ） */
+  type: OfficeLedgerType;
+  /** メニューに戻る */
   onDone: () => void;
 }
 
@@ -46,8 +48,8 @@ function errorMessages(e: unknown, fallback: string): string[] {
  * 1 画面に 1 つの質問で進め、確認画面で「台帳がこう変わります」を見せてから反映する。戻っても入力は消えない。
  * 名義変更は、管理者が先に新しい組合員の Kintone ユーザーを作っておく（0-2）
  */
-export default function OfficeLedgerForm({ onDone }: Readonly<Props>) {
-  const [draft, setDraft] = useState<LedgerDraft>(() => emptyDraft());
+export default function OfficeLedgerForm({ type, onDone }: Readonly<Props>) {
+  const [draft, setDraft] = useState<LedgerDraft>(() => emptyDraft(type));
   // 送り直しても同じキーを使い、二重に反映されないようにする
   const [submitKey] = useState(() => newSubmitKey());
   const [stepIndex, setStepIndex] = useState(0);
@@ -123,15 +125,13 @@ export default function OfficeLedgerForm({ onDone }: Readonly<Props>) {
     <section className="flex flex-col gap-6 text-gray-900">
       <div className="flex flex-col gap-1">
         <p className="text-base text-gray-600">
-          台帳を更新する ・ いま {stepIndex + 1} / {steps.length}
+          {type === '名義変更' ? '名義変更を入力する' : '氏名の変更を入力する'}{' '}
+          ・ いま {stepIndex + 1} / {steps.length}
         </p>
         <h2 className="text-2xl font-bold">{STEP_TITLES[step]}</h2>
       </div>
 
       <div className="bg-white border border-gray-300 rounded-2xl p-6 sm:p-8 flex flex-col gap-6">
-        {step === 'type' && (
-          <TypeStep value={draft.type} onChange={(type) => update({ type })} />
-        )}
         {step === 'unit' && (
           <UnitStep
             value={draft.propertyName}
@@ -316,7 +316,7 @@ function LedgerDone({
         onClick={onDone}
         className="self-start text-xl font-bold min-h-14 px-8 rounded-xl bg-blue-700 text-white hover:bg-blue-800"
       >
-        トップに戻る
+        メニューに戻る
       </button>
     </section>
   );
@@ -346,20 +346,6 @@ function ChoiceButton({
     </button>
   );
 }
-
-const TYPE_CHOICES: { type: OfficeLedgerType; title: string; note: string }[] =
-  [
-    {
-      type: '名義変更',
-      title: '名義変更',
-      note: '組合員名義変更届を受け取ったとき（お部屋を売った・譲った・相続した）',
-    },
-    {
-      type: '氏名の変更',
-      title: '氏名の変更',
-      note: '組合員の氏名が変わったとき',
-    },
-  ];
 
 /**
  * 氏名の入力。ふつうは姓と名を分けて入れ、プログラムが半角の空白でつなぐ（空白の種類で迷わないように）。
@@ -432,41 +418,6 @@ function NameStep({
           台帳の表示: <span className="font-bold">{preview}</span>
         </p>
       )}
-    </div>
-  );
-}
-
-function TypeStep({
-  value,
-  onChange,
-}: Readonly<{
-  value: OfficeLedgerType | null;
-  onChange: (type: OfficeLedgerType) => void;
-}>) {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {TYPE_CHOICES.map((choice) => {
-        const selected = value === choice.type;
-        return (
-          <button
-            key={choice.type}
-            type="button"
-            aria-pressed={selected}
-            onClick={() => onChange(choice.type)}
-            className={`text-left rounded-2xl border-2 p-6 flex flex-col gap-2 min-h-32 transition-colors ${
-              selected
-                ? 'bg-blue-50 border-blue-700'
-                : 'bg-white border-gray-300 hover:border-blue-700'
-            }`}
-          >
-            <span className="text-xl font-bold">
-              {selected ? '✓ ' : ''}
-              {choice.title}
-            </span>
-            <span className="text-base text-gray-600">{choice.note}</span>
-          </button>
-        );
-      })}
     </div>
   );
 }
