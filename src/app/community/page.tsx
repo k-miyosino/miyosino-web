@@ -17,11 +17,9 @@ export default function CommunityPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <h1 className="text-4xl md:text-6xl font-bold mb-6">コミュニティ</h1>
           <p className="text-xl md:text-2xl max-w-3xl mx-auto leading-relaxed">
-            様々な活動を通じて、
+            様々な活動を通じて、豊かなコミュニティを築いています。
             <br />
-            豊かなコミュニティを築いています
-            <br />
-            団地のコミュニティ活動をご紹介します
+            団地のコミュニティ活動をご紹介します。
           </p>
         </div>
       </section>
