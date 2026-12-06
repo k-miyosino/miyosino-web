@@ -1,94 +1,22 @@
-'use client';
-
-import { useState, useEffect } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
-import type { Photo } from '@/types/media';
 import { fetchTopImages } from '@/repositories/microcms/contentRepository';
-import { FALLBACK_IMAGE_URL } from '@/shared/constants';
+import HeroImage from './HeroImage';
 
-export default function HeroSection() {
-  const [heroPhoto, setHeroPhoto] = useState<Photo | null>(null);
-  const [imageLoaded, setImageLoaded] = useState(false);
-  const [imageError, setImageError] = useState(false);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const loadPhotos = async () => {
-      try {
-        setLoading(true);
-        const photos = await fetchTopImages();
-        if (photos.length > 0) {
-          const minOrderPhoto = photos.reduce((prev, current) =>
-            prev.order <= current.order ? prev : current
-          );
-          setHeroPhoto(minOrderPhoto);
-        }
-      } catch (error) {
-        console.error('[HeroSection] 写真取得エラー:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadPhotos();
-  }, []);
-
-  // ローディング中または写真が空の場合、または画像読み込みエラーの場合のフォールバック
-  if (loading || !heroPhoto || imageError) {
-    return (
-      <section className="relative bg-gradient-to-br from-green-50 to-green-100 overflow-hidden h-[70vh] min-h-[500px]">
-        <div className="absolute inset-0">
-          <div className="absolute top-10 left-10 w-20 h-20 bg-green-200 rounded-full opacity-30"></div>
-          <div className="absolute top-32 right-20 w-16 h-16 bg-green-300 rounded-full opacity-40"></div>
-          <div className="absolute bottom-20 left-1/4 w-24 h-24 bg-green-200 rounded-full opacity-25"></div>
-          <div className="absolute bottom-32 right-1/3 w-18 h-18 bg-green-300 rounded-full opacity-35"></div>
-        </div>
-        <HeroContent />
-      </section>
-    );
-  }
+// トップの写真と見出し。写真はビルドのときに microCMS から取得する（サーバーコンポーネント）。
+// 背景は濃い緑にしておき、写真が無いときや読み込み中・読み込めなかったときも白い見出しが読めるようにする。
+export default async function HeroSection() {
+  const photos = await fetchTopImages();
+  const heroPhoto =
+    photos.length > 0
+      ? photos.reduce((prev, current) =>
+          prev.order <= current.order ? prev : current
+        )
+      : null;
 
   return (
-    <section className="relative overflow-hidden flex flex-col">
-      {/* 背景写真 */}
-      <div className="relative h-[70vh] min-h-[500px]">
-        <div className="absolute inset-0">
-          <Image
-            src={heroPhoto.image?.url || FALLBACK_IMAGE_URL}
-            alt={heroPhoto.title || 'ヒーロー画像'}
-            fill
-            priority
-            className="object-cover"
-            sizes="100vw"
-            style={{
-              objectFit: 'cover',
-              objectPosition: 'center',
-            }}
-            unoptimized
-            onLoad={() => {
-              setImageLoaded(true);
-              setImageError(false);
-            }}
-            onError={() => {
-              console.error(
-                '[HeroSection] 画像読み込みエラー:',
-                heroPhoto.image.url
-              );
-              setImageError(true);
-              setImageLoaded(false);
-            }}
-          />
-          {/* 画像読み込み中のインジケーター（オプション） */}
-          {!imageLoaded && !imageError && (
-            <div className="absolute inset-0 bg-gray-200 animate-pulse" />
-          )}
-          {/* オーバーレイ（テキストの可読性向上） */}
-          <div className="absolute inset-0 bg-gradient-to-br from-black/40 via-black/20 to-black/40"></div>
-        </div>
-
-        <HeroContent />
-      </div>
+    <section className="relative overflow-hidden h-[70vh] min-h-[500px] bg-gradient-to-br from-green-700 to-green-900">
+      {heroPhoto && <HeroImage photo={heroPhoto} />}
+      <HeroContent />
     </section>
   );
 }

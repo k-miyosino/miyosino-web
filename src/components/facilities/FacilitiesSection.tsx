@@ -1,5 +1,3 @@
-'use client';
-
 import CommonFacilitiesSection from './CommonFacilitiesSection';
 import ServicesSection from './ServicesSection';
 

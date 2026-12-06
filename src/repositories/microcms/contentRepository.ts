@@ -3,6 +3,12 @@
  *
  * Cloudflare Workers 経由で MicroCMS からコンテンツを取得します。
  * API キーはサーバーサイド（Cloudflare Workers）で管理されます。
+ *
+ * ここの関数はページを組み立てるとき（サーバーコンポーネント）に呼ぶ。
+ * 本番では `next build` の静的エクスポートの最中に1回だけ取得し、結果を HTML に入れる。
+ * 見る人のブラウザからは取りに行かないので、ページを開いた瞬間に内容が出る。
+ * microCMS を更新したときは、Webhook でビルドし直して反映する（OPS.md の「microCMS の更新を反映する」）。
+ * 取得に失敗したら例外を投げてビルドを止める。前の版が公開されたまま残り、空のページは出ない。
  */
 
 import { ContentCategoryId } from '@/types/categories';
@@ -56,7 +62,7 @@ async function fetchContents<T extends WithCategory>(
   url.searchParams.append('orders', 'order');
   url.searchParams.append('getAll', 'true');
 
-  const response = await fetch(url.toString(), { cache: 'no-store' });
+  const response = await fetch(url.toString());
 
   if (!response.ok) {
     throw new Error(
@@ -132,7 +138,7 @@ export async function fetchTopImages(): Promise<Photo[]> {
   url.searchParams.append('orders', 'order');
   url.searchParams.append('getAll', 'true');
 
-  const response = await fetch(url.toString(), { cache: 'no-store' });
+  const response = await fetch(url.toString());
 
   if (!response.ok) {
     throw new Error(

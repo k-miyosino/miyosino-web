@@ -1,5 +1,3 @@
-'use client';
-
 import CommunityActivities from './CommunityActivities';
 import CommunityCircle from './CommunityCircle';
 

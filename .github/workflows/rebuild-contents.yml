@@ -1,0 +1,36 @@
+name: Rebuild Contents
+
+# microCMS の内容（トップの写真・団地の四季・自治会活動・共有施設・サービス）は、
+# ビルドのときに HTML に入れている。microCMS を更新したら、ここから Deploy を動かしてビルドし直す。
+#
+# - repository_dispatch: microCMS の Webhook（GitHub Actions 連携）から呼ばれる。トリガーイベント名は microcms_build
+# - schedule: Webhook が届かなかったときの念のため。毎日1回ビルドし直す
+# - workflow_dispatch: GitHub の画面から手で動かす
+#
+# repository_dispatch と schedule は、main ブランチにあるこのファイルだけが動く。
+# 公開中のサイト（GitHub Pages）は staging から出しているので、Deploy を staging で動かす。
+# さくらの本番（main）のデプロイを再開したら、main の行も足す。手順は OPS.md の「microCMS の更新を反映する」
+on:
+  repository_dispatch:
+    types: [microcms_build]
+  schedule:
+    - cron: '0 19 * * *' # 毎日 AM4:00 JST（= 19:00 UTC）
+  workflow_dispatch:
+
+permissions:
+  actions: write # Deploy を動かす
+
+concurrency:
+  group: rebuild-contents
+  cancel-in-progress: true
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      # GITHUB_TOKEN で workflow_dispatch を送ると、Deploy の実行が新しく始まる
+      - name: Run Deploy on staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run deploy.yml --ref staging -f branch=staging

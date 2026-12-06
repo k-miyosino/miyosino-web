@@ -1,47 +1,10 @@
-'use client';
-
-import { useState, useEffect } from 'react';
 import Image from 'next/image';
-import type { CommunityActivity } from '@/types/community';
 import { fetchCommunityActivities } from '@/repositories/microcms/contentRepository';
 import { communitySections } from './data';
 
-export default function CommunityActivities() {
-  const [activities, setActivities] = useState<CommunityActivity[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const loadActivities = async () => {
-      try {
-        setLoading(true);
-        const data = await fetchCommunityActivities();
-        setActivities(data);
-      } catch (error) {
-        console.error(
-          '[CommunityActivities] 自治会活動データ取得エラー:',
-          error
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadActivities();
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="space-y-8">
-        <h2 className="text-2xl font-bold text-gray-900 text-center mb-8">
-          自治会活動
-        </h2>
-        <div className="text-center py-8">
-          <p className="text-gray-500">読み込み中...</p>
-        </div>
-      </div>
-    );
-  }
-
+// ビルドのときに microCMS から取得して HTML に入れる（サーバーコンポーネント）
+export default async function CommunityActivities() {
+  const activities = await fetchCommunityActivities();
   const sectionData = communitySections.find((s) => s.id === 'activities');
 
   return (
