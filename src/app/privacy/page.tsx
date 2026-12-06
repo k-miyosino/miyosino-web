@@ -12,7 +12,7 @@ export default function PrivacyPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* ヒーローセクション */}
-      <section className="bg-gradient-to-r from-green-600 to-blue-600 text-white py-20">
+      <section className="bg-green-800 text-white py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <h1 className="text-4xl md:text-6xl font-bold mb-6">
             プライバシーポリシー
@@ -192,7 +192,7 @@ export default function PrivacyPage() {
                 プライバシーポリシーに関するお問い合わせは、
                 <Link
                   href="/contact"
-                  className="text-blue-600 hover:text-blue-800 underline"
+                  className="text-green-700 hover:text-green-900 underline"
                 >
                   お問い合わせページ
                 </Link>

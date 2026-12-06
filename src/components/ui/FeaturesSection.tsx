@@ -51,7 +51,7 @@ export function FeaturesSection() {
     <div className="bg-white py-24 sm:py-32">
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
         <div className="mb-12">
-          <div className="bg-gradient-to-r from-green-50 to-blue-50 border-l-4 border-green-600 rounded-lg p-6 shadow-sm">
+          <div className="bg-green-50 border-l-4 border-green-700 rounded-lg p-6 shadow-sm">
             <h2 className="text-3xl font-bold text-gray-900 flex items-center justify-start gap-3">
               <span className="text-4xl">✨</span>
               <span>かわつる三芳野団地の魅力</span>
@@ -66,7 +66,7 @@ export function FeaturesSection() {
             {features.map((feature) => (
               <div key={feature.name} className="relative pl-16">
                 <dt className="text-base font-semibold leading-7 text-gray-900">
-                  <div className="absolute left-0 top-0 flex h-10 w-10 items-center justify-center rounded-lg bg-green-600">
+                  <div className="absolute left-0 top-0 flex h-10 w-10 items-center justify-center rounded-lg bg-green-700">
                     <feature.icon
                       className="h-6 w-6 text-white"
                       aria-hidden="true"

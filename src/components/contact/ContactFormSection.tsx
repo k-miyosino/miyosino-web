@@ -217,16 +217,16 @@ export default function ContactFormSection() {
   return (
     <div
       id="form"
-      className="bg-white rounded-2xl shadow-lg border-2 border-blue-500 p-8 lg:p-10 relative"
+      className="bg-white rounded-2xl shadow-lg border-2 border-green-700 p-8 lg:p-10 relative"
     >
       {/* セクション識別用のバッジ */}
-      <div className="absolute top-4 right-4 bg-blue-100 text-blue-700 text-xs font-semibold px-3 py-1 rounded-full">
+      <div className="absolute top-4 right-4 bg-green-100 text-green-800 text-xs font-semibold px-3 py-1 rounded-full">
         フォーム
       </div>
       <div className="text-center mb-8">
-        <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+        <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
           <svg
-            className="w-8 h-8 text-blue-600"
+            className="w-8 h-8 text-green-700"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -242,7 +242,7 @@ export default function ContactFormSection() {
         <h2 className="text-2xl font-bold text-gray-900 mb-2">
           お問い合わせフォーム
         </h2>
-        <div className="w-16 h-1 bg-blue-500 rounded-full mx-auto mt-2 mb-3"></div>
+        <div className="w-16 h-1 bg-green-700 rounded-full mx-auto mt-2 mb-3"></div>
         <p className="text-gray-600">
           詳細なご質問やご相談は、こちらのフォームからお送りください
         </p>
@@ -252,7 +252,7 @@ export default function ContactFormSection() {
         <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
           <div className="flex items-center space-x-3">
             <svg
-              className="w-5 h-5 text-green-600"
+              className="w-5 h-5 text-green-700"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -316,7 +316,7 @@ export default function ContactFormSection() {
             name="type"
             value={formData.type}
             onChange={handleInputChange}
-            className="w-full px-3 py-2 bg-white text-gray-900 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-sm"
+            className="w-full px-3 py-2 bg-white text-gray-900 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600 focus:border-green-600 shadow-sm"
             required
           >
             {Object.entries(CONTACT_TYPE_LABELS).map(([value, label]) => (
@@ -341,7 +341,7 @@ export default function ContactFormSection() {
             name="name"
             value={formData.name}
             onChange={handleInputChange}
-            className="w-full px-3 py-2 bg-white text-gray-900 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-sm placeholder:text-gray-400"
+            className="w-full px-3 py-2 bg-white text-gray-900 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600 focus:border-green-600 shadow-sm placeholder:text-gray-400"
             placeholder="三芳野 太郎"
             required
           />
@@ -361,7 +361,7 @@ export default function ContactFormSection() {
             name="email"
             value={formData.email}
             onChange={handleInputChange}
-            className="w-full px-3 py-2 bg-white text-gray-900 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-sm placeholder:text-gray-400"
+            className="w-full px-3 py-2 bg-white text-gray-900 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600 focus:border-green-600 shadow-sm placeholder:text-gray-400"
             placeholder="example@email.com"
             required
           />
@@ -381,7 +381,7 @@ export default function ContactFormSection() {
             name="phone"
             value={formData.phone}
             onChange={handleInputChange}
-            className="w-full px-3 py-2 bg-white text-gray-900 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-sm placeholder:text-gray-400"
+            className="w-full px-3 py-2 bg-white text-gray-900 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600 focus:border-green-600 shadow-sm placeholder:text-gray-400"
             placeholder="090-1234-5678"
           />
         </div>
@@ -400,7 +400,7 @@ export default function ContactFormSection() {
             name="subject"
             value={formData.subject}
             onChange={handleInputChange}
-            className="w-full px-3 py-2 bg-white text-gray-900 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-sm placeholder:text-gray-400"
+            className="w-full px-3 py-2 bg-white text-gray-900 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600 focus:border-green-600 shadow-sm placeholder:text-gray-400"
             placeholder="お問い合わせの件名をご入力ください"
             required
           />
@@ -420,7 +420,7 @@ export default function ContactFormSection() {
             value={formData.message}
             onChange={handleInputChange}
             rows={6}
-            className="w-full px-3 py-2 bg-white text-gray-900 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-sm placeholder:text-gray-400 resize-y"
+            className="w-full px-3 py-2 bg-white text-gray-900 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600 focus:border-green-600 shadow-sm placeholder:text-gray-400 resize-y"
             placeholder="お問い合わせの詳細をご記入ください"
             required
           />
@@ -434,7 +434,7 @@ export default function ContactFormSection() {
             name="privacyConsent"
             checked={formData.privacyConsent}
             onChange={handleInputChange}
-            className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+            className="mt-1 h-4 w-4 text-green-700 focus:ring-green-600 border-gray-300 rounded"
             required
           />
           <label
@@ -444,7 +444,7 @@ export default function ContactFormSection() {
             <span className="text-red-500">*</span>{' '}
             <Link
               href="/privacy"
-              className="text-blue-600 hover:text-blue-800 underline font-semibold"
+              className="text-green-700 hover:text-green-900 underline font-semibold"
             >
               プライバシーポリシー
             </Link>
@@ -499,7 +499,7 @@ export default function ContactFormSection() {
             disabled={!isFormValid || isSubmitting}
             className={`w-full py-3 px-6 rounded-lg font-medium transition-colors duration-200 ${
               isFormValid && !isSubmitting
-                ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                ? 'bg-green-700 hover:bg-green-800 text-white'
                 : 'bg-gray-300 text-gray-500 cursor-not-allowed'
             }`}
           >

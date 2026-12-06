@@ -5,7 +5,7 @@ export function TrainAccessSection() {
     <section id="train" className="bg-white py-16 sm:py-20 scroll-mt-20">
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
         <div className="mx-auto max-w-2xl lg:text-center">
-          <h2 className="text-base font-semibold leading-7 text-green-600">
+          <h2 className="text-base font-semibold leading-7 text-green-700">
             電車でのアクセス
           </h2>
           <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">
@@ -20,7 +20,7 @@ export function TrainAccessSection() {
         <div className="mx-auto mt-16 max-w-2xl">
           <div className="rounded-2xl bg-green-50 p-8 shadow-sm ring-1 ring-green-200">
             <div className="flex items-center gap-x-3 mb-6">
-              <div className="h-8 w-8 bg-green-600 rounded-lg flex items-center justify-center">
+              <div className="h-8 w-8 bg-green-700 rounded-lg flex items-center justify-center">
                 <svg
                   className="h-5 w-5 text-white"
                   fill="currentColor"
@@ -55,7 +55,7 @@ export function TrainAccessSection() {
 
               <div className="space-y-3">
                 <div className="flex items-center gap-x-3">
-                  <div className="h-5 w-5 bg-green-600 rounded flex items-center justify-center">
+                  <div className="h-5 w-5 bg-green-700 rounded flex items-center justify-center">
                     <svg
                       className="h-3 w-3 text-white"
                       fill="currentColor"
@@ -73,7 +73,7 @@ export function TrainAccessSection() {
                   </span>
                 </div>
                 <div className="flex items-center gap-x-3">
-                  <div className="h-5 w-5 bg-green-600 rounded flex items-center justify-center">
+                  <div className="h-5 w-5 bg-green-700 rounded flex items-center justify-center">
                     <svg
                       className="h-3 w-3 text-white"
                       fill="currentColor"
@@ -98,7 +98,7 @@ export function TrainAccessSection() {
                   href="https://transfer-cloud.navitime.biz/tobubus/courses/timetables?busstop=00311020&external-destination=011"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center w-full gap-x-2 px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors duration-200 text-sm font-medium"
+                  className="inline-flex items-center justify-center w-full gap-x-2 px-4 py-3 bg-green-700 text-white rounded-lg hover:bg-green-800 transition-colors duration-200 text-sm font-medium"
                 >
                   <svg
                     className="w-5 h-5"
@@ -145,12 +145,12 @@ export function TrainAccessSection() {
                 className="rounded-lg bg-gray-50 p-6 text-center hover:bg-gray-100 transition-colors"
               >
                 <div className="flex items-center justify-center gap-x-2 mb-2">
-                  <div className="h-4 w-4 bg-green-600 rounded"></div>
+                  <div className="h-4 w-4 bg-green-700 rounded"></div>
                   <span className="text-lg font-semibold text-gray-900">
                     {route.destination}
                   </span>
                 </div>
-                <p className="text-2xl font-bold text-green-600 mb-1">
+                <p className="text-2xl font-bold text-green-700 mb-1">
                   {route.time}
                 </p>
                 <p className="text-xs text-gray-600">{route.route}</p>
