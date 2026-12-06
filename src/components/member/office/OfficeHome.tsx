@@ -7,7 +7,7 @@ import {
   fetchOfficeLedgerLogs,
   fetchOfficeMe,
 } from '@/repositories/office/officeRepository';
-import { OfficeMe } from '@/types/office';
+import { OfficeLedgerType, OfficeMe } from '@/types/office';
 import OfficeLedgerForm from './OfficeLedgerForm';
 import OfficeLedgerLogList from './OfficeLedgerLogList';
 import OfficeParkingSection from './OfficeParkingSection';
@@ -33,6 +33,8 @@ export default function OfficeHome() {
   const [unitName, setUnitName] = useState<string | null>(null);
   const [unitOrigin, setUnitOrigin] = useState<UnitOrigin>('units');
   const [building, setBuilding] = useState<string | null>(null);
+  // 台帳を更新する手続き（メニューで選ぶ）
+  const [ledgerType, setLedgerType] = useState<OfficeLedgerType>('名義変更');
 
   useEffect(() => {
     // 事務員のトークンでなければ、Worker に問い合わせずに「事務員だけ」と出す
@@ -80,8 +82,16 @@ export default function OfficeHome() {
     return <p className="text-lg text-gray-600">読み込み中...</p>;
   }
 
+  const openLedger = (type: OfficeLedgerType) => {
+    setLedgerType(type);
+    setView('ledger');
+    window.scrollTo({ top: 0 });
+  };
+
   if (view === 'ledger') {
-    return <OfficeLedgerForm onDone={() => setView('home')} />;
+    return (
+      <OfficeLedgerForm type={ledgerType} onDone={() => setView('home')} />
+    );
   }
 
   const openUnit = (origin: UnitOrigin) => (name: string) => {
@@ -135,9 +145,14 @@ export default function OfficeHome() {
 
       <MenuGroup title="届を受け取ったら">
         <MenuCard
-          title="台帳を更新する"
-          description="名義変更（組合員名義変更届）・氏名の変更を、台帳に反映します"
-          onClick={() => setView('ledger')}
+          title="名義変更を入力する"
+          description="組合員名義変更届を受け取ったとき（お部屋を売った・譲った・相続した）。旧組合員の所有を終え、新しい組合員を登録します"
+          onClick={() => openLedger('名義変更')}
+        />
+        <MenuCard
+          title="氏名の変更を入力する"
+          description="組合員の氏名が変わったとき。組合員の登録の表示を書き換えます"
+          onClick={() => openLedger('氏名の変更')}
         />
       </MenuGroup>
 
