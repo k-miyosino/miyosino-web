@@ -18,8 +18,8 @@
 # ==== 共通（kintone を使う Worker、ログインを確かめる Worker）====
 
 KINTONE_DOMAIN=your-subdomain.cybozu.com
-# ログインの印（JWT）の署名。auth Worker が出したトークンを確かめるので、auth Worker と同じ値にする
-# 新しく作るとき: npm run generate-jwt-secret
+# ログインの印（JWT）の署名。本番の値はだれも知らなくてよい（Worker だけが知っている）。ふつうは手元の練習用の値でよい
+# 手元の Worker で本番のログインを確かめたいときだけ、npm run rotate-jwt-secret -- --write-dev-vars で本番と同じ新しい値にする
 JWT_SECRET=your-random-secret
 
 # ==== デプロイ（各自の PC から wrangler deploy するとき。ふだんは GitHub Actions がデプロイする）====

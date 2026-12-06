@@ -251,18 +251,9 @@ export default function [Component]Content() {
 }
 ```
 
-### 5. set-jwt-secret.shの更新
+### 5. JWT_SECRET の設定
 
-`workers/scripts/set-jwt-secret.sh` の `WORKERS` 配列に新しいWorkerを追加：
-
-```bash
-WORKERS=(
-  "wrangler.auth.toml"
-  "wrangler.announcements.toml"
-  # ... 既存のWorker
-  "wrangler.[worker-name].toml"  # 追加
-)
-```
+JWT_SECRET を入れるスクリプト（`npm run rotate-jwt-secret`）は、コードが `env.JWT_SECRET` を読む Worker を自動で見つけるので、一覧を直す必要はありません。今の値はだれも知らない（Worker だけが知っている）ので、新しい Worker に入れるときは、デプロイのあとに全部の Worker を入れ替えます（ログイン中の全員がログインし直しになります）。
 
 `.github/workflows/deploy-workers.yml` の手動実行用の選択肢（`options`）にもWorker名を追加：
 
@@ -358,10 +349,9 @@ cd workers
 # 環境変数を設定
 npx wrangler secret put KINTONE_DOMAIN --config wrangler.[worker-name].toml
 npx wrangler secret put KINTONE_API_TOKEN_[NAME] --config wrangler.[worker-name].toml
-npx wrangler secret put JWT_SECRET --config wrangler.[worker-name].toml
 ```
 
-**重要**: JWT_SECRETはすべてのWorkerで同じ値を使用する必要があります。`npm run set-jwt-secret` を実行して一括設定してください。
+**重要**: JWT_SECRETはすべてのWorkerで同じ値を使用する必要があります。新しい Worker をデプロイしたら、`workers/` で `npm run rotate-jwt-secret` を実行して、全部の Worker に新しい値を入れてください。
 
 ## デプロイと動作確認
 
@@ -406,7 +396,7 @@ npx wrangler secret list --config wrangler.[worker-name].toml
 ### 設定ファイル
 
 - [ ] `workers/package.json` を更新（必要に応じて）
-- [ ] `workers/scripts/set-jwt-secret.sh` を更新
+- [ ] デプロイのあと `npm run rotate-jwt-secret` で JWT_SECRET を全部の Worker に入れ直す
 
 ### ドキュメント
 
@@ -469,7 +459,7 @@ npx wrangler secret list --config wrangler.[worker-name].toml
 ### 401 Unauthorized エラー
 
 1. JWT_SECRETがすべてのWorkerで同じ値になっているか確認
-2. `npm run set-jwt-secret` を実行してJWT_SECRETを一括設定
+2. `workers/` で `npm run rotate-jwt-secret` を実行して、全部の Worker に新しい JWT_SECRET を入れる
 3. 環境変数が正しく設定されているか確認
 
 ### 環境変数が設定されていないエラー
