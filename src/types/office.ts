@@ -88,6 +88,48 @@ export interface OfficeParkingList {
   parkings: OfficeParking[];
 }
 
+/** 所有状況・駐車場の契約の登録・更新（workers/api/_office-records.ts の RECORD_TYPES と合わせる） */
+export type OfficeRecordType =
+  '駐車場の登録' | '駐車場の終了' | '駐車場の変更' | '所有期間の変更';
+
+/** 所有状況・駐車場の契約の登録・更新で送る内容（POST /office/records・/office/records/preview） */
+export type OfficeRecordInput =
+  | {
+      type: '駐車場の登録';
+      submitKey: string;
+      propertyName: string;
+      /** 'YYYY-MM'（その月の 1 日から） */
+      startMonth: string;
+      fee: number;
+    }
+  | {
+      type: '駐車場の終了';
+      submitKey: string;
+      propertyName: string;
+      parkingId: string;
+      /** 'YYYY-MM'（その月の末日まで） */
+      endMonth: string;
+    }
+  | {
+      type: '駐車場の変更';
+      submitKey: string;
+      propertyName: string;
+      parkingId: string;
+      startMonth: string;
+      /** '' なら終了日なし（続く） */
+      endMonth: string;
+      fee: number;
+    }
+  | {
+      type: '所有期間の変更';
+      submitKey: string;
+      propertyName: string;
+      ownershipId: string;
+      startDate: string;
+      /** '' なら終了日なし（続く） */
+      endDate: string;
+    };
+
 export type OfficeLedgerType = '名義変更' | '氏名の変更';
 
 /** 台帳の更新で送る内容（workers/api/_office-ledger.ts の parseLedgerInput が受け取る形） */
@@ -141,4 +183,6 @@ export interface OfficeLedgerLog {
   enteredAt: string;
   canceledBy: string;
   canceledAt: string;
+  /** 何をしたかの説明（所有状況・駐車場の契約の登録・更新。なければ空） */
+  detail?: string[];
 }

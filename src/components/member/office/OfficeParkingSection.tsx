@@ -104,7 +104,7 @@ export default function OfficeParkingSection({ onOpenUnit }: Readonly<Props>) {
         <div className="bg-white border border-gray-300 rounded-2xl overflow-x-auto">
           <table className="w-full text-left text-lg">
             <caption className="sr-only">駐車場の契約</caption>
-            <thead className="bg-gray-100 text-base text-gray-700">
+            <thead className="bg-gray-100 text-base text-gray-700 whitespace-nowrap">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">
                   住戸
@@ -144,7 +144,7 @@ export default function OfficeParkingSection({ onOpenUnit }: Readonly<Props>) {
                       '—'
                     )}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 whitespace-nowrap">
                     {memberName(p.member, p.propertyName)}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">

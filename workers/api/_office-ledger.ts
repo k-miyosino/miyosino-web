@@ -261,19 +261,19 @@ export interface LedgerPlan {
   proration: Proration | null;
 }
 
-const put = (app: string, id: string, revision: string | null, record: Record<string, unknown>): BulkRequest => ({
+export const put = (app: string, id: string, revision: string | null, record: Record<string, unknown>): BulkRequest => ({
   method: 'PUT',
   api: '/k/v1/record.json',
   payload: revision ? { app, id, revision, record } : { app, id, record },
 });
 
-const post = (app: string, record: Record<string, unknown>): BulkRequest => ({
+export const post = (app: string, record: Record<string, unknown>): BulkRequest => ({
   method: 'POST',
   api: '/k/v1/record.json',
   payload: { app, record },
 });
 
-const value = (v: string) => ({ value: v });
+export const value = (v: string) => ({ value: v });
 
 /** その日の日割り（負担を切り替える日を新しい組合員の初日とし、その月の日数で割って円未満を切り捨てる。決定済み） */
 export function computeProration(switchDate: string, monthlyFee: number): Proration | null {
@@ -568,9 +568,21 @@ export interface LogView {
   enteredAt: string;
   canceledBy: string;
   canceledAt: string;
+  /** 何をしたかの説明（所有状況・駐車場の契約の登録・更新で、変更後の値に残した summary。なければ空） */
+  detail: string[];
 }
 
-/** 台帳の更新記録を画面に返す形にする（変更前後の値・送信キーは返さない） */
+/** 変更後の値（JSON）から、画面に出す説明（summary）を取り出す。読めなければ空 */
+function logDetail(afterJson: string): string[] {
+  try {
+    const after = JSON.parse(afterJson) as { summary?: unknown };
+    return Array.isArray(after.summary) ? after.summary.filter((s): s is string => typeof s === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 台帳の更新記録を画面に返す形にする（変更前後の値・送信キーは返さない。変更後の値からは説明だけを返す） */
 export function toLogView(record: LogRecord): LogView {
   return {
     id: str(record, '$id'),
@@ -586,6 +598,7 @@ export function toLogView(record: LogRecord): LogView {
     enteredAt: str(record, 'entered_at'),
     canceledBy: str(record, 'canceled_by'),
     canceledAt: str(record, 'canceled_at'),
+    detail: logDetail(str(record, 'after')),
   };
 }
 

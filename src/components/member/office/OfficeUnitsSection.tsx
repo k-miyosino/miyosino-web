@@ -109,7 +109,7 @@ export default function OfficeUnitsSection({
           <caption className="sr-only">
             {current.building}号棟の住戸と組合員
           </caption>
-          <thead className="bg-gray-100 text-base text-gray-700">
+          <thead className="bg-gray-100 text-base text-gray-700 whitespace-nowrap">
             <tr>
               <th scope="col" className="px-4 py-3 font-medium">
                 部屋
@@ -134,7 +134,7 @@ export default function OfficeUnitsSection({
                     {unit.room}号室
                   </button>
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-3 whitespace-nowrap">
                   {unit.owner ? (
                     ownerName(unit)
                   ) : (

@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { fetchOfficeUnitDetail } from '@/repositories/office/officeRepository';
 import { OfficeUnitDetail } from '@/types/office';
+import OfficeRecordForm, { RecordMode } from './OfficeRecordForm';
+import { canEditOwnership, canEditParking } from './officeRecords';
 import {
   formatPeriod,
   formatYen,
@@ -16,14 +18,19 @@ interface Props {
 }
 
 /**
- * 住戸の詳細（事務員専用ページ。見るだけ）。
- * いまの組合員と月額、所有の記録、その住戸の組合員の駐車場の契約を 1 画面に出す
+ * 住戸の詳細（事務員専用ページ）。
+ * いまの組合員と月額、所有の記録、その住戸の組合員の駐車場の契約を 1 画面に出す。
+ * 駐車場の契約の登録・終了・修正と、所有の期間の修正は、ここのボタンから行う（OFFICE.md 0-7）
  */
 export default function OfficeUnitDetailView({
   propertyName,
 }: Readonly<Props>) {
   const [data, setData] = useState<OfficeUnitDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 登録・更新の入力を開いているとき、その内容
+  const [mode, setMode] = useState<RecordMode | null>(null);
+  // 台帳に反映したら増やして、詳細を読み直す
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     // 住戸を変えるときは、呼ぶ側が key を変えて作り直す（前の住戸の表示を残さない）
@@ -41,7 +48,12 @@ export default function OfficeUnitDetailView({
     return () => {
       cancelled = true;
     };
-  }, [propertyName]);
+  }, [propertyName, reloadKey]);
+
+  const open = (next: RecordMode) => {
+    setMode(next);
+    window.scrollTo({ top: 0 });
+  };
 
   if (error) {
     return (
@@ -52,6 +64,22 @@ export default function OfficeUnitDetailView({
   }
   if (!data) {
     return <p className="text-lg text-gray-600">読み込み中...</p>;
+  }
+
+  if (mode) {
+    return (
+      <OfficeRecordForm
+        mode={mode}
+        detail={data}
+        onClose={(changed) => {
+          setMode(null);
+          if (changed) {
+            setData(null);
+            setReloadKey((k) => k + 1);
+          }
+        }}
+      />
+    );
   }
 
   const { unit, ownerships, parkings } = data;
@@ -76,7 +104,8 @@ export default function OfficeUnitDetailView({
           </span>
         </h2>
         <p className="text-base text-gray-600">
-          {data.date} の時点の台帳です。この画面では、見るだけで変えられません。
+          {data.date}{' '}
+          の時点の台帳です。駐車場の契約と所有の期間は、表の右のボタンから登録・修正できます。
         </p>
       </div>
 
@@ -134,7 +163,18 @@ export default function OfficeUnitDetailView({
       </div>
 
       <section className="flex flex-col gap-3">
-        <h3 className="text-xl font-bold">駐車場の契約</h3>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-xl font-bold">駐車場の契約</h3>
+          {parkings !== null && owner && (
+            <button
+              type="button"
+              onClick={() => open({ type: '駐車場の登録' })}
+              className={ACTION_BUTTON}
+            >
+              ＋ 新しい契約を登録する
+            </button>
+          )}
+        </div>
         {parkings === null ? (
           <p className="text-base text-gray-600">
             駐車場の契約は、まだこの画面で読めるように設定されていません。
@@ -147,7 +187,7 @@ export default function OfficeUnitDetailView({
           <div className="bg-white border border-gray-300 rounded-2xl overflow-x-auto">
             <table className="w-full text-left text-lg">
               <caption className="sr-only">{unit.name} の駐車場の契約</caption>
-              <thead className="bg-gray-100 text-base text-gray-700">
+              <thead className="bg-gray-100 text-base text-gray-700 whitespace-nowrap">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">
                     契約者
@@ -161,6 +201,9 @@ export default function OfficeUnitDetailView({
                   <th scope="col" className="px-4 py-3 font-medium">
                     いま
                   </th>
+                  <th scope="col" className="px-4 py-3">
+                    <span className="sr-only">操作</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -169,7 +212,7 @@ export default function OfficeUnitDetailView({
                     key={p.id}
                     className={`border-t border-gray-200 ${p.current ? '' : 'text-gray-500'}`}
                   >
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       {memberName(p.member, unit.name)}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
@@ -183,6 +226,32 @@ export default function OfficeUnitDetailView({
                         active={p.current}
                         label={parkingStateLabel(p, data.date)}
                       />
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {canEditParking(p, data.date) && (
+                        <span className="flex gap-2">
+                          {!p.endDate && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                open({ type: '駐車場の終了', parking: p })
+                              }
+                              className={ACTION_BUTTON}
+                            >
+                              終える
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              open({ type: '駐車場の変更', parking: p })
+                            }
+                            className={ACTION_BUTTON}
+                          >
+                            直す
+                          </button>
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -200,7 +269,7 @@ export default function OfficeUnitDetailView({
           <div className="bg-white border border-gray-300 rounded-2xl overflow-x-auto">
             <table className="w-full text-left text-lg">
               <caption className="sr-only">{unit.name} の所有の記録</caption>
-              <thead className="bg-gray-100 text-base text-gray-700">
+              <thead className="bg-gray-100 text-base text-gray-700 whitespace-nowrap">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">
                     組合員
@@ -214,6 +283,9 @@ export default function OfficeUnitDetailView({
                   <th scope="col" className="px-4 py-3 font-medium">
                     状況
                   </th>
+                  <th scope="col" className="px-4 py-3">
+                    <span className="sr-only">操作</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -222,7 +294,7 @@ export default function OfficeUnitDetailView({
                     key={o.id}
                     className={`border-t border-gray-200 ${o.current ? '' : 'text-gray-500'}`}
                   >
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       {memberName(o.member, unit.name)}
                       <span className="block text-sm text-gray-500">
                         {o.userCode}
@@ -243,6 +315,19 @@ export default function OfficeUnitDetailView({
                         label={o.status || (o.current ? '所有中' : '—')}
                       />
                     </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {canEditOwnership(o, data.date) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            open({ type: '所有期間の変更', ownership: o })
+                          }
+                          className={ACTION_BUTTON}
+                        >
+                          期間を直す
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -253,6 +338,9 @@ export default function OfficeUnitDetailView({
     </section>
   );
 }
+
+const ACTION_BUTTON =
+  'text-base font-bold min-h-11 px-4 rounded-lg border-2 border-blue-700 text-blue-800 bg-white hover:bg-blue-50';
 
 function StatusBadge({
   active,

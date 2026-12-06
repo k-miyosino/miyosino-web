@@ -16,6 +16,7 @@ import {
   planRename,
   planTransfer,
 } from '../api/_office-ledger';
+import { RECORD_TYPES, parseRecordInput, planRecord } from '../api/_office-records';
 
 interface FieldDefinition {
   type: string;
@@ -96,8 +97,34 @@ describe('台帳の更新記録アプリの定義', () => {
     }
   });
 
+  it('所有状況・駐車場の契約の登録・更新で書くフィールドもすべてある', () => {
+    const inputs = [
+      { type: '駐車場の登録', startMonth: '2026-12', fee: 3000 },
+      { type: '駐車場の終了', parkingId: '7', endMonth: '2026-12' },
+      { type: '駐車場の変更', parkingId: '7', startMonth: '2020-04', endMonth: '', fee: 3500 },
+      { type: '所有期間の変更', ownershipId: '10', startDate: '2010-04-01', endDate: '2026-12-31' },
+    ];
+    const parking = {
+      $id: { value: '7' },
+      $revision: { value: '1' },
+      member: owner.member,
+      user: owner.user,
+      start_date: { value: '2020-04-01' },
+      end_date: { value: null },
+      parking_fee: { value: '3000' },
+      status: { value: '有効' },
+    };
+    for (const body of inputs) {
+      const parsed = parseRecordInput({ submitKey: 'key-12345678', propertyName: '01-101', ...body }, '2026-12-06');
+      if (!parsed.ok) throw new Error(parsed.errors.join(' / '));
+      const result = planRecord(parsed.value, { today: '2026-12-06', propertyOwnerships: [owner], parking }, apps, 'x', 'y');
+      if (!result.ok) throw new Error(result.errors.join(' / '));
+      for (const code of Object.keys(result.value.logRecord)) expect(codes).toContain(code);
+    }
+  });
+
   it('ドロップダウンの選択肢が Worker と同じ（順番も）', () => {
-    expect(optionsOf('type')).toEqual([...LEDGER_TYPES]);
+    expect(optionsOf('type')).toEqual([...LEDGER_TYPES, ...RECORD_TYPES]);
     expect(optionsOf('status')).toEqual([...LOG_STATUSES]);
   });
 

@@ -11,6 +11,8 @@
  * - GET  /office/parking                  駐車場の契約の一覧（終わったもの・無効のものも含む。画面で絞る）
  * - POST /office/ledger/preview           名義変更・氏名の変更で、台帳がどう変わるか（書き込まない。確認画面用）
  * - POST /office/ledger                   名義変更・氏名の変更を台帳に反映する（1 回の bulkRequest。更新記録も残す）
+ * - POST /office/records/preview          所有状況・駐車場の契約の登録・更新で、台帳がどう変わるか（書き込まない）
+ * - POST /office/records                  所有状況・駐車場の契約の登録・更新を台帳に反映する（更新記録も残す）
  * - GET  /office/ledger/logs?date=        その日（既定は今日）の台帳の更新記録
  * - POST /office/ledger/logs/:id/cancel   その日の更新を取り消す
  *
@@ -53,6 +55,15 @@ import {
   planTransfer,
   toLogView,
 } from './_office-ledger';
+import {
+  RecordContext,
+  RecordInput,
+  RecordParking,
+  isRecordType,
+  parseRecordInput,
+  planRecord,
+  planRecordCancel,
+} from './_office-records';
 
 interface Env {
   JWT_SECRET: string;
@@ -500,7 +511,8 @@ async function handleCancel(id: string, env: Env, apps: LedgerApps, payload: JWT
     }
     throw error;
   }
-  const planned = planCancel(log, apps, todayJst(), `${payload.name}（${payload.sub}）`, new Date().toISOString());
+  const cancelPlanner = isRecordType(typeof log.type?.value === 'string' ? log.type.value : '') ? planRecordCancel : planCancel;
+  const planned = cancelPlanner(log, apps, todayJst(), `${payload.name}（${payload.sub}）`, new Date().toISOString());
   if (!planned.ok) return invalid(planned.errors, origin);
   try {
     await kintoneSend(env, 'POST', '/k/v1/bulkRequest.json', apps.log, { requests: planned.value });
@@ -512,6 +524,106 @@ async function handleCancel(id: string, env: Env, apps: LedgerApps, payload: JWT
     throw error;
   }
   return jsonResponse({ ok: true }, 200, origin);
+}
+
+/** 所有状況・駐車場の契約の登録・更新で、今の台帳の状態を読む（物件名・番号は parseRecordInput が形を確かめたもの） */
+async function loadRecordContext(env: Env, apps: LedgerApps, input: RecordInput, today: string): Promise<RecordContext> {
+  const propertyOwnerships = await fetchAllRecords<LedgerOwnership>(
+    env,
+    apps.ownership,
+    OWNERSHIP_FIELDS,
+    `property = "${input.propertyName}"`
+  );
+  if ((input.type !== '駐車場の終了' && input.type !== '駐車場の変更') || !apps.parking) {
+    return { today, propertyOwnerships };
+  }
+  const parkings = await fetchAllRecords<RecordParking>(
+    env,
+    apps.parking,
+    ['$id', '$revision', 'member', 'user', 'start_date', 'end_date', 'parking_fee', 'status'],
+    `$id = ${input.parkingId}`
+  );
+  return { today, propertyOwnerships, parking: parkings[0] ?? null };
+}
+
+async function planRecordRequest(body: unknown, env: Env, apps: LedgerApps, payload: JWTPayload) {
+  const today = todayJst();
+  const parsed = parseRecordInput(body, today);
+  if (!parsed.ok) return parsed;
+  const input = parsed.value;
+  const ctx = await loadRecordContext(env, apps, input, today);
+  const planned = planRecord(input, ctx, apps, `${payload.name}（${payload.sub}）`, new Date().toISOString());
+  return planned.ok ? { ok: true as const, input, plan: planned.value } : planned;
+}
+
+/** 所有状況・駐車場の契約の登録・更新を kintone が断ったときに、画面に出すことば */
+function recordRejectedMessage(error: KintoneError, requestCount: number): string {
+  // 台帳の更新記録（最後の書き込み）の「手続き」に、新しい手続きの選択肢がまだない（OFFICE.md 0-7 の準備）
+  if (error.requestIndex === requestCount - 1 && error.fields.some((f) => f.startsWith('record.type'))) {
+    return '台帳の更新記録アプリの「手続き」に、この手続きの選択肢がまだありません。管理者に足してもらってください（台帳は変わっていません）';
+  }
+  if (error.code === 'GAIA_CO02' || error.code === 'GAIA_CO04') {
+    return 'ほかの人が先に台帳を変えました。画面を開き直して、もう一度入力してください';
+  }
+  if (error.code.startsWith('GAIA_LO')) {
+    return '台帳のつながり（ルックアップ）が合わず、更新できませんでした。管理者に台帳の確認を頼んでください';
+  }
+  return '台帳を更新できませんでした（台帳は変わっていません）。管理者に相談してください';
+}
+
+async function handleRecordPreview(request: Request, env: Env, apps: LedgerApps, payload: JWTPayload, origin?: string) {
+  const result = await planRecordRequest(await readJsonBody(request), env, apps, payload);
+  if (!result.ok) return invalid(result.errors, origin);
+  const { summary, warnings, notices } = result.plan;
+  return jsonResponse({ summary, warnings, notices, proration: null }, 200, origin);
+}
+
+async function handleRecordApply(request: Request, env: Env, apps: LedgerApps, payload: JWTPayload, origin?: string) {
+  const body = await readJsonBody(request);
+  const submitKey = typeof (body as { submitKey?: unknown } | null)?.submitKey === 'string' ? (body as { submitKey: string }).submitKey : '';
+  // 同じ送信キーの記録がすでにあれば、新しく書き込まずにその番号を返す（形を確かめてからクエリに入れる）
+  if (/^[A-Za-z0-9-]{8,64}$/.test(submitKey)) {
+    const existing = await fetchAllRecords<LogRecord>(env, apps.log, ['$id'], `submit_key = "${submitKey}"`);
+    if (existing.length > 0) {
+      return jsonResponse({ logId: recordId(existing[0].$id?.value), duplicate: true }, 200, origin);
+    }
+  }
+  const result = await planRecordRequest(body, env, apps, payload);
+  if (!result.ok) return invalid(result.errors, origin);
+  const { input, plan: planned } = result;
+  const all: BulkRequest[] = [
+    ...planned.requests,
+    { method: 'POST', api: '/k/v1/record.json', payload: { app: apps.log, record: planned.logRecord } },
+  ];
+  let results: { id?: string }[];
+  try {
+    const data = await kintoneSend<{ results: { id?: string }[] }>(env, 'POST', '/k/v1/bulkRequest.json', apps.log, {
+      requests: all,
+    });
+    results = data.results;
+  } catch (error) {
+    if (error instanceof KintoneError && error.status === 400) {
+      logRejected(input.type, error, all);
+      return jsonResponse({ error: 'kintone_rejected', messages: [recordRejectedMessage(error, all.length)] }, 409, origin);
+    }
+    throw error;
+  }
+  const logId = String(results.at(-1)?.id ?? '');
+  // 駐車場の登録は、取り消しに使うため、作った契約の番号を記録に足す（失敗しても台帳の更新は済んでいる）
+  if (input.type === '駐車場の登録') {
+    const after = JSON.parse(planned.logRecord.after.value) as Record<string, unknown>;
+    after.ids = { parking: String(results[0]?.id ?? '') };
+    try {
+      await kintoneSend(env, 'PUT', '/k/v1/record.json', apps.log, {
+        app: apps.log,
+        id: logId,
+        record: { after: { value: JSON.stringify(after) } },
+      });
+    } catch (error) {
+      console.error('[Office] Failed to save created ids to the log:', error instanceof Error ? error.message : error);
+    }
+  }
+  return jsonResponse({ logId, duplicate: false, summary: planned.summary, notices: planned.notices }, 201, origin);
 }
 
 function ledgerApps(env: Env): LedgerApps | null {
@@ -546,7 +658,7 @@ async function route(
   if (request.method === 'GET' && path === '/office/parking') {
     return handleParking(env, origin);
   }
-  if (!path.startsWith('/office/ledger')) {
+  if (!path.startsWith('/office/ledger') && !path.startsWith('/office/records')) {
     return jsonResponse({ error: 'Not found' }, 404, origin);
   }
   const apps = ledgerApps(env);
@@ -559,6 +671,12 @@ async function route(
   }
   if (request.method === 'POST' && path === '/office/ledger') {
     return handleApply(request, env, apps, payload, origin);
+  }
+  if (request.method === 'POST' && path === '/office/records/preview') {
+    return handleRecordPreview(request, env, apps, payload, origin);
+  }
+  if (request.method === 'POST' && path === '/office/records') {
+    return handleRecordApply(request, env, apps, payload, origin);
   }
   if (request.method === 'GET' && path === '/office/ledger/logs') {
     return handleLogs(new URL(request.url), env, apps, origin);
