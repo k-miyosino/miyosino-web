@@ -31,7 +31,7 @@ export default function PhoneContactSection() {
   return (
     <div
       id="phone"
-      className="bg-white rounded-2xl shadow-lg border-2 border-green-600 p-8 lg:p-10 relative"
+      className="bg-white rounded-2xl shadow-lg border-2 border-green-700 p-8 lg:p-10 relative"
     >
       {/* セクション識別用のバッジ */}
       <div className="absolute top-4 right-4 bg-green-100 text-green-700 text-xs font-semibold px-3 py-1 rounded-full">
@@ -40,7 +40,7 @@ export default function PhoneContactSection() {
       <div className="text-center mb-8">
         <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
           <svg
-            className="w-8 h-8 text-green-600"
+            className="w-8 h-8 text-green-700"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -56,7 +56,7 @@ export default function PhoneContactSection() {
         <h2 className="text-2xl font-bold text-gray-900 mb-2">
           お電話でのお問い合わせ
         </h2>
-        <div className="w-16 h-1 bg-green-600 rounded-full mx-auto mt-2"></div>
+        <div className="w-16 h-1 bg-green-700 rounded-full mx-auto mt-2"></div>
       </div>
 
       <div className="space-y-6">
@@ -65,7 +65,7 @@ export default function PhoneContactSection() {
           <div className="flex items-center justify-center space-x-4 mb-2">
             <a
               href={`tel:${contactInfo.phone}`}
-              className="text-3xl font-bold text-green-600 hover:text-green-700 transition-colors duration-200"
+              className="text-3xl font-bold text-green-700 hover:text-green-800 transition-colors duration-200"
             >
               {contactInfo.phone}
             </a>
@@ -90,7 +90,7 @@ export default function PhoneContactSection() {
             </button>
           </div>
           {isCopied && (
-            <p className="text-sm text-green-600">電話番号をコピーしました</p>
+            <p className="text-sm text-green-700">電話番号をコピーしました</p>
           )}
           <p className="text-sm text-gray-500">タップして電話をかける</p>
         </div>
@@ -134,9 +134,9 @@ export default function PhoneContactSection() {
         <div className="space-y-4">
           {/* メール（一時的に非表示） */}
           {/* <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+            <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
               <svg
-                className="w-5 h-5 text-blue-600"
+                className="w-5 h-5 text-green-700"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -153,7 +153,7 @@ export default function PhoneContactSection() {
               <p className="text-sm text-gray-500">メール</p>
               <a
                 href={`mailto:${contactInfo.email}`}
-                className="text-gray-900 hover:text-blue-600 transition-colors duration-200"
+                className="text-gray-900 hover:text-green-700 transition-colors duration-200"
               >
                 {contactInfo.email}
               </a>
@@ -161,9 +161,9 @@ export default function PhoneContactSection() {
           </div> */}
 
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
+            <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
               <svg
-                className="w-5 h-5 text-purple-600"
+                className="w-5 h-5 text-green-700"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -186,7 +186,7 @@ export default function PhoneContactSection() {
               <p className="text-sm text-gray-500">住所</p>
               <Link
                 href="/access"
-                className="text-gray-900 hover:text-purple-600 transition-colors duration-200"
+                className="text-gray-900 hover:text-green-700 transition-colors duration-200"
               >
                 {contactInfo.address}
               </Link>

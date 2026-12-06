@@ -30,7 +30,7 @@ export function TableOfContents() {
             <button
               key={section.id}
               onClick={() => scrollToSection(section.id)}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-green-600 transition-colors duration-200 whitespace-nowrap flex-shrink-0"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-green-700 transition-colors duration-200 whitespace-nowrap flex-shrink-0"
             >
               <span>{section.icon}</span>
               <span>{section.label}</span>

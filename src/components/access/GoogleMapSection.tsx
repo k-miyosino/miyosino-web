@@ -43,7 +43,7 @@ export function GoogleMapSection() {
             href={searchUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center text-blue-600 hover:text-blue-800 transition-colors duration-200"
+            className="inline-flex items-center text-green-700 hover:text-green-900 transition-colors duration-200"
           >
             <span className="mr-2">📍</span>
             <span>Google Mapsで大きな地図を見る</span>
