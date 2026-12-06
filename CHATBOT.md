@@ -304,7 +304,7 @@ npx wrangler tail --config wrangler.chat.toml   # チャット Worker のログ�
 |---|---|
 | `Could not read file: wrangler.chat.toml`（パスが二重に表示される） | `workers` フォルダーで実行していない。`cd workers` してから実行する |
 | `Invalid property: databaseId => Invalid uuid` | 手元の `wrangler.chat.toml` が古い。`git pull` で最新にする |
-| `execvpe(/bin/bash) failed`（Windows） | bash のスクリプトを呼んでいる。`npm run set-jwt-secret` などの bash のスクリプトは、Windows では WSL か Git Bash で実行する |
+| `execvpe(/bin/bash) failed`（Windows） | bash のスクリプトを呼んでいる。bash のスクリプトは、Windows では WSL か Git Bash で実行する |
 | 最後に `Assertion failed ... async.c` | Windows で wrangler がエラーで終わるときに出る表示。無視してよい |
 
 ---

@@ -287,7 +287,7 @@ function githubSecret(name: string): OpsPlace {
   };
 }
 
-const JWT_WORKERS = [
+export const JWT_WORKERS = [
   'auth',
   'announcements',
   'applications',
@@ -308,10 +308,11 @@ export const OPS_SECRETS: OpsSecret[] = [
     name: 'JWT_SECRET',
     purpose: 'ログインの印（トークン）に署名し、本物かを確かめる',
     registeredIn: JWT_WORKERS.map((name) => worker(name)),
-    issuer: { label: '自分で作る（npm run generate-jwt-secret）' },
+    issuer: { label: '自分で作る（npm run rotate-jwt-secret。値は画面にも出さない。だれも知らなくてよい）' },
     rotate: [
-      'workers/ で npm run generate-jwt-secret を実行して新しい値を作る',
-      'npm run set-jwt-secret で、使っているすべての Worker にまとめて設定する',
+      'workers/ で npm run rotate-jwt-secret -- --dry-run を実行し、入れる Worker の一覧を見る（コードが JWT_SECRET を読む Worker を自動で見つける）',
+      'npm run rotate-jwt-secret を実行する。新しい値を作り、すべての Worker に入れる（途中で失敗したら、もう一度実行して全部を入れ直す）',
+      'ログインし直して、お知らせ・事務員ページ・運用ダッシュボードなどが開くかを確かめる',
     ],
     after: 'ログイン中の全員がログアウトされ、ログインし直しになる',
   },

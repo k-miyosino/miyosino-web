@@ -6,7 +6,7 @@ account_id = "e6544c934cee9bfb0cdfc5b155ce8aeb"
 # 運用ダッシュボード（/member/ops）の API。管理者（JWT の admin）にだけ答える。設定の手順は OPS.md
 #
 # シークレットは wrangler secret put コマンドで設定してください
-# wrangler secret put JWT_SECRET --config wrangler.ops.toml   （npm run set-jwt-secret でも設定される）
+# wrangler secret put JWT_SECRET --config wrangler.ops.toml   （npm run rotate-jwt-secret でも設定される）
 
 # 対応の記録を置く D1
 # 作成: npx wrangler d1 create miyosino-ops （表示された database_id を下に書く）

@@ -43,11 +43,12 @@ You are working on **かわつる三芳野団地** (Miyoshino), a Next.js commun
 5. Every subsequent Kintone API call sends `Authorization: Bearer <token>`
 6. Each Worker verifies the JWT with the shared `JWT_SECRET` before touching Kintone
 
-**Key constraint:** `JWT_SECRET` must be identical across ALL workers. To propagate a new secret run:
+**Key constraint:** `JWT_SECRET` must be identical across ALL workers. Nobody keeps the value (only the Workers know it). To set a new one on every worker at once:
 ```bash
-cd workers && npm run set-jwt-secret
+cd workers && npm run rotate-jwt-secret -- --dry-run   # list the workers
+cd workers && npm run rotate-jwt-secret                # new value → all workers (everyone is logged out)
 ```
-Adding a new Kintone worker means also adding it to `/app/workers/scripts/set-jwt-secret.sh`.
+The script finds the workers itself (every `wrangler.*.toml` whose code reads `env.JWT_SECRET`), so a new worker needs no list update. Because nobody knows the current value, a new worker is set up by rotating all workers.
 
 ---
 
@@ -89,8 +90,7 @@ Follow `/app/ADD_NEW_KINTONE_API.md` as the authoritative guide. Key steps:
 
 ### 7. Workers scripts
 - Add `"dev:<name>"` and `"deploy:<name>"` scripts to `workers/package.json`
-- Add `"wrangler.<name>.toml"` to the `WORKERS` array in `workers/scripts/set-jwt-secret.sh`
-- Run `npm run set-jwt-secret` after deploying
+- After deploying, run `npm run rotate-jwt-secret` (it picks up the new worker automatically)
 
 ### 8. Documentation
 - Update `workers/.dev.vars.example` with `KINTONE_API_TOKEN_<NAME>`
@@ -138,10 +138,8 @@ npx wrangler deploy --config wrangler.<name>.toml
 # Set secrets individually
 npx wrangler secret put KINTONE_DOMAIN --config wrangler.<name>.toml
 npx wrangler secret put KINTONE_API_TOKEN_<NAME> --config wrangler.<name>.toml
-npx wrangler secret put JWT_SECRET --config wrangler.<name>.toml
-
-# Propagate JWT_SECRET to ALL workers at once (reads from workers/.dev.vars)
-npm run set-jwt-secret
+# New JWT_SECRET on ALL workers at once (the value is not shown or saved)
+npm run rotate-jwt-secret
 
 # Check secrets on a deployed worker
 npx wrangler secret list --config wrangler.<name>.toml
@@ -158,7 +156,7 @@ npm run sync:places   # run from /app root
 
 ## Debugging Auth Issues
 
-1. **401 everywhere after deploy:** `JWT_SECRET` mismatch — run `npm run set-jwt-secret` from `workers/`
+1. **401 everywhere after deploy:** `JWT_SECRET` mismatch — run `npm run rotate-jwt-secret` from `workers/`
 2. **Token not persisting:** Check `localStorage.getItem('auth_token')` in browser console; `getToken()` returns `null` server-side
 3. **Redirect loop after login:** `handleAuthCallback()` in `MemberAuthWrapper` should have saved the token from `?token=...`; check that `window.history.replaceState` cleaned it up
 4. **Kintone OAuth error:** Verify `KINTONE_CLIENT_ID`, `KINTONE_CLIENT_SECRET`, and `KINTONE_DOMAIN` on the `auth` worker (`wrangler secret list --config wrangler.auth.toml`)
@@ -180,7 +178,7 @@ npm run sync:places   # run from /app root
 | Reference UI component | `src/components/member/CircularsContent.tsx` |
 | Full Kintone API addition guide | `ADD_NEW_KINTONE_API.md` |
 | Env var + deploy guide | `UPDATE_ENV_VARS.md` |
-| JWT secret propagation script | `workers/scripts/set-jwt-secret.sh` |
+| JWT secret rotation script | `workers/scripts/rotate-jwt-secret.mjs` |
 | Next.js config (basePath, static export) | `next.config.ts` |
 
 ---
