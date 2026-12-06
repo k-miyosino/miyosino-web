@@ -24,6 +24,19 @@ export function buildingKey(building: string): string {
   return /^\d+$/.test(trimmed) ? String(Number(trimmed)) : trimmed;
 }
 
+/**
+ * 真ん中の輪の道の、右上の斜めの部分（y = x - RING_NE_OFFSET の線）。
+ * 斜めの棟と同じ 45 度で、42・41・40 号棟（内側）と 43・44 号棟（外側）のあいだを通る
+ */
+export const RING_NE_OFFSET = 270;
+
+/** 真ん中の輪の道（位置の目安） */
+export const RING_PATH = `M 300 172 L ${172 + RING_NE_OFFSET} 172 L 612 ${612 - RING_NE_OFFSET} L 612 430 L 556 500 L 300 500 Q 266 500 266 466 L 266 206 Q 266 172 300 172 Z`;
+
+/** 輪から外へ出る主な道（位置の目安） */
+export const ROAD_PATH =
+  'M 412 86 L 412 172 M 266 284 L 62 284 M 266 380 L 120 380 M 588 318 L 834 318 M 612 404 L 834 404 M 572 500 L 572 608';
+
 export const MAP_WIDTH = 870;
 export const MAP_HEIGHT = 612;
 

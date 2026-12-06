@@ -10,6 +10,7 @@ import {
   BUILDING_SHAPES,
   MAP_HEIGHT,
   MAP_WIDTH,
+  RING_NE_OFFSET,
   buildingKey,
 } from './buildingLayout';
 
@@ -120,5 +121,24 @@ describe('号棟の書き方の違い', () => {
     expect(
       screen.getByRole('button', { name: '2号棟（台帳にない）' })
     ).toBeTruthy();
+  });
+});
+
+describe('輪の道の右上の斜め', () => {
+  /** 棟の、斜めの道からの距離（正なら外側＝右上、負なら内側）。道の半分の幅と棟の半分の太さを引いたもの */
+  function gap(building: string): number {
+    const s = BUILDING_SHAPES.find((b) => b.building === building);
+    if (!s) throw new Error(building);
+    const cx = s.x + s.width / 2;
+    const cy = s.y + s.height / 2;
+    return (cx - cy - RING_NE_OFFSET) / Math.SQRT2;
+  }
+
+  it('43・44 号棟は道の外側、40・41・42 号棟は道の内側にあり、道と重ならない', () => {
+    const roadHalf = 7;
+    for (const b of ['43', '44']) expect(gap(b)).toBeGreaterThan(roadHalf + 17);
+    for (const b of ['40', '41', '42']) {
+      expect(gap(b)).toBeLessThan(-(roadHalf + 17));
+    }
   });
 });
