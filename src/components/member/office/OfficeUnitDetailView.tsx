@@ -1,0 +1,270 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { fetchOfficeUnitDetail } from '@/repositories/office/officeRepository';
+import { OfficeUnitDetail } from '@/types/office';
+import {
+  formatPeriod,
+  formatYen,
+  memberName,
+  parkingStateLabel,
+} from './officeUnits';
+
+interface Props {
+  /** 物件名（'01-101'） */
+  propertyName: string;
+}
+
+/**
+ * 住戸の詳細（事務員専用ページ。見るだけ）。
+ * いまの組合員と月額、所有の記録、その住戸の組合員の駐車場の契約を 1 画面に出す
+ */
+export default function OfficeUnitDetailView({
+  propertyName,
+}: Readonly<Props>) {
+  const [data, setData] = useState<OfficeUnitDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // 住戸を変えるときは、呼ぶ側が key を変えて作り直す（前の住戸の表示を残さない）
+    let cancelled = false;
+    fetchOfficeUnitDetail(propertyName)
+      .then((d) => {
+        if (!cancelled) setData(d);
+      })
+      .catch(() => {
+        if (!cancelled)
+          setError(
+            '住戸の情報を読み込めませんでした。時間をおいて、もう一度開いてください。'
+          );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [propertyName]);
+
+  if (error) {
+    return (
+      <p className="bg-yellow-50 border border-yellow-300 text-yellow-900 rounded-lg p-6 text-lg">
+        {error}
+      </p>
+    );
+  }
+  if (!data) {
+    return <p className="text-lg text-gray-600">読み込み中...</p>;
+  }
+
+  const { unit, ownerships, parkings } = data;
+  const owners = ownerships.filter((o) => o.current);
+  const owner = owners.length === 1 ? owners[0] : null;
+  // 月額は、いまの所有の記録にあればそれを、なければ M_物件の月額を出す
+  const managementFee = owner?.managementFee ?? unit.managementFee;
+  const repairReserveFee = owner?.repairReserveFee ?? unit.repairReserveFee;
+  const currentParkings = parkings?.filter((p) => p.current) ?? [];
+  const parkingTotal = currentParkings.reduce(
+    (sum, p) => sum + (p.fee ?? 0),
+    0
+  );
+
+  return (
+    <section className="flex flex-col gap-6 text-gray-900">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-2xl font-bold">
+          {unit.building}号棟 {unit.room}号室
+          <span className="ml-3 text-lg font-normal text-gray-600">
+            （{unit.name}）
+          </span>
+        </h2>
+        <p className="text-base text-gray-600">
+          {data.date} の時点の台帳です。この画面では、見るだけで変えられません。
+        </p>
+      </div>
+
+      {owners.length > 1 && (
+        <p className="bg-red-50 border border-red-300 text-red-900 rounded-lg p-4 text-base">
+          今日の時点で所有中の記録が {owners.length}{' '}
+          件あります。管理者に台帳の確認を頼んでください。
+        </p>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="bg-white border-2 border-gray-300 rounded-2xl p-6 flex flex-col gap-2">
+          <h3 className="text-base font-medium text-gray-600">いまの組合員</h3>
+          {owner ? (
+            <>
+              <p className="text-2xl font-bold">
+                {memberName(owner.member, unit.name)} 様
+              </p>
+              <p className="text-base text-gray-700">
+                ログイン名 {owner.userCode || '（なし）'}
+              </p>
+              <p className="text-base text-gray-700">
+                所有の開始日 {owner.startDate ?? '（なし）'}
+              </p>
+            </>
+          ) : (
+            <p className="text-xl text-gray-500">
+              {owners.length === 0
+                ? '所有中の組合員はいません'
+                : '（確認が必要です）'}
+            </p>
+          )}
+        </div>
+        <div className="bg-white border-2 border-gray-300 rounded-2xl p-6 flex flex-col gap-2">
+          <h3 className="text-base font-medium text-gray-600">毎月の金額</h3>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-lg">
+            <dt className="text-gray-700">管理費</dt>
+            <dd className="font-bold text-right">{formatYen(managementFee)}</dd>
+            <dt className="text-gray-700">修繕積立費</dt>
+            <dd className="font-bold text-right">
+              {formatYen(repairReserveFee)}
+            </dd>
+            {parkings !== null && (
+              <>
+                <dt className="text-gray-700">
+                  駐車場（{currentParkings.length} 台）
+                </dt>
+                <dd className="font-bold text-right">
+                  {formatYen(currentParkings.length > 0 ? parkingTotal : 0)}
+                </dd>
+              </>
+            )}
+          </dl>
+        </div>
+      </div>
+
+      <section className="flex flex-col gap-3">
+        <h3 className="text-xl font-bold">駐車場の契約</h3>
+        {parkings === null ? (
+          <p className="text-base text-gray-600">
+            駐車場の契約は、まだこの画面で読めるように設定されていません。
+          </p>
+        ) : parkings.length === 0 ? (
+          <p className="text-base text-gray-600">
+            この住戸の組合員の駐車場の契約はありません。
+          </p>
+        ) : (
+          <div className="bg-white border border-gray-300 rounded-2xl overflow-x-auto">
+            <table className="w-full text-left text-lg">
+              <caption className="sr-only">{unit.name} の駐車場の契約</caption>
+              <thead className="bg-gray-100 text-base text-gray-700">
+                <tr>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    契約者
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    期間
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium text-right">
+                    月額
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    いま
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {parkings.map((p) => (
+                  <tr
+                    key={p.id}
+                    className={`border-t border-gray-200 ${p.current ? '' : 'text-gray-500'}`}
+                  >
+                    <td className="px-4 py-3">
+                      {memberName(p.member, unit.name)}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {formatPeriod(p.startDate, p.endDate)}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-right">
+                      {formatYen(p.fee)}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <StatusBadge
+                        active={p.current}
+                        label={parkingStateLabel(p, data.date)}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h3 className="text-xl font-bold">所有の記録</h3>
+        {ownerships.length === 0 ? (
+          <p className="text-base text-gray-600">所有の記録はありません。</p>
+        ) : (
+          <div className="bg-white border border-gray-300 rounded-2xl overflow-x-auto">
+            <table className="w-full text-left text-lg">
+              <caption className="sr-only">{unit.name} の所有の記録</caption>
+              <thead className="bg-gray-100 text-base text-gray-700">
+                <tr>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    組合員
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    期間
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium text-right">
+                    管理費・修繕積立費
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    状況
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {ownerships.map((o) => (
+                  <tr
+                    key={o.id}
+                    className={`border-t border-gray-200 ${o.current ? '' : 'text-gray-500'}`}
+                  >
+                    <td className="px-4 py-3">
+                      {memberName(o.member, unit.name)}
+                      <span className="block text-sm text-gray-500">
+                        {o.userCode}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {formatPeriod(o.startDate, o.endDate)}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-right">
+                      {formatYen(o.managementFee)}
+                      <span className="block">
+                        {formatYen(o.repairReserveFee)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <StatusBadge
+                        active={o.current}
+                        label={o.status || (o.current ? '所有中' : '—')}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </section>
+  );
+}
+
+function StatusBadge({
+  active,
+  label,
+}: Readonly<{ active: boolean; label: string }>) {
+  return (
+    <span
+      className={`inline-block rounded-full px-3 py-1 text-base font-medium ${
+        active ? 'bg-blue-100 text-blue-900' : 'bg-gray-100 text-gray-600'
+      }`}
+    >
+      {label}
+    </span>
+  );
+}

@@ -95,3 +95,174 @@ export function buildUnits(
 export function todayJst(now: number = Date.now()): string {
   return new Date(now + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
+
+// ---- 住戸の詳細・駐車場の契約（見るだけ。OFFICE.md 0-5） ----
+
+/** M_物件のレコード（詳細で使うフィールド） */
+export interface PropertyDetailRecord extends PropertyRecord {
+  management_fee?: KintoneField<string>;
+  repair_reserve_fee?: KintoneField<string>;
+}
+
+/** M_組合員物件所有状況のレコード（詳細で使うフィールド） */
+export interface OwnershipDetailRecord extends OwnershipRecord {
+  status?: KintoneField<string>; // 所有中・所有前・譲渡済
+  management_fee?: KintoneField<string>;
+  repair_reserve_fee?: KintoneField<string>;
+}
+
+/** M_組合員駐車場契約のレコード（使うフィールドだけ） */
+export interface ParkingRecord {
+  $id: KintoneField<string>;
+  member: KintoneField<string>; // 組合員の表示（M_組合員のルックアップ。物件名＋名前）
+  user: KintoneField<{ code: string; name: string }[]>;
+  start_date: KintoneField<string | null>;
+  end_date: KintoneField<string | null>;
+  parking_fee?: KintoneField<string>;
+  status?: KintoneField<string>; // 有効・無効
+}
+
+export interface OwnershipView {
+  id: string;
+  /** M_組合員の表示（物件名＋名前） */
+  member: string;
+  userCode: string;
+  startDate: string | null;
+  endDate: string | null;
+  status: string;
+  managementFee: number | null;
+  repairReserveFee: number | null;
+  /** その日に所有中か */
+  current: boolean;
+}
+
+export interface ParkingView {
+  id: string;
+  /** M_組合員の表示（物件名＋名前） */
+  member: string;
+  /** 組合員の表示の先頭から取った物件名（取れなければ空） */
+  propertyName: string;
+  userCode: string;
+  startDate: string | null;
+  endDate: string | null;
+  fee: number | null;
+  status: string;
+  /** その日に続いている有効な契約か（状況が「無効」なら false） */
+  current: boolean;
+}
+
+export interface UnitDetail {
+  date: string;
+  unit: {
+    id: string;
+    name: string;
+    building: string;
+    room: string;
+    /** M_物件の月額（所有状況の月額が空のときの目安） */
+    managementFee: number | null;
+    repairReserveFee: number | null;
+  };
+  /** その住戸の所有の記録（新しい順） */
+  ownerships: OwnershipView[];
+  /** その住戸の組合員の駐車場の契約（新しい順）。駐車場契約のアプリを設定していなければ null */
+  parkings: ParkingView[] | null;
+}
+
+/** kintone の数値（文字列）を数に。空や数でなければ null */
+function toNumber(field: KintoneField<string> | undefined): number | null {
+  const raw = field?.value;
+  if (raw === undefined || raw === null || raw === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** 期間がその日を含むか（開始日・終了日が空なら、その側は限りなし） */
+function coversDate(start: string | null, end: string | null, date: string): boolean {
+  return (!start || start <= date) && (!end || date <= end);
+}
+
+const PROPERTY_PREFIX = /^(\d{2}-\d{3,4})(?!\d)/;
+
+/** 組合員の表示（`01-101田中 太郎`）の先頭の物件名。取れなければ空 */
+export function propertyOfDisplay(display: string): string {
+  return PROPERTY_PREFIX.exec(display)?.[1] ?? '';
+}
+
+/** 新しい順（開始日の遅い順。開始日が同じならレコード番号の大きい順） */
+function newestFirst<T extends { startDate: string | null; id: string }>(a: T, b: T): number {
+  const byStart = (b.startDate ?? '').localeCompare(a.startDate ?? '');
+  return byStart !== 0 ? byStart : Number(b.id) - Number(a.id);
+}
+
+export function toOwnershipView(record: OwnershipDetailRecord, date: string): OwnershipView {
+  return {
+    id: record.$id.value,
+    member: record.member.value,
+    userCode: record.user.value[0]?.code ?? '',
+    startDate: record.start_date.value,
+    endDate: record.end_date.value,
+    status: record.status?.value ?? '',
+    managementFee: toNumber(record.management_fee),
+    repairReserveFee: toNumber(record.repair_reserve_fee),
+    current: isOwnedOn(record, date),
+  };
+}
+
+export function toParkingView(record: ParkingRecord, date: string): ParkingView {
+  const status = record.status?.value ?? '';
+  return {
+    id: record.$id.value,
+    member: record.member.value,
+    propertyName: propertyOfDisplay(record.member.value),
+    userCode: record.user.value[0]?.code ?? '',
+    startDate: record.start_date.value,
+    endDate: record.end_date.value,
+    fee: toNumber(record.parking_fee),
+    status,
+    current: status !== '無効' && coversDate(record.start_date.value, record.end_date.value, date),
+  };
+}
+
+/** 駐車場の契約を、住戸（物件名）の順、同じ住戸は新しい順に並べる */
+export function buildParkings(records: ParkingRecord[], date: string): ParkingView[] {
+  return records
+    .map((r) => toParkingView(r, date))
+    .sort((a, b) => a.propertyName.localeCompare(b.propertyName, 'ja', { numeric: true }) || newestFirst(a, b));
+}
+
+/**
+ * 住戸の詳細を組み立てる。
+ * 駐車場の契約は、その住戸の所有の記録にあるログイン名か、組合員の表示の先頭がその物件名のものを拾う
+ */
+export function buildUnitDetail(
+  property: PropertyDetailRecord,
+  ownerships: OwnershipDetailRecord[],
+  parkings: ParkingRecord[] | null,
+  date: string
+): UnitDetail {
+  const name = property.property_name.value;
+  const own = ownerships.filter((o) => o.property.value === name);
+  const userCodes = new Set(own.map((o) => o.user.value[0]?.code).filter((c): c is string => !!c));
+  return {
+    date,
+    unit: {
+      id: property.$id.value,
+      name,
+      building: property.building.value,
+      room: property.room_number.value,
+      managementFee: toNumber(property.management_fee),
+      repairReserveFee: toNumber(property.repair_reserve_fee),
+    },
+    ownerships: own.map((o) => toOwnershipView(o, date)).sort(newestFirst),
+    parkings:
+      parkings === null
+        ? null
+        : parkings
+            .filter(
+              (p) =>
+                propertyOfDisplay(p.member.value) === name || userCodes.has(p.user.value[0]?.code ?? '')
+            )
+            .map((p) => toParkingView(p, date))
+            .sort(newestFirst),
+  };
+}

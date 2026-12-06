@@ -30,6 +30,64 @@ export interface OfficeUnits {
   units: OfficeUnit[];
 }
 
+/** 所有の記録 1 件（workers/api/_office.ts の OwnershipView と合わせる） */
+export interface OfficeOwnership {
+  id: string;
+  /** M_組合員の表示（物件名＋名前） */
+  member: string;
+  userCode: string;
+  startDate: string | null;
+  endDate: string | null;
+  /** 所有中・所有前・譲渡済 */
+  status: string;
+  managementFee: number | null;
+  repairReserveFee: number | null;
+  /** 今日の時点で所有中か */
+  current: boolean;
+}
+
+/** 駐車場の契約 1 件（workers/api/_office.ts の ParkingView と合わせる） */
+export interface OfficeParking {
+  id: string;
+  /** M_組合員の表示（物件名＋名前） */
+  member: string;
+  /** 組合員の表示の先頭の物件名（取れなければ空） */
+  propertyName: string;
+  userCode: string;
+  startDate: string | null;
+  endDate: string | null;
+  fee: number | null;
+  /** 有効・無効 */
+  status: string;
+  /** 今日の時点で続いている有効な契約か */
+  current: boolean;
+}
+
+/** 住戸の詳細（GET /office/units/:物件名） */
+export interface OfficeUnitDetail {
+  date: string;
+  unit: {
+    id: string;
+    name: string;
+    building: string;
+    room: string;
+    managementFee: number | null;
+    repairReserveFee: number | null;
+  };
+  /** 新しい順 */
+  ownerships: OfficeOwnership[];
+  /** 新しい順。駐車場契約のアプリを設定していなければ null */
+  parkings: OfficeParking[] | null;
+}
+
+/** 駐車場の契約の一覧（GET /office/parking） */
+export interface OfficeParkingList {
+  date: string;
+  /** 駐車場契約のアプリを設定しているか */
+  available: boolean;
+  parkings: OfficeParking[];
+}
+
 export type OfficeLedgerType = '名義変更' | '氏名の変更';
 
 /** 台帳の更新で送る内容（workers/api/_office-ledger.ts の parseLedgerInput が受け取る形） */
