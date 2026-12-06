@@ -21,7 +21,7 @@ export async function SeasonsSection() {
     >
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
         <div className="mb-12">
-          <div className="bg-gradient-to-r from-pink-50 to-yellow-50 border-l-4 border-pink-600 rounded-lg p-6 shadow-sm">
+          <div className="bg-green-50 border-l-4 border-green-700 rounded-lg p-6 shadow-sm">
             <h2 className="text-3xl font-bold text-gray-900 flex items-center justify-start gap-3">
               <span className="text-4xl">{sectionMeta.icon}</span>
               <span>{sectionMeta.title}</span>

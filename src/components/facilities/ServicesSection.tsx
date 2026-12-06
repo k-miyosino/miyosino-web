@@ -13,7 +13,7 @@ export default async function ServicesSection() {
     <div className="space-y-8">
       <div
         id="services"
-        className="bg-gradient-to-r from-green-50 to-blue-50 border-l-4 border-green-600 rounded-lg p-6 mb-8 shadow-sm"
+        className="bg-green-50 border-l-4 border-green-700 rounded-lg p-6 mb-8 shadow-sm"
       >
         <h2 className="text-3xl font-bold text-gray-900 flex items-center justify-start gap-3">
           <span className="text-4xl">{sectionData?.icon}</span>

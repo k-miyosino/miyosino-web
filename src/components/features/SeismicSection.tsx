@@ -39,7 +39,7 @@ export function SeismicSection() {
     >
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
         <div className="mb-12">
-          <div className="bg-gradient-to-r from-purple-50 to-pink-50 border-l-4 border-purple-600 rounded-lg p-6 shadow-sm">
+          <div className="bg-green-50 border-l-4 border-green-700 rounded-lg p-6 shadow-sm">
             <h2 className="text-3xl font-bold text-gray-900 flex items-center justify-start gap-3">
               <span className="text-4xl">{sectionMeta.icon}</span>
               <span>{sectionMeta.title}</span>
@@ -56,7 +56,7 @@ export function SeismicSection() {
           </div>
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
             {/* 耐震性能 */}
-            <div className="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-gray-200 border-l-4 border-purple-600">
+            <div className="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-gray-200 border-l-4 border-green-700">
               <div className="flex items-center gap-x-3 mb-6">
                 <h3 className="text-lg font-semibold leading-8 tracking-tight text-gray-900">
                   耐震性能
@@ -67,7 +67,7 @@ export function SeismicSection() {
                   <p className="text-sm font-medium text-gray-500 mb-1">
                     耐震レベル
                   </p>
-                  <p className="text-xl font-bold text-purple-600">
+                  <p className="text-xl font-bold text-green-700">
                     {seismicData.performance.level}
                   </p>
                 </div>
@@ -88,7 +88,7 @@ export function SeismicSection() {
             </div>
 
             {/* 耐震診断評定 */}
-            <div className="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-gray-200 border-l-4 border-purple-600">
+            <div className="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-gray-200 border-l-4 border-green-700">
               <div className="flex items-center gap-x-3 mb-6">
                 <h3 className="text-lg font-semibold leading-8 tracking-tight text-gray-900">
                   耐震診断評定
@@ -107,7 +107,7 @@ export function SeismicSection() {
                   <p className="text-sm font-medium text-gray-500 mb-1">
                     評定番号
                   </p>
-                  <p className="text-base font-bold text-purple-600">
+                  <p className="text-base font-bold text-green-700">
                     {seismicData.certification.number}
                   </p>
                 </div>
@@ -139,7 +139,7 @@ export function SeismicSection() {
           {/* 耐震診断の資料について */}
           <div className="mt-8">
             <div className="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-gray-200">
-              <div className="bg-purple-50 rounded-lg p-6">
+              <div className="bg-gray-50 rounded-lg p-6">
                 <div className="flex items-start gap-3">
                   <div>
                     <h4 className="text-base font-semibold text-gray-900 mb-2">

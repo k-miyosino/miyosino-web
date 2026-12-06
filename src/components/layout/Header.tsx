@@ -19,10 +19,11 @@ const navigationItems = [
 // - 767px 以下: ロゴ・メニューボタン。メニュー6つとボタン2つはメニューボタンの中
 // メニュー6つとボタン2つを1行に並べると約1,100px 要るので、ノートPCの幅（1024px 前後）では入りきらない
 
+// 青は「組合員向け」の目印（組合員専用ボタン・チャットボット）。公開ページのほかの所には使わない
 const memberButtonClass =
-  'bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg font-medium hover:from-blue-700 hover:to-blue-800 transition-all duration-200 whitespace-nowrap flex items-center';
+  'bg-blue-700 text-white border-2 border-blue-700 rounded-lg font-medium hover:bg-blue-800 transition-colors duration-200 whitespace-nowrap flex items-center';
 const contactButtonClass =
-  'bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-colors duration-200 whitespace-nowrap flex items-center';
+  'bg-green-700 text-white border-2 border-green-700 rounded-lg font-medium hover:bg-green-800 transition-colors duration-200 whitespace-nowrap flex items-center';
 
 function LockIcon({ className }: Readonly<{ className: string }>) {
   return (
@@ -78,7 +79,7 @@ export default function Header() {
               <Link
                 key={item.href}
                 href={item.href}
-                className="text-gray-700 hover:text-green-600 px-3 py-2 text-sm font-medium transition-colors duration-200 whitespace-nowrap"
+                className="text-gray-700 hover:text-green-700 px-3 py-2 text-sm font-medium transition-colors duration-200 whitespace-nowrap"
               >
                 {item.label}
               </Link>
@@ -90,7 +91,7 @@ export default function Header() {
             <div className="hidden md:flex items-center gap-2">
               <Link
                 href="/member"
-                className={`${memberButtonClass} px-3 py-1.5 text-sm shadow-md hover:shadow-lg`}
+                className={`${memberButtonClass} px-3 py-1.5 text-sm`}
               >
                 <LockIcon className="w-3.5 h-3.5 mr-1" />
                 組合員専用
@@ -107,7 +108,7 @@ export default function Header() {
             <button
               type="button"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="xl:hidden p-1 text-gray-700 hover:text-green-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 rounded"
+              className="xl:hidden p-1 text-gray-700 hover:text-green-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-700 rounded"
               aria-label={isMenuOpen ? 'メニューを閉じる' : 'メニューを開く'}
               aria-expanded={isMenuOpen}
               aria-controls="site-menu"
@@ -145,7 +146,7 @@ export default function Header() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="text-gray-700 hover:text-green-600 block px-3 py-2 text-base font-medium"
+                  className="text-gray-700 hover:text-green-700 block px-3 py-2 text-base font-medium"
                   onClick={closeMenu}
                 >
                   {item.label}

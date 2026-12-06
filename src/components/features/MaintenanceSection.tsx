@@ -43,7 +43,7 @@ export function MaintenanceSection() {
     >
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
         <div className="mb-12">
-          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border-l-4 border-blue-600 rounded-lg p-6 shadow-sm">
+          <div className="bg-green-50 border-l-4 border-green-700 rounded-lg p-6 shadow-sm">
             <h2 className="text-3xl font-bold text-gray-900 flex items-center justify-start gap-3">
               <span className="text-4xl">{sectionMeta.icon}</span>
               <span>{sectionMeta.title}</span>
@@ -67,7 +67,7 @@ export function MaintenanceSection() {
               <TimelinePlaceholder
                 label="修繕履歴"
                 items={12}
-                dotClassName="bg-blue-200"
+                dotClassName="bg-green-200"
               />
             ) : repairs.length === 0 ? (
               <p className="text-sm text-gray-500">
@@ -92,7 +92,7 @@ export function MaintenanceSection() {
                         ) : null}
                         <div className="relative flex space-x-3">
                           <div>
-                            <span className="h-8 w-8 rounded-full bg-blue-600 flex items-center justify-center ring-8 ring-white">
+                            <span className="h-8 w-8 rounded-full bg-green-700 flex items-center justify-center ring-8 ring-white">
                               <div className="h-4 w-4 bg-white rounded"></div>
                             </span>
                           </div>
@@ -102,7 +102,7 @@ export function MaintenanceSection() {
                                 <p className="text-sm font-medium text-gray-900">
                                   {repair.year}
                                 </p>
-                                <span className="inline-flex items-center rounded-md bg-blue-100 px-2 py-1 text-xs font-medium text-blue-800">
+                                <span className="inline-flex items-center rounded-md bg-green-100 px-2 py-1 text-xs font-medium text-green-900">
                                   {repair.event}
                                 </span>
                               </div>

@@ -134,7 +134,7 @@ export function HazardMapSection() {
     >
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
         <div className="mb-12">
-          <div className="bg-gradient-to-r from-orange-50 to-red-50 border-l-4 border-orange-600 rounded-lg p-6 shadow-sm">
+          <div className="bg-green-50 border-l-4 border-green-700 rounded-lg p-6 shadow-sm">
             <h2 className="text-3xl font-bold text-gray-900 flex items-center justify-start gap-3">
               <span className="text-4xl">{sectionMeta.icon}</span>
               <span>{sectionMeta.title}</span>
@@ -200,7 +200,7 @@ export function HazardMapSection() {
           {/* 防災への取り組み */}
           <div className="mt-8">
             <div className="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-gray-200">
-              <div className="bg-orange-50 rounded-lg p-6">
+              <div className="bg-gray-50 rounded-lg p-6">
                 <div className="flex items-start gap-3">
                   <div>
                     <h4 className="text-base font-semibold text-gray-900 mb-2">

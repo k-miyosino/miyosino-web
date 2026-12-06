@@ -11,7 +11,7 @@ export default async function CommunityActivities() {
     <div className="space-y-8">
       <div
         id="activities"
-        className="bg-gradient-to-r from-green-50 to-blue-50 border-l-4 border-green-600 rounded-lg p-6 mb-8 shadow-sm"
+        className="bg-green-50 border-l-4 border-green-700 rounded-lg p-6 mb-8 shadow-sm"
       >
         <h2 className="text-3xl font-bold text-gray-900 flex items-center justify-start gap-3">
           <span className="text-4xl">{sectionData?.icon}</span>
@@ -20,7 +20,7 @@ export default async function CommunityActivities() {
       </div>
 
       {/* 自治会活動の説明 */}
-      <div className="bg-green-50 rounded-lg p-6 mb-8 border border-green-200">
+      <div className="bg-gray-50 rounded-lg p-6 mb-8 border border-gray-200">
         <p className="text-gray-700 leading-relaxed">
           私たちのかわつる三芳野団地を、より楽しく、快適で、安全な街にするため、居住者の地域生活の向上や良好なコミュニティの形成、そして居住者相互間のコミュニケーションや秩序維持のために、様々な自治会活動を行っています。ここでは、その活動内容をご紹介します。
         </p>
