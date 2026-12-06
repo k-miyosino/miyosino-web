@@ -67,12 +67,25 @@ export interface OpsLinkGroup {
   links: OpsLink[];
 }
 
+/** 秘密ではないが Worker・GitHub に設定する値（アプリ ID・ドメインなど） */
+export interface OpsSetting {
+  id: string;
+  name: string;
+  purpose: string;
+  /** 設定する場所 */
+  registeredIn: OpsPlace[];
+  /** 値（秘密でないものだけ。わからないものは返らない） */
+  values?: { label: string; value: string }[];
+}
+
 export interface OpsOverview {
   today: string;
   tasks: OpsTask[];
   secrets: OpsSecret[];
   /** 古い ops Worker は返さない */
   secretCategories?: OpsSecretCategory[];
+  /** 設定値の一覧（古い ops Worker は返さない） */
+  settings?: OpsSetting[];
   linkGroups: OpsLinkGroup[];
   lookerStudioEmbedUrl: string | null;
 }

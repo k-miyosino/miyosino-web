@@ -31,7 +31,16 @@ export interface OpsTask {
 }
 
 export type OpsSecretCategoryId =
-  'login' | 'data' | 'chat' | 'form' | 'deploy' | 'monitor' | 'personal' | 'public';
+  | 'login'
+  | 'data'
+  | 'office'
+  | 'koho'
+  | 'chat'
+  | 'form'
+  | 'deploy'
+  | 'monitor'
+  | 'personal'
+  | 'public';
 
 /** 登録先の1か所。url があれば、その設定画面へのリンクにする */
 export interface OpsPlace {
@@ -217,6 +226,16 @@ export const OPS_SECRET_CATEGORIES: OpsSecretCategory[] = [
     description: 'kintone・microCMS・Google からデータを読むためのもの',
   },
   {
+    id: 'office',
+    label: '事務員ページ',
+    description: '台帳（組合員・所有状況・駐車場の契約）を読み書きするもの',
+  },
+  {
+    id: 'koho',
+    label: '広報ページ',
+    description: '広報委員の依頼から、Claude が直して PR を作るのに使うもの',
+  },
+  {
     id: 'chat',
     label: 'チャット（AI）',
     description: 'サイト案内チャットに使うもの',
@@ -324,13 +343,78 @@ export const OPS_SECRETS: OpsSecret[] = [
       worker('history-api', 'KINTONE_API_TOKEN_HISTORY'),
       worker('minutes', 'KINTONE_API_TOKEN_MINUTES'),
       worker('places-api', 'KINTONE_API_TOKEN_PLACES'),
-      worker('office', 'KINTONE_API_TOKEN_OFFICE'),
       githubSecret('KINTONE_API_TOKEN_PLACES（Sync Places）'),
     ],
     issuer: { label: 'kintone の各アプリの設定 → API トークン' },
     rotate: [
       '漏れたトークンのアプリで「アプリの設定 → API トークン」を開き、トークンを作り直して「アプリを更新」する',
       '対応する Worker に wrangler secret put で設定する（周辺施設は GitHub Secrets の KINTONE_API_TOKEN_PLACES も）',
+    ],
+  },
+  {
+    id: 'kintone-office-token',
+    category: 'office',
+    name: 'KINTONE_API_TOKEN_OFFICE',
+    purpose:
+      '事務員ページが台帳を読み、名義変更・駐車場の契約などを書き込む。アプリごとのトークンをカンマでつないで 1 つの値にする（OFFICE.md 0-4）',
+    registeredIn: [
+      worker('office'),
+      { place: '各自の PC', label: 'workers/.dev.vars（開発用の kintone のトークンだけ）' },
+    ],
+    issuer: { label: 'kintone の各アプリの設定 → API トークン（事務処理専用に作る。請求アプリのトークンとは分ける）' },
+    rotate: [
+      '次のアプリで、事務処理専用のトークンを作り直して「アプリを更新」する（削除の権限は付けない）。閲覧・追加・編集: M_組合員・所有状況・駐車場契約・台帳の更新記録。閲覧: M_物件・M_棟・M_棟タイプ',
+      '全部をカンマでつなぎ（空白は入れない）、wrangler secret put KINTONE_API_TOKEN_OFFICE --config wrangler.office.toml で設定する',
+      '事務員ページで住戸の詳細と駐車場の契約が開くのを確かめてから、古いトークンを消す（請求アプリのトークンは消さない）',
+    ],
+    after: 'トークンが 1 つでも足りないと、そのアプリを読むところで kintone に断られ、住戸の詳細などが開けなくなる',
+  },
+  {
+    id: 'koho-github-token',
+    category: 'koho',
+    name: 'KOHO_GITHUB_TOKEN',
+    purpose: '広報ページから、GitHub に直す作業を頼み（repository_dispatch）、PR の状態を読む',
+    registeredIn: [worker('koho')],
+    issuer: {
+      label: 'GitHub → Settings → Developer settings → Fine-grained tokens',
+      url: 'https://github.com/settings/personal-access-tokens',
+    },
+    rotate: [
+      'GitHub で Fine-grained token を作る。Resource owner は k-miyosino、対象は miyosino-web だけ、権限は Contents・Pull requests の読み書き',
+      'wrangler secret put KOHO_GITHUB_TOKEN --config wrangler.koho.toml で設定する',
+      '広報ページで依頼の一覧が開くのを確かめてから、古いトークンを消す',
+    ],
+  },
+  {
+    id: 'koho-pr-token',
+    category: 'koho',
+    name: 'KOHO_PR_TOKEN',
+    purpose: '広報の依頼（koho-edit.yml）で、直したものを push して PR を作る',
+    registeredIn: [githubSecret('KOHO_PR_TOKEN')],
+    issuer: {
+      label: 'GitHub → Settings → Developer settings → Fine-grained tokens',
+      url: 'https://github.com/settings/personal-access-tokens',
+    },
+    rotate: [
+      'GitHub で Fine-grained token を作る。対象は miyosino-web だけ、権限は Contents・Pull requests の読み書き',
+      'GitHub の Settings → Secrets and variables → Actions で KOHO_PR_TOKEN を書き換える',
+      '広報ページから小さな依頼を 1 つ出し、PR ができるのを確かめてから、古いトークンを消す',
+    ],
+  },
+  {
+    id: 'koho-anthropic-api-key',
+    category: 'koho',
+    name: 'KOHO_ANTHROPIC_API_KEY',
+    purpose: '広報の依頼（koho-edit.yml）で、Claude がサイトを直す（チャット用の ANTHROPIC_API_KEY とは分ける）',
+    registeredIn: [githubSecret('KOHO_ANTHROPIC_API_KEY')],
+    issuer: {
+      label: 'Anthropic コンソールの「広報」ワークスペース',
+      url: 'https://console.anthropic.com/',
+    },
+    rotate: [
+      'Anthropic コンソールの「広報」ワークスペースで新しいキーを作る',
+      'GitHub の Settings → Secrets and variables → Actions で KOHO_ANTHROPIC_API_KEY を書き換える',
+      'コンソールで古いキーを削除する',
     ],
   },
   {
@@ -503,6 +587,163 @@ export const OPS_SECRETS: OpsSecret[] = [
     rotate: [
       'ブラウザに出る前提のキー。漏れたというより、HTTP リファラーの制限（k-miyosino.com・github.io）がかかっているかを確かめる',
       '入れ替えるときは Google Cloud で新しいキーを作って制限をかけ、環境変数を書き換えて再ビルドする',
+    ],
+  },
+];
+
+/** 秘密ではないが、Worker・GitHub に設定する値（アプリ ID・ドメインなど）。漏れても入れ替えは不要 */
+export interface OpsSetting {
+  id: string;
+  name: string;
+  /** 何に使っているか */
+  purpose: string;
+  /** 設定する場所 */
+  registeredIn: OpsPlace[];
+  /** 値（秘密でないものだけ。わからないものは書かない） */
+  values?: { label: string; value: string }[];
+}
+
+/** kintone のアプリ ID の、本番と開発用の値（OFFICE.md 0-6 の表と同じ） */
+function appIds(production: string, development?: string): { label: string; value: string }[] {
+  return [
+    { label: '本番', value: production },
+    ...(development ? [{ label: '開発用', value: development }] : []),
+  ];
+}
+
+const KINTONE_DOMAIN_WORKERS = [
+  'announcements',
+  'applications',
+  'auth',
+  'circulars',
+  'events',
+  'greenwellness',
+  'history-api',
+  'koho',
+  'minutes',
+  'office',
+  'ops',
+  'places-api',
+];
+
+export const OPS_SETTINGS: OpsSetting[] = [
+  {
+    id: 'kintone-domain',
+    name: 'KINTONE_DOMAIN',
+    purpose: 'kintone のドメイン（すべての kintone を使う Worker で同じ値）',
+    registeredIn: [
+      ...KINTONE_DOMAIN_WORKERS.map((name) => worker(name)),
+      githubSecret('KINTONE_DOMAIN（Sync Places）'),
+    ],
+  },
+  {
+    id: 'kintone-client-id',
+    name: 'KINTONE_CLIENT_ID',
+    purpose: 'kintone のアカウントでログインする（OAuth のクライアント ID。KINTONE_CLIENT_SECRET と組）',
+    registeredIn: [worker('auth')],
+  },
+  {
+    id: 'kintone-login-log-app-id',
+    name: 'KINTONE_LOGIN_LOG_APP_ID',
+    purpose: 'ログイン記録アプリ。ログインした人を識別する（CHATBOT.md）',
+    registeredIn: [worker('auth')],
+  },
+  {
+    id: 'kintone-office-clerk-app-id',
+    name: 'KINTONE_OFFICE_CLERK_APP_ID',
+    purpose: '事務員判定アプリ。このアプリを読める人を事務員とみなす（OFFICE.md 3-2）',
+    registeredIn: [worker('auth')],
+  },
+  {
+    id: 'kintone-ops-admin-app-id',
+    name: 'KINTONE_OPS_ADMIN_APP_ID',
+    purpose: '管理者判定アプリ。このアプリを読める人を管理者とみなす（運用ダッシュボードを見られる。OPS.md）',
+    registeredIn: [worker('auth')],
+  },
+  {
+    id: 'kintone-koho-app-id',
+    name: 'KINTONE_KOHO_APP_ID',
+    purpose: '広報委員判定アプリ。このアプリを読める人を広報委員とみなす（KOHO.md）',
+    registeredIn: [worker('auth')],
+  },
+  {
+    id: 'kintone-app-id-property',
+    name: 'KINTONE_APP_ID_PROPERTY',
+    purpose: '事務員ページ: M_物件（住戸の一覧）',
+    registeredIn: [worker('office')],
+    values: appIds('133', '40'),
+  },
+  {
+    id: 'kintone-app-id-ownership',
+    name: 'KINTONE_APP_ID_OWNERSHIP',
+    purpose: '事務員ページ: M_組合員物件所有状況',
+    registeredIn: [worker('office')],
+    values: appIds('132', '44'),
+  },
+  {
+    id: 'kintone-app-id-member',
+    name: 'KINTONE_APP_ID_MEMBER',
+    purpose: '事務員ページ: M_組合員（名義変更・氏名の変更で書く）',
+    registeredIn: [worker('office')],
+    values: appIds('131', '96'),
+  },
+  {
+    id: 'kintone-app-id-ledger-log',
+    name: 'KINTONE_APP_ID_LEDGER_LOG',
+    purpose: '事務員ページ: 台帳の更新記録（だれが・いつ・何を変えたか。取り消しにも使う）',
+    registeredIn: [worker('office')],
+    values: appIds('147', '146'),
+  },
+  {
+    id: 'kintone-app-id-parking',
+    name: 'KINTONE_APP_ID_PARKING',
+    purpose:
+      '事務員ページ: M_組合員駐車場契約（任意。設定しないと駐車場の表示・登録・更新ができない。設定するときは、このアプリのトークンも KINTONE_API_TOKEN_OFFICE に入れる）',
+    registeredIn: [worker('office')],
+    values: appIds('136'),
+  },
+  {
+    id: 'kintone-app-id-history',
+    name: 'KINTONE_APP_ID_HISTORY',
+    purpose: 'あゆみのアプリ',
+    registeredIn: [worker('history-api')],
+  },
+  {
+    id: 'kintone-app-id-places',
+    name: 'KINTONE_APP_ID_PLACES',
+    purpose: '周辺施設のアプリ（表示と、Sync Places の書き込み）',
+    registeredIn: [worker('places-api'), githubSecret('KINTONE_APP_ID_PLACES（Sync Places）')],
+  },
+  {
+    id: 'microcms-api-base-url',
+    name: 'MICROCMS_API_BASE_URL',
+    purpose: 'microCMS の API の URL',
+    registeredIn: [worker('contents-api')],
+  },
+  {
+    id: 'turnstile-site-key',
+    name: 'TURNSTILE_SITE_KEY',
+    purpose: 'お問い合わせフォームのロボット対策の「サイトキー」（ブラウザに出る前提。TURNSTILE_SECRET_KEY と組）',
+    registeredIn: [worker('contact-api')],
+  },
+  {
+    id: 'sakura-connection',
+    name: 'さくらの接続先（SAKURA_SSH_HOST・SAKURA_SSH_USERNAME・SAKURA_DEPLOY_PATH）',
+    purpose: 'さくらのサーバーにサイトのファイルを送るときの、サーバー名・ユーザー名・置き場所（鍵は SAKURA_SSH_KEY）',
+    registeredIn: [
+      githubSecret('SAKURA_SSH_HOST'),
+      githubSecret('SAKURA_SSH_USERNAME'),
+      githubSecret('SAKURA_DEPLOY_PATH'),
+    ],
+  },
+  {
+    id: 'next-public-env',
+    name: '画面の環境変数（NEXT_PUBLIC_…）',
+    purpose:
+      '画面から呼ぶ Worker の URL・GA の ID など。ビルドのときに画面に埋め込まれる（ブラウザに出る前提）',
+    registeredIn: [
+      githubSecret('NEXT_PUBLIC_…（Deploy のビルド）'),
+      { place: '各自の PC', label: '.env.local（npm run dev）' },
     ],
   },
 ];

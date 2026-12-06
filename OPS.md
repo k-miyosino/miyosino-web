@@ -23,7 +23,7 @@
 | チャット | 設定、直近7日の回数、利用料の目安、見直し（下の説明）、直近30日の評価、直近の質問ログ | D1 `miyosino-chat`（読むだけ）＋見直しの記録は D1 `miyosino-ops` |
 | Worker | Worker ごとの直近24時間・7日のエラー数とリクエスト数、エラーの内訳。名前から Cloudflare のログへ | Cloudflare の分析 API（GraphQL）。ops Worker の `CLOUDFLARE_ANALYTICS_TOKEN` で取る |
 | アクセス解析 | Looker Studio のレポートの埋め込み | Looker Studio（GA をデータソースにしたもの） |
-| 秘密情報 | 漏れたとき・担当交代のときに払い出し直すものを、種類ごとの表で。用途・登録先（設定し直す場所）・発行元（作り直す場所）・入れ替え手順。「入れ替えた」で記録 | `_ops-catalog.ts` の `OPS_SECRET_CATEGORIES`・`OPS_SECRETS`＋D1 の記録 |
+| 秘密情報 | 漏れたとき・担当交代のときに払い出し直すものを、種類ごとの表で。用途・登録先（設定し直す場所）・発行元（作り直す場所）・入れ替え手順。「入れ替えた」で記録。下に、秘密ではないが設定する値（アプリ ID・ドメインなど）の表もある（設定する場所と、分かっているものは本番・開発用の値） | `_ops-catalog.ts` の `OPS_SECRET_CATEGORIES`・`OPS_SECRETS`・`OPS_SETTINGS`＋D1 の記録 |
 | リンク集 | GA・Cloudflare・Anthropic・Google Cloud・さくら・microCMS・kintone・GitHub | `_ops-catalog.ts` の `buildLinkGroups` |
 
 利用料の目安は、直近7日のチャットの回数 × 1回あたりの目安（`wrangler.ops.toml` の `CHAT_YEN_PER_REQUEST`、既定 0.1 円）から1か月分を見積もったものです。実際の金額は Anthropic コンソールで確かめてください。回数はチャット Worker が7日で消すので、直近7日分だけが見られます。
@@ -111,9 +111,10 @@ npx wrangler secret put KINTONE_OPS_ADMIN_APP_ID --config wrangler.auth.toml
 - **タスク**（`OPS_TASKS`）: `id`（英小文字とハイフン。記録と結びつくので、あとから変えない）、`title`、`cadence`（`monthly`・`yearly`・`deadline`（`date` に期限日）・`event`（`when` にきっかけ））、`steps`、`links`
 - **秘密情報**（`OPS_SECRETS`）: `id`、`category`（種類。`OPS_SECRET_CATEGORIES` の `id`）、`name`、`purpose`（用途）、`registeredIn`（登録先。入れ替えたあとに新しい値を設定し直す場所を、「Cloudflare Workers：chat」「GitHub Secrets」「各自の PC：…」のような短いラベルで）、`issuer`（発行元。新しい値を作る場所。`label` と、あれば `url`）、`rotate`（入れ替え手順）、`after`（入れ替えたあとに起きること）。**値は絶対に書かない**
 - **秘密情報の種類**（`OPS_SECRET_CATEGORIES`）: 画面ではこの順に表を分ける。新しい種類を足すときは `OpsSecretCategoryId` にも足す
+- **設定値**（`OPS_SETTINGS`）: 秘密ではないが Worker・GitHub に設定する値（アプリ ID・ドメインなど）。`id`、`name`、`purpose`、`registeredIn`（設定する場所）、`values`（秘密でない値。本番・開発用のアプリ ID など。分からないものは書かない）
 - **リンク**（`buildLinkGroups`）: 見出しごとのリンクの一覧
 
-秘密情報を新しく増やしたとき（Worker に secret を足した、GitHub Secrets を足したなど）は、ここにも足してください。
+秘密情報・設定値を新しく増やしたとき（Worker に secret や変数を足した、GitHub Secrets を足したなど）は、ここにも足してください。足し忘れると Workers のテスト（`workers/test/ops-catalog.test.ts`）が落ちます。このテストは、各 Worker のコードが読む環境変数（`env.XXX`。バインディングと `wrangler.*.toml` の `[vars]` は除く）と、GitHub Actions が使う Secrets（`GITHUB_TOKEN` と `NEXT_PUBLIC_…` は除く）が、どれも一覧に載っているかを確かめます。
 
 ## 5. microCMS の更新を反映する
 
