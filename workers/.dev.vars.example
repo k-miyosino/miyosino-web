@@ -61,9 +61,10 @@ JWT_SECRET=your-random-secret
 
 # ==== 事務員専用ページ（office。npx wrangler dev --config wrangler.office.toml。OFFICE.md 0 章）====
 
-# アプリごとのトークンを、カンマでつなぐ（空白は入れない。削除の権限は付けない）
-#   閲覧: M_物件・M_棟・M_棟タイプ
-#   閲覧・追加・編集: 所有状況・M_組合員・台帳の更新記録・駐車場契約
+# 次のアプリの API トークンを、カンマでつなぐ（空白は入れない。削除の権限は付けない）
+# 入れるのはアプリ ID ではなく、各アプリの「API トークン」の画面に出る英数字の文字列。かっこの中のアプリ ID は、どのアプリのトークンを作るかの目印
+#   閲覧: M_物件（開発用 40）・M_棟（34）・M_棟タイプ（35）
+#   閲覧・追加・編集: 所有状況（44）・M_組合員（96）・台帳の更新記録（146）・駐車場契約（43）
 # KINTONE_API_TOKEN_OFFICE=
 # M_物件（開発用 40）
 # KINTONE_APP_ID_PROPERTY=
@@ -73,7 +74,7 @@ JWT_SECRET=your-random-secret
 # KINTONE_APP_ID_MEMBER=
 # 台帳の更新記録（開発用 146）
 # KINTONE_APP_ID_LEDGER_LOG=
-# 駐車場契約（任意。書くなら、そのアプリのトークンも KINTONE_API_TOKEN_OFFICE に入れる。入れないと住戸の詳細が開けなくなる）
+# 駐車場契約（開発用 43。任意。書くなら、そのアプリのトークンも KINTONE_API_TOKEN_OFFICE に入れる。入れないと住戸の詳細が開けなくなる）
 # KINTONE_APP_ID_PARKING=
 
 # ==== 広報ページ（koho。KOHO.md）====
