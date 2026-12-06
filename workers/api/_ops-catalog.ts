@@ -106,6 +106,7 @@ export const OPS_TASKS: OpsTask[] = [
       'このページの「GitHub の状態」で Sync Places（毎週月曜 3:00）が成功しているかを見る',
       'このページの「Worker」で、エラーが出ている Worker がないかを見る（チャット Worker の定期実行（毎日 4:00、古いログの削除）の失敗もここに数えられる）',
       'Check Worker Errors（毎日 9:00）が失敗したときは GitHub からメールが届く。届いたら Cloudflare の Worker の「Logs」で中身を確かめる',
+      'Rebuild Contents（毎日 4:00 と microCMS の更新のたび）が、Deploy を staging で動かせているかを見る。Deploy が失敗していると、microCMS の更新がサイトに出ない',
     ],
     links: [
       { label: 'GitHub Actions', url: `${REPO_URL}/actions` },
@@ -184,6 +185,16 @@ export const OPS_TASKS: OpsTask[] = [
       '移行のときに ESLint 10・TypeScript 7 もまとめて上げ、.github/dependabot.yml の ignore を外す',
     ],
     links: [{ label: 'Next.js のサポート方針', url: 'https://nextjs.org/support-policy' }],
+  },
+  {
+    id: 'microcms-webhook-token',
+    title: 'microCMS の Webhook に入れた GitHub のトークンを入れ替える',
+    cadence: { type: 'yearly' },
+    steps: [
+      'GitHub の Fine-grained token は期限がある。切れると microCMS を更新してもサイトに出なくなる（毎日 4:00 の定期ビルドで1日遅れで出る）',
+      '期限の前に、このページの「秘密情報」の MICROCMS_WEBHOOK_GITHUB_TOKEN の手順で入れ替える',
+    ],
+    links: [{ label: 'GitHub のトークン', url: 'https://github.com/settings/personal-access-tokens' }],
   },
   {
     id: 'handover',
@@ -417,6 +428,29 @@ export const OPS_SECRETS: OpsSecret[] = [
       'wrangler secret put CLOUDFLARE_ANALYTICS_TOKEN --config wrangler.ops.toml で設定し直す',
       'GitHub の Settings → Secrets and variables → Actions で CLOUDFLARE_ANALYTICS_TOKEN を書き換える',
     ],
+  },
+  {
+    id: 'microcms-webhook-github-token',
+    category: 'deploy',
+    name: 'MICROCMS_WEBHOOK_GITHUB_TOKEN',
+    purpose:
+      'microCMS を更新したときに、GitHub の Rebuild Contents を呼んでサイトをビルドし直す（microCMS の Webhook「GitHub Actions」に入れる）',
+    registeredIn: [
+      {
+        place: 'microCMS',
+        label: '各 API の「API設定」→「Webhook」→ GitHub Actions',
+      },
+    ],
+    issuer: {
+      label: 'GitHub → Settings → Developer settings → Fine-grained tokens',
+      url: 'https://github.com/settings/personal-access-tokens',
+    },
+    rotate: [
+      'GitHub で Fine-grained token を作る。Resource owner は k-miyosino、対象は miyosino-web だけ、権限は Contents: Read and write だけ',
+      'microCMS の各 API の Webhook（GitHub Actions）で、トークンを新しい値に書き換える',
+      'microCMS の内容を1つ公開し直し、GitHub の Actions に Rebuild Contents と Deploy が出ることを確かめてから、古いトークンを消す',
+    ],
+    after: 'トークンの期限の日を、このページの定期タスク「microCMS の Webhook に入れた GitHub のトークンを入れ替える」の目安にする',
   },
   {
     id: 'sakura-ssh-key',

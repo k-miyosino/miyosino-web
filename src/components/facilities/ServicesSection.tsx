@@ -1,44 +1,10 @@
-'use client';
-
-import { useState, useEffect } from 'react';
 import Image from 'next/image';
-import type { Service } from '@/types/facilities';
 import { fetchServices } from '@/repositories/microcms/contentRepository';
 import { facilitiesSections } from './data';
 
-export default function ServicesSection() {
-  const [services, setServices] = useState<Service[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const loadServices = async () => {
-      try {
-        setLoading(true);
-        const data = await fetchServices();
-        setServices(data);
-      } catch (error) {
-        console.error('[ServicesSection] サービスデータ取得エラー:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadServices();
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="space-y-8">
-        <h2 className="text-2xl font-bold text-gray-900 text-center mb-8">
-          団地内のサービス
-        </h2>
-        <div className="text-center py-8">
-          <p className="text-gray-500">読み込み中...</p>
-        </div>
-      </div>
-    );
-  }
-
+// ビルドのときに microCMS から取得して HTML に入れる（サーバーコンポーネント）
+export default async function ServicesSection() {
+  const services = await fetchServices();
   const sectionData = facilitiesSections.find(
     (s: { id: string; label: string; icon: string }) => s.id === 'services'
   );

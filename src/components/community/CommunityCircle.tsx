@@ -1,50 +1,15 @@
-'use client';
-
-import { useState, useEffect } from 'react';
-import type { ResidentCircle } from '@/types/community';
 import {
   fetchSportsCircles,
   fetchCultureCircles,
 } from '@/repositories/microcms/contentRepository';
 import { communitySections } from './data';
 
-export default function CommunityCircle() {
-  const [sportsCircles, setSportsCircles] = useState<ResidentCircle[]>([]);
-  const [cultureCircles, setCultureCircles] = useState<ResidentCircle[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const loadCircles = async () => {
-      try {
-        setLoading(true);
-        const [sports, culture] = await Promise.all([
-          fetchSportsCircles(),
-          fetchCultureCircles(),
-        ]);
-        setSportsCircles(sports);
-        setCultureCircles(culture);
-      } catch (error) {
-        console.error('[CommunityCircle] 住民サークルデータ取得エラー:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadCircles();
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="space-y-8">
-        <h2 className="text-2xl font-bold text-gray-900 text-center mb-8">
-          住人サークル紹介
-        </h2>
-        <div className="text-center py-8">
-          <p className="text-gray-500">読み込み中...</p>
-        </div>
-      </div>
-    );
-  }
+// ビルドのときに microCMS から取得して HTML に入れる（サーバーコンポーネント）
+export default async function CommunityCircle() {
+  const [sportsCircles, cultureCircles] = await Promise.all([
+    fetchSportsCircles(),
+    fetchCultureCircles(),
+  ]);
 
   const categories = [
     { name: 'スポーツ・運動', circles: sportsCircles },

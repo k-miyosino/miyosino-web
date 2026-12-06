@@ -1,32 +1,12 @@
-'use client';
-
-import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { featuresSections } from './data';
-import { SeasonsPlaceholder } from './LoadingPlaceholders';
-import type { Season } from '@/types/seasons';
 import { fetchSeasons } from '@/repositories/microcms/contentRepository';
 
-export function SeasonsSection() {
-  const [seasonsData, setSeasonsData] = useState<Season[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const loadSeasons = async () => {
-      try {
-        setLoading(true);
-        const data = await fetchSeasons();
-        const sorted = data.sort((a, b) => (a.order || 0) - (b.order || 0));
-        setSeasonsData(sorted);
-      } catch (error) {
-        console.error('[SeasonsSection] 四季データ取得エラー:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadSeasons();
-  }, []);
+// ビルドのときに microCMS から取得して HTML に入れる（サーバーコンポーネント）
+export async function SeasonsSection() {
+  const seasonsData = (await fetchSeasons()).sort(
+    (a, b) => (a.order || 0) - (b.order || 0)
+  );
 
   const sectionMeta = featuresSections.find((s) => s.id === 'seasons');
 
@@ -53,9 +33,7 @@ export function SeasonsSection() {
           </div>
         </div>
 
-        {loading ? (
-          <SeasonsPlaceholder items={4} />
-        ) : seasonsData.length === 0 ? (
+        {seasonsData.length === 0 ? (
           <div className="text-center py-12 mt-16">
             <p className="text-gray-600">四季の情報はありません。</p>
           </div>
