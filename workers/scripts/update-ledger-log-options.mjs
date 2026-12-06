@@ -48,7 +48,7 @@ async function main() {
     request('GET', '/k/v1/app/form/fields.json', { app }),
   ]);
   const field = preview.properties?.[FIELD];
-  if (!field || field.type !== 'DROP_DOWN') {
+  if (field?.type !== 'DROP_DOWN') {
     throw new Error(
       `アプリ ${app} に、ドロップダウンの「${FIELD}」（手続き）がありません。台帳の更新記録アプリの ID か確かめてください`
     );
@@ -86,7 +86,9 @@ async function main() {
   console.log(`アプリ ${app} の「手続き」に選択肢を足し、運用環境に反映しました`);
 }
 
-main().catch((error) => {
+try {
+  await main();
+} catch (error) {
   console.error(`エラー: ${error.message}`);
   process.exit(1);
-});
+}

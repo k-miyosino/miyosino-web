@@ -96,16 +96,17 @@ export function makeClient(args, dryRun = () => ({})) {
   };
 }
 
-/** アプリの設定を運用環境に反映し終えるまで待つ（2 秒おき、最大 2 分） */
-export async function waitForDeploy(request, appId) {
-  for (let i = 0; i < 60; i++) {
-    const data = await request('GET', '/k/v1/preview/app/deploy.json', { 'apps[0]': appId });
-    const status = data.apps?.[0]?.status;
-    if (status === 'SUCCESS') return;
-    if (status === 'FAIL' || status === 'CANCEL') {
-      throw new Error(`アプリ ${appId} の運用環境への反映が ${status} になりました`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+/** アプリの設定を運用環境に反映し終えるまで待つ（2 秒おきに問い合わせ、最大 60 回＝2 分） */
+export async function waitForDeploy(request, appId, triesLeft = 60) {
+  const data = await request('GET', '/k/v1/preview/app/deploy.json', { 'apps[0]': appId });
+  const status = data.apps?.[0]?.status;
+  if (status === 'SUCCESS') return;
+  if (status === 'FAIL' || status === 'CANCEL') {
+    throw new Error(`アプリ ${appId} の運用環境への反映が ${status} になりました`);
   }
-  throw new Error(`アプリ ${appId} の運用環境への反映が終わりません。kintone の画面で確かめてください`);
+  if (triesLeft <= 1) {
+    throw new Error(`アプリ ${appId} の運用環境への反映が終わりません。kintone の画面で確かめてください`);
+  }
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+  return waitForDeploy(request, appId, triesLeft - 1);
 }
