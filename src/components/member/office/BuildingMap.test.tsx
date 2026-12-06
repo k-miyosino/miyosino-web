@@ -197,3 +197,25 @@ describe('37 号棟と 39・38 号棟のあいだの通路', () => {
     }
   });
 });
+
+describe('21 号棟と 22 号棟のあいだの通路', () => {
+  it('2 つの棟のあいだの真ん中を通り、上の道と 20・21 号棟のあいだの道につながる', () => {
+    const s21 = BUILDING_SHAPES.find((b) => b.building === '21');
+    const s22 = BUILDING_SHAPES.find((b) => b.building === '22');
+    if (!s21 || !s22) throw new Error('棟が見つからない');
+    const middle = (s21.x + s21.width + s22.x) / 2;
+    const walkway = WALKWAYS.find(
+      (w) => w.length === 4 && w[0] === w[2] && Math.abs(w[0] - middle) < 1
+    );
+    if (!walkway) throw new Error('21・22 号棟のあいだの通路が見つからない');
+    const top = WALKWAYS.find(
+      (w) => w.length === 4 && w[1] === w[3] && w[1] === walkway[1]
+    );
+    const below = WALKWAYS.find(
+      (w) => w.length === 4 && w[1] === w[3] && w[1] === walkway[3]
+    );
+    // 上の端は上の道、下の端は 20・21 号棟のあいだの道の上にある
+    expect(top && top[0] <= middle && middle <= top[2]).toBe(true);
+    expect(below && below[0] <= middle && middle <= below[2]).toBe(true);
+  });
+});
