@@ -87,6 +87,7 @@ describe('formatPeriod・formatYen', () => {
       '2020-04-01 〜 2026-03-31'
     );
     expect(formatPeriod(null, null)).toBe('（開始日なし） 〜');
+    expect(formatPeriod('2027-01-01', '2026-12-31')).toBe('（取り消したもの）');
   });
 
   it('金額は 3 桁ごとに区切り、空なら「—」', () => {

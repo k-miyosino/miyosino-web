@@ -107,25 +107,38 @@ function parkingView(p, date) {
   };
 }
 
-/** 住戸の詳細（GET /office/units/:物件名。workers/api/_office.ts の buildUnitDetail と同じ形） */
-function unitDetail(unit) {
-  const date = todayJst();
-  const ownership = (o, i, status) => ({
-    id: `${unit.name}-${i}`,
+/** 所有の期間を練習で直したもの（組合員の表示ごと。名義変更で並びが変わっても付いていくように） */
+const OWNERSHIP_OVERRIDES = new Map();
+
+/** 住戸の所有の記録（古い順）。番号は数字（本物の kintone のレコード番号に似せる） */
+function practiceOwnerships(unit) {
+  const base = 1000 + UNITS.indexOf(unit) * 20;
+  const list = [
+    ...(PAST_OWNERS[unit.name] ?? []).map((o) => ({ ...o, status: '譲渡済' })),
+    ...(unit.owner ? [{ ...unit.owner, endDate: null, status: '所有中' }] : []),
+  ];
+  return list.map((o, i) => ({
+    id: String(base + i),
     member: o.display,
     userCode: o.userCode,
     startDate: o.startDate,
     endDate: o.endDate ?? null,
-    status,
-    managementFee: MANAGEMENT_FEE,
-    repairReserveFee: REPAIR_RESERVE_FEE,
-    current: covers(o.startDate, o.endDate ?? null, date),
-  });
-  const past = PAST_OWNERS[unit.name] ?? [];
-  const ownerships = [
-    ...(unit.owner ? [ownership(unit.owner, past.length + 1, '所有中')] : []),
-    ...past.map((o, i) => ownership(o, i + 1, '譲渡済')).toReversed(),
-  ];
+    status: o.status,
+    ...OWNERSHIP_OVERRIDES.get(o.display),
+  }));
+}
+
+/** 住戸の詳細（GET /office/units/:物件名。workers/api/_office.ts の buildUnitDetail と同じ形） */
+function unitDetail(unit) {
+  const date = todayJst();
+  const ownerships = practiceOwnerships(unit)
+    .map((o) => ({
+      ...o,
+      managementFee: MANAGEMENT_FEE,
+      repairReserveFee: REPAIR_RESERVE_FEE,
+      current: covers(o.startDate, o.endDate, date),
+    }))
+    .toReversed();
   const codes = new Set(ownerships.map((o) => o.userCode));
   return {
     date,
@@ -443,6 +456,154 @@ async function handleLedger(req, res, apply) {
   return send(res, 201, { logId: id, duplicate: false, summary: plan.summary, notices: plan.notices });
 }
 
+/** 所有状況・駐車場の契約の登録・更新（POST /office/records/preview と POST /office/records）。決まりは本物の主なものだけ */
+function planRecord(input) {
+  const today = todayJst();
+  const thisMonth = today.slice(0, 7);
+  const earliest = `${thisMonth}-01`;
+  const tooEarly = `${Number(thisMonth.slice(0, 4))}年${Number(thisMonth.slice(5, 7))}月より前の期間は、ここでは変えられません（請求を締めた月を変えないため）。管理者に頼んでください`;
+  const unit = UNITS.find((u) => u.name === input.propertyName);
+  if (!unit) return { errors: ['お部屋を選び直してください'] };
+  const lastDay = (month) => {
+    const [y, m] = month.split('-').map(Number);
+    return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  };
+  const yen = (n) => `${Number(n).toLocaleString('ja-JP')} 円`;
+  const monthJa = (month) => `${Number(month.slice(0, 4))}年${Number(month.slice(5, 7))}月`;
+  const fee = Number(input.fee);
+  const badFee = !Number.isInteger(fee) || fee < 0 || fee > 100000;
+  const accountant = '今月分の請求をすでに作っていたら、今月分は手で直してください';
+
+  if (input.type === '駐車場の登録') {
+    if (!unit.owner) return { errors: ['このお部屋には、いま所有している組合員が登録されていません'] };
+    if (!input.startMonth || input.startMonth < thisMonth) return { errors: [tooEarly] };
+    if (badFee) return { errors: ['月額は 0 から 100000 までの整数（円）で入れてください'] };
+    const start = `${input.startMonth}-01`;
+    const member = unit.owner.display;
+    return {
+      summary: [`${member} 様の駐車場の契約を、${formatJapaneseDate(start)} から（終了日なし）、月額 ${yen(fee)} で登録します`],
+      warnings: [],
+      notices: [`会計担当へ: ${member} 様の駐車場代（月額 ${yen(fee)}）が ${monthJa(input.startMonth)}分から請求に入ります`],
+      apply: () => {
+        const id = String(PARKINGS.length + 1);
+        PARKINGS.push({ id, member, userCode: unit.owner.userCode, startDate: start, endDate: null, fee, status: '有効' });
+        return () => {
+          const p = PARKINGS.find((x) => x.id === id);
+          p.status = '無効';
+          p.endDate = previousDay(start);
+        };
+      },
+      member,
+    };
+  }
+
+  if (input.type === '所有期間の変更') {
+    const list = practiceOwnerships(unit);
+    const target = list.find((o) => o.id === input.ownershipId);
+    if (!target) return { errors: ['この住戸の所有の記録が見つかりません'] };
+    const end = input.endDate || null;
+    if (!input.startDate) return { errors: ['開始日を入れてください'] };
+    if (end && end < input.startDate) return { errors: ['終了日は、開始日と同じ日か、それより後にしてください'] };
+    if (input.startDate === target.startDate && end === target.endDate) return { errors: ['期間が変わっていません'] };
+    if (input.startDate !== target.startDate && (target.startDate < earliest || input.startDate < earliest)) return { errors: [tooEarly] };
+    if (end !== target.endDate && ((target.endDate && target.endDate < earliest) || (end && end < earliest))) return { errors: [tooEarly] };
+    const overlap = list.find(
+      (o) => o.id !== target.id && (!o.endDate || input.startDate <= o.endDate) && (!end || o.startDate <= end)
+    );
+    if (overlap) return { errors: [`${overlap.member} 様の所有と期間が重なります`] };
+    const status = end && end < today ? '譲渡済' : input.startDate > today ? '所有前' : '所有中';
+    const period = (s, e) => `${formatJapaneseDate(s)} 〜${e ? ` ${formatJapaneseDate(e)}` : '（続く）'}`;
+    return {
+      summary: [`${target.member} 様の所有の期間を、${period(target.startDate, target.endDate)} から ${period(input.startDate, end)} に変えます`],
+      warnings: [],
+      notices: [`会計担当へ: ${target.member} 様の管理費・修繕積立費の請求の期間が変わります。${accountant}`],
+      apply: () => {
+        const before = OWNERSHIP_OVERRIDES.get(target.member);
+        OWNERSHIP_OVERRIDES.set(target.member, { startDate: input.startDate, endDate: end, status });
+        return () => (before ? OWNERSHIP_OVERRIDES.set(target.member, before) : OWNERSHIP_OVERRIDES.delete(target.member));
+      },
+      member: target.member,
+    };
+  }
+
+  const parking = PARKINGS.find((p) => p.id === input.parkingId);
+  if (!parking || parking.status === '無効') return { errors: ['この住戸の駐車場の契約が見つかりません'] };
+  const restore = { ...parking };
+  const undo = () => Object.assign(parking, restore);
+  if (input.type === '駐車場の終了') {
+    if (!input.endMonth || input.endMonth < thisMonth) return { errors: [tooEarly] };
+    const end = lastDay(input.endMonth);
+    if (end < parking.startDate) return { errors: ['終了の月は、契約の開始より後にしてください'] };
+    return {
+      summary: [`${parking.member} 様の駐車場の契約を、${formatJapaneseDate(end)} で終えます`],
+      warnings: [],
+      notices: [`会計担当へ: ${parking.member} 様の駐車場代は ${monthJa(input.endMonth)}分までで、請求から外れます`],
+      apply: () => {
+        parking.endDate = end;
+        return undo;
+      },
+      member: parking.member,
+    };
+  }
+  if (badFee) return { errors: ['月額は 0 から 100000 までの整数（円）で入れてください'] };
+  const start = parking.startDate.slice(0, 7) === input.startMonth ? parking.startDate : `${input.startMonth}-01`;
+  const end = input.endMonth ? (parking.endDate?.slice(0, 7) === input.endMonth ? parking.endDate : lastDay(input.endMonth)) : null;
+  const lines = [];
+  if (start !== parking.startDate) {
+    if (parking.startDate < earliest || start < earliest) return { errors: [tooEarly] };
+    lines.push(`開始日を ${formatJapaneseDate(start)} に`);
+  }
+  if (end !== parking.endDate) {
+    if (end && end < earliest) return { errors: [tooEarly] };
+    lines.push(end ? `終了日を ${formatJapaneseDate(end)} に` : '終了日を消して、続く契約に');
+  }
+  if (fee !== parking.fee) lines.push(`月額を ${yen(parking.fee)} から ${yen(fee)} に`);
+  if (lines.length === 0) return { errors: ['変えるところがありません'] };
+  return {
+    summary: [`${parking.member} 様の駐車場の契約の、${lines.join('、')}変えます`],
+    warnings: [],
+    notices: [`会計担当へ: ${parking.member} 様の駐車場代の請求が変わります（${lines.join('、')}）。${accountant}`],
+    apply: () => {
+      Object.assign(parking, { startDate: start, endDate: end, fee });
+      return undo;
+    },
+    member: parking.member,
+  };
+}
+
+async function handleRecords(req, res, apply) {
+  const input = (await readBody(req)) ?? {};
+  if (apply && submitKeys.has(input.submitKey)) {
+    return send(res, 200, { logId: submitKeys.get(input.submitKey), duplicate: true });
+  }
+  const plan = planRecord(input);
+  if (plan.errors) return send(res, 400, { error: 'invalid', messages: plan.errors });
+  const { summary, warnings, notices } = plan;
+  if (!apply) return send(res, 200, { summary, warnings, notices, proration: null });
+  const id = String(logs.length + 1);
+  const undo = plan.apply();
+  logs.push({
+    id,
+    type: input.type,
+    status: '反映済み',
+    propertyName: input.propertyName,
+    oldMember: plan.member,
+    newName: '',
+    newLogin: '',
+    switchDate: '',
+    transferDate: '',
+    enteredBy: '練習 事務員（practice-clerk）',
+    enteredAt: new Date().toISOString(),
+    canceledBy: '',
+    canceledAt: '',
+    detail: summary,
+    restore: { undo },
+  });
+  submitKeys.set(input.submitKey, id);
+  console.log(`[練習] 記録番号 ${id}: ${input.type}を台帳に反映しました（${input.propertyName}）`);
+  return send(res, 201, { logId: id, duplicate: false, summary, notices });
+}
+
 /** 取り消し（POST /office/ledger/logs/:id/cancel）。本物と同じく、今日・反映済みのものだけ */
 function handleCancel(res, id) {
   const log = logs.find((l) => l.id === id);
@@ -453,9 +614,13 @@ function handleCancel(res, id) {
   if (jstDateOf(log.enteredAt) !== todayJst()) {
     return send(res, 400, { error: 'invalid', messages: ['取り消せるのは、今日の更新だけです。管理者に頼んでください'] });
   }
-  const unit = UNITS.find((u) => u.name === log.restore.unit);
-  unit.owner = log.restore.owner;
-  if (log.type === '名義変更') PAST_OWNERS[unit.name]?.pop();
+  if (log.restore.undo) {
+    log.restore.undo();
+  } else {
+    const unit = UNITS.find((u) => u.name === log.restore.unit);
+    unit.owner = log.restore.owner;
+    if (log.type === '名義変更') PAST_OWNERS[unit.name]?.pop();
+  }
   log.status = '取り消し';
   log.canceledBy = '練習 事務員（practice-clerk）';
   log.canceledAt = new Date().toISOString();
@@ -488,6 +653,10 @@ async function handleOffice(req, res, url, path) {
         (b.startDate ?? '').localeCompare(a.startDate ?? '')
     );
     send(res, 200, { date, available: true, parkings });
+    return true;
+  }
+  if ((path === '/office/records/preview' || path === '/office/records') && req.method === 'POST') {
+    await handleRecords(req, res, path === '/office/records');
     return true;
   }
   if ((path === '/office/ledger/preview' || path === '/office/ledger') && req.method === 'POST') {

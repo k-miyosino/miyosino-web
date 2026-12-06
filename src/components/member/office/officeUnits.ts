@@ -38,8 +38,10 @@ export function ownerName(unit: OfficeUnit): string {
   return memberName(unit.owner?.display ?? '', unit.name);
 }
 
-/** 期間の表示（「2020-04-01 〜 2026-03-31」。終了日が空なら「〜 今も続く」） */
+/** 期間の表示（「2020-04-01 〜 2026-03-31」。終了日が空なら「2020-04-01 〜」、取り消した記録は「（取り消したもの）」） */
 export function formatPeriod(start: string | null, end: string | null): string {
+  // 取り消した記録は、終了日を開始日の前日にして期間を空にしている
+  if (start && end && end < start) return '（取り消したもの）';
   return `${start ?? '（開始日なし）'} 〜 ${end ?? ''}`.trimEnd();
 }
 
