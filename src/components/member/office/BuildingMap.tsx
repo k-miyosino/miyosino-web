@@ -6,6 +6,7 @@ import {
   MAP_WIDTH,
   RING_PATH,
   ROAD_PATH,
+  WALKWAYS,
   buildingKey,
 } from './buildingLayout';
 
@@ -53,6 +54,17 @@ export default function BuildingMap({
         className="fill-green-100 stroke-gray-400"
         strokeWidth={2}
       />
+      {/* 歩道・通路（全体図の黒い道）。目立たないよう、車の道の下にグレーで細く描く */}
+      {WALKWAYS.map((points) => (
+        <polyline
+          key={points.join(',')}
+          points={points.join(' ')}
+          className="fill-none stroke-gray-400"
+          strokeWidth={5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
       <path
         d={RING_PATH}
         className="fill-none stroke-amber-200"
