@@ -1,47 +1,10 @@
-'use client';
-
-import { useState, useEffect } from 'react';
 import Image from 'next/image';
-import type { CommonFacility } from '@/types/facilities';
 import { fetchCommonFacilities } from '@/repositories/microcms/contentRepository';
 import { facilitiesSections } from './data';
 
-export default function CommonFacilitiesSection() {
-  const [facilities, setFacilities] = useState<CommonFacility[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const loadFacilities = async () => {
-      try {
-        setLoading(true);
-        const data = await fetchCommonFacilities();
-        setFacilities(data);
-      } catch (error) {
-        console.error(
-          '[CommonFacilitiesSection] 共用施設データ取得エラー:',
-          error
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadFacilities();
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="space-y-8">
-        <h2 className="text-2xl font-bold text-gray-900 text-center mb-8">
-          共有施設
-        </h2>
-        <div className="text-center py-8">
-          <p className="text-gray-500">読み込み中...</p>
-        </div>
-      </div>
-    );
-  }
-
+// ビルドのときに microCMS から取得して HTML に入れる（サーバーコンポーネント）
+export default async function CommonFacilitiesSection() {
+  const facilities = await fetchCommonFacilities();
   const sectionData = facilitiesSections.find((s) => s.id === 'common');
 
   return (
