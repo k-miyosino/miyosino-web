@@ -13,6 +13,7 @@ import {
   OfficeLedgerType,
   OfficeUnit,
 } from '@/types/office';
+import BuildingMap from './BuildingMap';
 import { groupUnitsByBuilding, ownerName } from './officeUnits';
 import {
   LedgerDraft,
@@ -460,18 +461,35 @@ function UnitStep({
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <span className="text-lg font-medium">号棟</span>
-        <div className="flex flex-wrap gap-2">
-          {groups.map((group) => (
-            <ChoiceButton
-              key={group.building}
-              selected={group.building === currentBuilding}
-              onClick={() => setBuilding(group.building)}
-            >
-              {group.building}号棟
-            </ChoiceButton>
-          ))}
-        </div>
+        <span className="text-lg font-medium">
+          号棟（配置図の棟を押す）
+          {currentBuilding && (
+            <span className="ml-2 font-bold">
+              ・ いま {currentBuilding}号棟
+            </span>
+          )}
+        </span>
+        <BuildingMap
+          available={groups.map((g) => g.building)}
+          selected={currentBuilding}
+          onSelect={setBuilding}
+        />
+        <details className="text-base">
+          <summary className="cursor-pointer text-blue-700 font-medium min-h-11 flex items-center">
+            号棟の番号の一覧から選ぶ
+          </summary>
+          <div className="flex flex-wrap gap-2 mt-2">
+            {groups.map((group) => (
+              <ChoiceButton
+                key={group.building}
+                selected={group.building === currentBuilding}
+                onClick={() => setBuilding(group.building)}
+              >
+                {group.building}号棟
+              </ChoiceButton>
+            ))}
+          </div>
+        </details>
       </div>
       {current && (
         <div className="flex flex-col gap-2">

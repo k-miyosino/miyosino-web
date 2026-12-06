@@ -60,16 +60,21 @@ const OWNERS = {
 };
 
 const UNITS = [];
-for (const building of ['1', '2', '3']) {
-  for (const room of ['101', '102', '103', '201', '202', '203']) {
-    const name = `0${building}-${room}`;
+// 号棟は団地と同じ 1〜47（事務員ページの配置図で選べるように）。1〜3 号棟は部屋を多めにし、所有者のいない部屋も置く
+const FAMILY_NAMES = ['佐藤', '高木', '中村', '小川', '松本', '井上', '木村', '林', '清水', '森'];
+for (let b = 1; b <= 47; b++) {
+  const building = String(b);
+  const rooms = b <= 3 ? ['101', '102', '103', '201', '202', '203'] : ['101', '102', '201', '202'];
+  for (const room of rooms) {
+    const name = `${building.padStart(2, '0')}-${room}`;
+    const ownerName = b <= 3 ? OWNERS[name] : `${FAMILY_NAMES[(b + Number(room)) % FAMILY_NAMES.length]} 練習`;
     UNITS.push({
       id: name,
       name,
       building,
       room,
-      owner: OWNERS[name]
-        ? { display: `${name}${OWNERS[name]}`, userCode: `${name.replace('-', '')}practice`, startDate: '2015-04-01' }
+      owner: ownerName
+        ? { display: `${name}${ownerName}`, userCode: `${name.replace('-', '')}practice`, startDate: '2015-04-01' }
         : null,
       ownerConflict: false,
     });

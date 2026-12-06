@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchOfficeUnits } from '@/repositories/office/officeRepository';
 import { OfficeUnits } from '@/types/office';
+import BuildingMap from './BuildingMap';
 import { groupUnitsByBuilding, ownerName } from './officeUnits';
 
 interface Props {
@@ -64,37 +65,56 @@ export default function OfficeUnitsSection({
         <h2 className="text-2xl font-bold">住戸と組合員</h2>
         <p className="text-base text-gray-600">
           {data.date}{' '}
-          の時点で所有している組合員です。号棟を押し、部屋を押すと詳しい情報（所有の記録・駐車場の契約）を開きます。
+          の時点で所有している組合員です。配置図の棟を押して号棟を選び、部屋を押すと詳しい情報（所有の記録・駐車場の契約）を開きます。
         </p>
       </div>
 
-      <div
-        className="flex flex-wrap gap-2"
-        role="group"
-        aria-label="号棟を選ぶ"
-      >
-        {groups.map((group) => {
-          const active = group.building === current.building;
-          return (
-            <button
-              key={group.building}
-              type="button"
-              aria-pressed={active}
-              onClick={() => {
-                setSelected(group.building);
-                onSelectBuilding?.(group.building);
-              }}
-              className={`min-h-12 min-w-16 px-4 rounded-lg border-2 text-lg font-bold transition-colors ${
-                active
-                  ? 'bg-blue-700 border-blue-700 text-white'
-                  : 'bg-white border-gray-300 text-gray-900 hover:border-blue-700'
-              }`}
-            >
-              {group.building}号棟
-            </button>
-          );
-        })}
-      </div>
+      <BuildingMap
+        available={groups.map((g) => g.building)}
+        selected={current.building}
+        flagged={groups
+          .filter((g) => g.conflictCount > 0)
+          .map((g) => g.building)}
+        onSelect={(building) => {
+          setSelected(building);
+          onSelectBuilding?.(building);
+        }}
+      />
+
+      <details className="text-base">
+        <summary className="cursor-pointer text-blue-700 font-medium min-h-11 flex items-center">
+          号棟の番号の一覧から選ぶ
+        </summary>
+        <div
+          className="flex flex-wrap gap-2 mt-2"
+          role="group"
+          aria-label="号棟を選ぶ"
+        >
+          {groups.map((group) => {
+            const active = group.building === current.building;
+            return (
+              <button
+                key={group.building}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setSelected(group.building);
+                  onSelectBuilding?.(group.building);
+                }}
+                className={`min-h-12 min-w-16 px-4 rounded-lg border-2 text-lg font-bold transition-colors ${
+                  active
+                    ? 'bg-blue-700 border-blue-700 text-white'
+                    : 'bg-white border-gray-300 text-gray-900 hover:border-blue-700'
+                }`}
+              >
+                {group.building}号棟
+              </button>
+            );
+          })}
+        </div>
+      </details>
+
+      <h3 className="text-xl font-bold">{current.building}号棟</h3>
 
       {current.conflictCount > 0 && (
         <p className="bg-red-50 border border-red-300 text-red-900 rounded-lg p-4 text-base">
