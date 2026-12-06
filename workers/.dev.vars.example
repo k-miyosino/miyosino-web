@@ -1,142 +1,105 @@
-# Cloudflare API Token
-# このファイルをコピーして .dev.vars を作成し、実際のトークンを設定してください
-# cp .dev.vars.example .dev.vars
-# その後、.dev.vars を編集して各環境変数に実際の値を設定
+# workers/.dev.vars の見本（手元で wrangler dev を動かすときの設定）
+#
+# 使い方: このファイルをコピーして .dev.vars を作り、試す Worker の行だけ値を入れる（ほかはコメントのままでよい）
+#   cp .dev.vars.example .dev.vars
+#
+# 守ること:
+# - .dev.vars は秘密情報。コミットしない（.gitignore 済み）。中身をチャットや画面に貼らない
+# - 値は変数の行に 1 回だけ書く。コメント（メモ）に値を写さない（片方を消し忘れて漏れる原因になる）
+# - 控えはパスワード管理のアプリに置く。.dev.vars は控えの置き場所ではない
+# - kintone は【開発用】のアプリ・トークンを入れる。本番の値を入れると、手元で試した書き込みが本番の台帳に入る
+# - コメントは行の前に書く（値と同じ行の後ろには書かない）
+#
+# 本番の値は、Cloudflare の Worker の secret（wrangler secret put … --config wrangler.<名前>.toml）か GitHub Secrets に入れる。
+# どの値をどこに設定するかは、運用ダッシュボード（/member/ops）の「秘密情報」タブにまとめてある（workers/api/_ops-catalog.ts）
+#
+# .dev.vars は workers/ のすべての Worker で 1 つを共有する。同じ名前の変数は、どの Worker でも同じ値になる
 
-CLOUDFLARE_API_TOKEN=your-api-token-here
+# ==== 共通（kintone を使う Worker、ログインを確かめる Worker）====
 
-# Turnstile Keys (Cloudflare Workers用)
-# ローカル開発時にCloudflare Workersで使用する環境変数
-TURNSTILE_SITE_KEY=your-site-key-here
-TURNSTILE_SECRET_KEY=your-secret-key-here
-
-# Kintone OAuth 2.0 認証設定（認証Worker用）
-# Kintone管理画面で OAuth 2.0 クライアントを登録後、以下を設定
 KINTONE_DOMAIN=your-subdomain.cybozu.com
-KINTONE_CLIENT_ID=your-client-id
-KINTONE_CLIENT_SECRET=your-client-secret
-# 「ログイン記録」アプリのID（利用者の識別に使う。未設定ならユーザーを識別しない）
-# 組合員に「レコード追加」「レコード閲覧」を許可した空のアプリ。CHATBOT.md の「ログイン記録アプリ」を参照
-# KINTONE_LOGIN_LOG_APP_ID=999
+# ログインの印（JWT）の署名。auth Worker が出したトークンを確かめるので、auth Worker と同じ値にする
+# 新しく作るとき: npm run generate-jwt-secret
+JWT_SECRET=your-random-secret
 
-# チャットボット用Worker（miyosino-chat）の Claude API キー
-# Anthropic コンソールで発行する。本番は wrangler secret put ANTHROPIC_API_KEY --config wrangler.chat.toml
-# ANTHROPIC_API_KEY=your-anthropic-api-key
+# ==== デプロイ（各自の PC から wrangler deploy するとき。ふだんは GitHub Actions がデプロイする）====
 
-# JWT認証用シークレット
-# すべてのWorkerで同じ値を使用します
-# 生成方法: openssl rand -base64 32
-JWT_SECRET=your-random-secret-key-here
+# CLOUDFLARE_API_TOKEN=
 
-# Kintone API トークン（アプリごとに異なるトークンが必要）
-# 注意: .dev.varsはローカル開発環境（wrangler dev）でのみ使用されます
-# 本番環境では、Cloudflare Dashboardまたは wrangler secret put コマンドで設定してください
-# 各アプリのAPIトークンは、kintone管理画面の「アプリ設定」→「API」から発行できます
-# 「レコードの閲覧」権限を付与してください
-#
-# 重要: 各Workerで個別に環境変数を設定する必要があります（wrangler.*.tomlごと）
-# 各Workerは独立した設定ファイル（wrangler.announcements.toml、wrangler.circulars.toml など）を持ち、
-# それぞれのWorkerで個別に環境変数を設定してください
+# ==== ログイン（auth。npm run dev:auth）====
 
-# グリーンウェルネスアプリ（アプリID: 51）用の設定
-# ローカル開発でテストする場合のみ設定してください
-# ドメイン: KINTONE_DOMAIN
-# アプリID: 51（コード内でハードコード、環境変数なし）
-# KINTONE_DOMAIN=your-subdomain.cybozu.com
-# KINTONE_API_TOKEN=your-api-token-for-app-51-here
-#
-# 【メモ】グリーンウェルネスアプリ設定
-# ドメイン: 
-# アプリID: 51
-# APIトークン: 
-# 権限: レコードの閲覧
-# 備考: 
+# kintone の OAuth クライアント（cybozu.com 共通管理 → 外部連携 → OAuth クライアント）
+# KINTONE_CLIENT_ID=
+# KINTONE_CLIENT_SECRET=
+# ログイン記録アプリ（ログインした人を識別する。CHATBOT.md）
+# KINTONE_LOGIN_LOG_APP_ID=
+# 判定アプリ（このアプリを読める人を、事務員・管理者・広報委員とみなす。OFFICE.md・OPS.md・KOHO.md）
+# KINTONE_OFFICE_CLERK_APP_ID=
+# KINTONE_OPS_ADMIN_APP_ID=
+# KINTONE_KOHO_APP_ID=
 
-# お知らせアプリ（アプリID: 53）用の設定
-# ローカル開発でテストする場合のみ設定してください
-# ドメイン: KINTONE_DOMAIN
-# アプリID: 53（コード内でハードコード、環境変数なし）
-# 注意: greenwellness.tsでもKINTONE_API_TOKENを使用しているため、
-# グリーンウェルネスとお知らせで異なるトークンが必要な場合は、
-# それぞれのWorker設定ファイルで個別に環境変数を設定してください
-# KINTONE_DOMAIN=your-subdomain.cybozu.com
-# KINTONE_API_TOKEN=your-api-token-for-app-53-here
-#
-# 【メモ】お知らせアプリ設定
-# ドメイン: 
-# アプリID: 53
-# APIトークン: 
-# 権限: レコードの閲覧
-# 備考: 
+# ==== 組合員専用ページのデータ（kintone のアプリ ID はコードに書いてある。トークンは閲覧だけ）====
 
-# 配布資料アプリ（アプリID: 54）用の設定
-# ローカル開発でテストする場合のみ設定してください
-# ドメイン: KINTONE_DOMAIN
-# アプリID: 54（コード内でハードコード、環境変数なし）
-# KINTONE_DOMAIN=your-subdomain.cybozu.com
-# KINTONE_API_TOKEN_CIRCULARS=your-api-token-for-app-54-here
-#
-# 【メモ】配布資料アプリ設定
-# ドメイン: 
-# アプリID: 54
-# APIトークン: 
-# 権限: レコードの閲覧
-# 備考: 
+# お知らせ（53。npm run dev:announcements）とグリーンウェルネス（51）は、同じ名前の変数で別々のアプリを読む。
+# .dev.vars には試す方のアプリのトークンを入れる
+# KINTONE_API_TOKEN=
+# 申請書（56。npm run dev:applications）
+# KINTONE_API_TOKEN_APPLICATIONS=
+# 回覧板・配布資料（54。npm run dev:circulars）
+# KINTONE_API_TOKEN_CIRCULARS=
+# イベント（49。npm run dev:events）
+# KINTONE_API_TOKEN_EVENTS=
+# 会議情報（48。npm run dev:minutes）
+# KINTONE_API_TOKEN_MINUTES=
 
-# 会議情報アプリ（アプリID: 48）用の設定
-# ローカル開発でテストする場合のみ設定してください
-# ドメイン: KINTONE_DOMAIN
-# アプリID: 48（コード内でハードコード、環境変数なし）
-# KINTONE_DOMAIN=your-subdomain.cybozu.com
-# KINTONE_API_TOKEN_MINUTES=your-api-token-for-app-48-here
-#
-# 【メモ】会議情報アプリ設定
-# ドメイン: 
-# アプリID: 48
-# APIトークン: 
-# 権限: レコードの閲覧
-# 備考: 
+# ==== あゆみ（history-api）・周辺施設（places-api。npm run dev:places）====
 
-# イベントアプリ（アプリID: 49）用の設定
-# ローカル開発でテストする場合のみ設定してください
-# ドメイン: KINTONE_DOMAIN
-# アプリID: 49（コード内でハードコード、環境変数なし）
-# KINTONE_DOMAIN=your-subdomain.cybozu.com
-# KINTONE_API_TOKEN_EVENTS=your-api-token-for-app-49-here
-#
-# 【メモ】イベントアプリ設定
-# ドメイン: 
-# アプリID: 49
-# APIトークン: 
-# 権限: レコードの閲覧
-# 備考: 
+# KINTONE_API_TOKEN_HISTORY=
+# KINTONE_APP_ID_HISTORY=
+# KINTONE_API_TOKEN_PLACES=
+# KINTONE_APP_ID_PLACES=
 
-# 申請書アプリ（アプリID: 56）用の設定
-# ローカル開発でテストする場合のみ設定してください
-# ドメイン: KINTONE_DOMAIN
-# アプリID: 56（コード内でハードコード、環境変数なし）
-# KINTONE_DOMAIN=your-subdomain.cybozu.com
-# KINTONE_API_TOKEN_APPLICATIONS=your-api-token-for-app-56-here
-#
-# 【メモ】申請書アプリ設定
-# ドメイン: 
-# アプリID: 56
-# APIトークン: 
-# 権限: レコードの閲覧
-# 備考: 
+# ==== 事務員専用ページ（office。npx wrangler dev --config wrangler.office.toml。OFFICE.md 0 章）====
 
-# お問い合わせ保存用 kintone（contact Worker/Next.js 共通）
-# アプリIDとAPIトークンは「レコード追加」権限を持つものを設定
-# ローカル開発でテストする場合のみ設定してください
-# ドメイン: KINTONE_CONTACT_DOMAIN（環境変数として設定）
-# アプリID: KINTONE_CONTACT_APP_ID（環境変数として設定）
-# KINTONE_CONTACT_DOMAIN=your-subdomain.cybozu.com
-# KINTONE_CONTACT_APP_ID=999
-# KINTONE_API_CONTACT_TOKEN=your-kintone-api-token
-#
-# 【メモ】お問い合わせ保存用Kintone設定
-# ドメイン: 
-# アプリID: 
-# APIトークン: 
-# 権限: レコード追加
-# 備考:
+# アプリごとのトークンを、カンマでつなぐ（空白は入れない。削除の権限は付けない）
+#   閲覧: M_物件・M_棟・M_棟タイプ
+#   閲覧・追加・編集: 所有状況・M_組合員・台帳の更新記録・駐車場契約
+# KINTONE_API_TOKEN_OFFICE=
+# M_物件（開発用 40）
+# KINTONE_APP_ID_PROPERTY=
+# 所有状況（開発用 44）
+# KINTONE_APP_ID_OWNERSHIP=
+# M_組合員（開発用 96）
+# KINTONE_APP_ID_MEMBER=
+# 台帳の更新記録（開発用 146）
+# KINTONE_APP_ID_LEDGER_LOG=
+# 駐車場契約（任意。書くなら、そのアプリのトークンも KINTONE_API_TOKEN_OFFICE に入れる。入れないと住戸の詳細が開けなくなる）
+# KINTONE_APP_ID_PARKING=
+
+# ==== 広報ページ（koho。KOHO.md）====
+
+# このリポジトリだけの fine-grained トークン（Contents・Pull requests の読み書き）
+# KOHO_GITHUB_TOKEN=
+
+# ==== 運用ダッシュボード（ops。OPS.md）====
+
+# Worker のエラー数を読む Cloudflare のトークン（Account Analytics: Read だけ）
+# CLOUDFLARE_ANALYTICS_TOKEN=
+
+# ==== チャット（chat。npm run dev:chat。CHATBOT.md）====
+
+# ANTHROPIC_API_KEY=
+
+# ==== お問い合わせフォーム（contact-api。npm run dev:contact）====
+
+# Cloudflare の Turnstile のキー（サイトキーはブラウザに出る前提）
+# TURNSTILE_SITE_KEY=
+# TURNSTILE_SECRET_KEY=
+# 問い合わせを kintone に保存する設定は、Next.js の src/app/api/contact/route.ts が読む（Worker ではない）。
+# 手元で試すときは、リポジトリのいちばん上の .env.local に
+# KINTONE_CONTACT_DOMAIN・KINTONE_CONTACT_APP_ID・KINTONE_CONTACT_API_TOKEN を書く（.dev.vars には書かない）
+
+# ==== microCMS の中身（contents-api。npm run dev:contents）====
+
+# MICROCMS_API_KEY=
+# MICROCMS_API_BASE_URL=

@@ -5,6 +5,7 @@ import {
   OfficeLedgerResult,
   OfficeMe,
   OfficeParkingList,
+  OfficeRecordInput,
   OfficeUnitDetail,
   OfficeUnits,
 } from '@/types/office';
@@ -98,6 +99,26 @@ export function applyOfficeLedger(
   input: OfficeLedgerInput
 ): Promise<OfficeLedgerResult> {
   return requestOfficeApi<OfficeLedgerResult>('/office/ledger', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+/** 所有状況・駐車場の契約の登録・更新で、台帳がどう変わるかを確かめる（書き込まない） */
+export function previewOfficeRecord(
+  input: OfficeRecordInput
+): Promise<OfficeLedgerPreview> {
+  return requestOfficeApi<OfficeLedgerPreview>('/office/records/preview', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+/** 所有状況・駐車場の契約の登録・更新を台帳に反映する */
+export function applyOfficeRecord(
+  input: OfficeRecordInput
+): Promise<OfficeLedgerResult> {
+  return requestOfficeApi<OfficeLedgerResult>('/office/records', {
     method: 'POST',
     body: JSON.stringify(input),
   });

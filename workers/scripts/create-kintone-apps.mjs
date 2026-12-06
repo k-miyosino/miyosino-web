@@ -31,7 +31,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeClient, parseArgs, toDomain, toId } from './_kintone-cli.mjs';
+import { makeClient, parseArgs, toDomain, toId, waitForDeploy } from './_kintone-cli.mjs';
 
 const DEFINITIONS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'kintone');
 const DEFINITION_FILE = 'ledger-log.json';
@@ -56,19 +56,6 @@ function buildRights(definition, args) {
     { entity: { type: 'GROUP', code: args['clerk-group'] }, includeSubs: false, ...definition.rights.clerkGroup },
     { entity: { type: 'GROUP', code: 'everyone' }, includeSubs: false, ...none },
   ];
-}
-
-async function waitForDeploy(request, appId) {
-  for (let i = 0; i < 60; i++) {
-    const data = await request('GET', '/k/v1/preview/app/deploy.json', { 'apps[0]': appId });
-    const status = data.apps?.[0]?.status;
-    if (status === 'SUCCESS') return;
-    if (status === 'FAIL' || status === 'CANCEL') {
-      throw new Error(`アプリ ${appId} の運用環境への反映が ${status} になりました`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-  }
-  throw new Error(`アプリ ${appId} の運用環境への反映が終わりません。kintone の画面で確かめてください`);
 }
 
 /** スペースに作るときの space・thread。スレッドの指定がなければ、スペースの既定のスレッドを問い合わせる */

@@ -7,6 +7,7 @@ import OpsTasksSection from './OpsTasksSection';
 import OpsGithubSection from './OpsGithubSection';
 import OpsChatSection from './OpsChatSection';
 import OpsSecretsSection from './OpsSecretsSection';
+import OpsSettingsSection from './OpsSettingsSection';
 import OpsLinksSection from './OpsLinksSection';
 import OpsLookerStudioFrame from './OpsLookerStudioFrame';
 import OpsWorkersSection from './OpsWorkersSection';
@@ -225,6 +226,15 @@ export default function OpsDashboard() {
               categories={data.secretCategories}
               onRecorded={reloadOverview}
             />
+            {data.settings && data.settings.length > 0 && (
+              <div className="mt-10">
+                <SectionTitle
+                  title="設定値（アプリ ID など）"
+                  description="秘密ではないが、Worker や GitHub に設定するもの。漏れても入れ替えは要りません。Worker を足したとき・アプリを作り直したときに、ここで設定する場所を確かめます。手元で Worker を試すときは、開発用の値を workers/.dev.vars に入れます"
+                />
+                <OpsSettingsSection settings={data.settings} />
+              </div>
+            )}
           </section>
         )}
       </div>
