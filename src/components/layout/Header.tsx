@@ -19,8 +19,9 @@ const navigationItems = [
 // - 767px 以下: ロゴ・メニューボタン。メニュー6つとボタン2つはメニューボタンの中
 // メニュー6つとボタン2つを1行に並べると約1,100px 要るので、ノートPCの幅（1024px 前後）では入りきらない
 
+// 青は「組合員向け」の目印（組合員専用ボタン・チャットボット）。公開ページのほかの所には使わない
 const memberButtonClass =
-  'bg-white text-green-800 border-2 border-green-700 rounded-lg font-medium hover:bg-green-50 transition-colors duration-200 whitespace-nowrap flex items-center';
+  'bg-blue-700 text-white border-2 border-blue-700 rounded-lg font-medium hover:bg-blue-800 transition-colors duration-200 whitespace-nowrap flex items-center';
 const contactButtonClass =
   'bg-green-700 text-white border-2 border-green-700 rounded-lg font-medium hover:bg-green-800 transition-colors duration-200 whitespace-nowrap flex items-center';
 
