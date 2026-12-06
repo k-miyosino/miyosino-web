@@ -22,7 +22,7 @@ export default async function CommunityCircle() {
     <div className="space-y-8">
       <div
         id="circles"
-        className="bg-gradient-to-r from-blue-50 to-green-50 border-l-4 border-blue-600 rounded-lg p-6 mb-8 shadow-sm"
+        className="bg-green-50 border-l-4 border-green-700 rounded-lg p-6 mb-8 shadow-sm"
       >
         <h2 className="text-3xl font-bold text-gray-900 flex items-center justify-start gap-3">
           <span className="text-4xl">{sectionData?.icon}</span>
@@ -31,7 +31,7 @@ export default async function CommunityCircle() {
       </div>
 
       {/* サークル活動の説明 */}
-      <div className="bg-blue-50 rounded-lg p-6 mb-8 border border-blue-200">
+      <div className="bg-gray-50 rounded-lg p-6 mb-8 border border-gray-200">
         <p className="text-gray-700 leading-relaxed mb-4">
           私たちの団地生活をより楽しく、快適に過ごすために、有志の方々により、いろいろなサークルが結成されています。教養、趣味、体力増強を目的にサークル活動が活発に行われています。
         </p>
@@ -43,7 +43,7 @@ export default async function CommunityCircle() {
 
         return (
           <div key={name} className="mb-12">
-            <h3 className="text-xl font-bold text-gray-900 mb-6 pb-2 border-b-2 border-green-600">
+            <h3 className="text-xl font-bold text-gray-900 mb-6 pb-2 border-b-2 border-green-700">
               {name}
             </h3>
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 divide-y divide-gray-200">

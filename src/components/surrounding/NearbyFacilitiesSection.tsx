@@ -7,12 +7,9 @@ import { surroundingCategories } from './categories';
 
 type GroupedFacilities = Record<string, NearbyFacility[]>;
 
-const colorMap: Record<string, { header: string; card: string }> = {
-  blue: { header: 'bg-blue-50 border-blue-500', card: 'bg-white' },
-  green: { header: 'bg-green-50 border-green-500', card: 'bg-gray-50' },
-  red: { header: 'bg-red-50 border-red-500', card: 'bg-white' },
-  emerald: { header: 'bg-emerald-50 border-emerald-500', card: 'bg-white' },
-};
+// 分類の見出しは、どの分類も同じ緑の帯にする（色で分類を分けない）
+const header = 'bg-green-50 border-green-700';
+const card = 'bg-white';
 
 function groupByCategory(
   facilities: NearbyFacility[],
@@ -43,7 +40,7 @@ function FacilityRow({ facility }: { facility: NearbyFacility }) {
               href={facility.googleMapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs text-blue-500 hover:text-blue-700 underline sm:ml-2"
+              className="text-xs text-green-700 hover:text-green-900 underline sm:ml-2"
             >
               地図を見る
             </a>
@@ -53,7 +50,7 @@ function FacilityRow({ facility }: { facility: NearbyFacility }) {
               href={facility.website}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs text-blue-500 hover:text-blue-700 underline sm:ml-2"
+              className="text-xs text-green-700 hover:text-green-900 underline sm:ml-2"
             >
               ウェブサイト
             </a>
@@ -148,7 +145,6 @@ export default function NearbyFacilitiesSection() {
       {surroundingCategories.map((category, index) => {
         const items = groupedFacilities[category.id] ?? [];
         if (items.length === 0) return null;
-        const { header, card } = colorMap[category.color] ?? colorMap['blue'];
         const sectionBg = index % 2 === 0 ? 'bg-gray-50' : 'bg-white';
         return (
           <section

@@ -5,7 +5,7 @@ export function CarAccessSection() {
     <section id="car" className="bg-gray-50 py-16 sm:py-20 scroll-mt-20">
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
         <div className="mx-auto max-w-2xl lg:text-center">
-          <h2 className="text-base font-semibold leading-7 text-blue-600">
+          <h2 className="text-base font-semibold leading-7 text-green-700">
             車でのアクセス
           </h2>
           <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">
@@ -18,9 +18,9 @@ export function CarAccessSection() {
 
         {/* 車アクセス詳細 */}
         <div className="mx-auto mt-16 max-w-2xl">
-          <div className="rounded-2xl bg-blue-50 p-8 shadow-sm border-2 border-blue-200">
+          <div className="rounded-2xl bg-green-50 p-8 shadow-sm border-2 border-green-200">
             <div className="flex items-center gap-x-3 mb-6">
-              <div className="h-8 w-8 bg-blue-600 rounded-lg flex items-center justify-center">
+              <div className="h-8 w-8 bg-green-700 rounded-lg flex items-center justify-center">
                 <svg
                   className="h-5 w-5 text-white"
                   fill="currentColor"

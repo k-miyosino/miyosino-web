@@ -139,11 +139,11 @@ export default function SitemapPage() {
               className="bg-gray-50 rounded-2xl p-8 shadow-sm ring-1 ring-gray-900/5"
             >
               <div className="flex items-center mb-6">
-                <h2 className="text-2xl font-bold leading-7 text-gray-900 border-b-2 border-green-600 pb-2 flex-1">
+                <h2 className="text-2xl font-bold leading-7 text-gray-900 border-b-2 border-green-700 pb-2 flex-1">
                   {section.title}
                 </h2>
                 {isMemberSection(section.title) && (
-                  <span className="ml-4 px-3 py-1 text-xs font-semibold bg-blue-100 text-blue-800 rounded-full">
+                  <span className="ml-4 px-3 py-1 text-xs font-semibold bg-green-100 text-green-900 rounded-full">
                     要ログイン
                   </span>
                 )}
@@ -158,7 +158,7 @@ export default function SitemapPage() {
                     <div className="flex items-start">
                       <div className="flex-shrink-0 mt-1">
                         <svg
-                          className="w-5 h-5 text-green-600 group-hover:text-green-700"
+                          className="w-5 h-5 text-green-700 group-hover:text-green-800"
                           fill="none"
                           stroke="currentColor"
                           viewBox="0 0 24 24"
@@ -172,7 +172,7 @@ export default function SitemapPage() {
                         </svg>
                       </div>
                       <div className="ml-3 flex-1">
-                        <span className="text-base font-semibold text-gray-900 group-hover:text-green-700 transition-colors block">
+                        <span className="text-base font-semibold text-gray-900 group-hover:text-green-800 transition-colors block">
                           {item.title}
                         </span>
                         {item.description && (

@@ -11,7 +11,7 @@ export default async function CommonFacilitiesSection() {
     <div className="space-y-8">
       <div
         id="common"
-        className="bg-gradient-to-r from-blue-50 to-green-50 border-l-4 border-blue-600 rounded-lg p-6 mb-8 shadow-sm"
+        className="bg-green-50 border-l-4 border-green-700 rounded-lg p-6 mb-8 shadow-sm"
       >
         <h2 className="text-3xl font-bold text-gray-900 flex items-center justify-start gap-3">
           <span className="text-4xl">{sectionData?.icon}</span>
@@ -29,7 +29,7 @@ export default async function CommonFacilitiesSection() {
               key={facility.id}
               className="bg-white rounded-2xl shadow-lg hover:shadow-xl transition-shadow duration-300 overflow-hidden border border-gray-200"
             >
-              <div className="h-48 bg-gradient-to-br from-blue-400 to-green-600 flex items-center justify-center relative">
+              <div className="h-48 bg-green-700 flex items-center justify-center relative">
                 {facility.image ? (
                   <Image
                     src={facility.image.url}
