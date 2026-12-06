@@ -4,6 +4,9 @@ import {
   BUILDING_SHAPES,
   MAP_HEIGHT,
   MAP_WIDTH,
+  RING_PATH,
+  ROAD_PATH,
+  WALKWAYS,
   buildingKey,
 } from './buildingLayout';
 
@@ -40,7 +43,8 @@ export default function BuildingMap({
       role="group"
       aria-label="団地の配置図。棟を押して号棟を選ぶ"
     >
-      {/* 団地の外まわりと、真ん中の輪の道（位置の目安） */}
+      {/* 団地の外まわりと、真ん中の輪の道（位置の目安）。
+          輪の右上の斜めの道は、斜めの棟と同じ 45 度で、42・41・40 号棟（内側）と 43・44 号棟（外側）のあいだを通る */}
       <rect
         x={62}
         y={78}
@@ -50,14 +54,25 @@ export default function BuildingMap({
         className="fill-green-100 stroke-gray-400"
         strokeWidth={2}
       />
+      {/* 歩道・通路（全体図の黒い道）。目立たないよう、車の道の下にグレーで細く描く */}
+      {WALKWAYS.map((points) => (
+        <polyline
+          key={points.join(',')}
+          points={points.join(' ')}
+          className="fill-none stroke-gray-400"
+          strokeWidth={5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
       <path
-        d="M 300 172 L 540 172 L 612 244 L 612 430 L 556 500 L 300 500 Q 266 500 266 466 L 266 206 Q 266 172 300 172 Z"
+        d={RING_PATH}
         className="fill-none stroke-amber-200"
         strokeWidth={14}
         strokeLinejoin="round"
       />
       <path
-        d="M 412 86 L 412 172 M 266 284 L 62 284 M 266 380 L 120 380 M 612 318 L 834 318 M 612 404 L 834 404 M 572 500 L 572 608"
+        d={ROAD_PATH}
         className="fill-none stroke-amber-200"
         strokeWidth={12}
       />
