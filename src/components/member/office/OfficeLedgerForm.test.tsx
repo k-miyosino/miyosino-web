@@ -83,10 +83,10 @@ afterEach(() => {
 describe('台帳を更新する', () => {
   it('名義変更: ログイン名・日付まで入れると、確認画面で台帳の変わり方を見せ、反映して記録番号と知らせることを出す', async () => {
     const onDone = vi.fn();
-    render(<OfficeLedgerForm onDone={onDone} />);
+    render(<OfficeLedgerForm type="名義変更" onDone={onDone} />);
 
-    click(/名義変更/);
-    click('次へ →');
+    // 手続きはメニューで選ぶので、お部屋から始まる
+    expect(screen.getByText(/名義変更を入力する ・ いま 1 \/ 5/)).toBeTruthy();
     await chooseRoom();
     click('次へ →');
     fireEvent.change(screen.getByLabelText('姓'), {
@@ -142,17 +142,15 @@ describe('台帳を更新する', () => {
       previewMock.mock.calls[0][0].submitKey
     );
 
-    click('トップに戻る');
+    click('メニューに戻る');
     expect(onDone).toHaveBeenCalled();
   });
 
   it('氏名の変更は、お部屋と新しい氏名だけで確認画面に進む', async () => {
-    render(<OfficeLedgerForm onDone={vi.fn()} />);
-    click(/氏名の変更/);
-    click('次へ →');
+    render(<OfficeLedgerForm type="氏名の変更" onDone={vi.fn()} />);
     await chooseRoom();
     click('次へ →');
-    expect(screen.getByText(/いま 3 \/ 4/)).toBeTruthy();
+    expect(screen.getByText(/いま 2 \/ 3/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('姓'), {
       target: { value: '山田' },
     });
@@ -173,9 +171,7 @@ describe('台帳を更新する', () => {
     previewMock.mockRejectedValueOnce(
       new OfficeInputError(['旧組合員の所有には、すでに終了日が入っています'])
     );
-    render(<OfficeLedgerForm onDone={vi.fn()} />);
-    click(/氏名の変更/);
-    click('次へ →');
+    render(<OfficeLedgerForm type="氏名の変更" onDone={vi.fn()} />);
     await chooseRoom();
     click('次へ →');
     fireEvent.change(screen.getByLabelText('姓'), {
@@ -199,9 +195,7 @@ describe('台帳を更新する', () => {
         new OfficeInputError(['ほかの人が先に台帳を変えました'])
       )
       .mockResolvedValueOnce({ logId: '43', duplicate: false, notices: [] });
-    render(<OfficeLedgerForm onDone={vi.fn()} />);
-    click(/氏名の変更/);
-    click('次へ →');
+    render(<OfficeLedgerForm type="氏名の変更" onDone={vi.fn()} />);
     await chooseRoom();
     click('次へ →');
     fireEvent.change(screen.getByLabelText('姓'), {

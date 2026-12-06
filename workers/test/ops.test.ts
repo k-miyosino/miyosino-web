@@ -114,7 +114,10 @@ describe('管理者の確認', () => {
     expect(body.tasks.length).toBeGreaterThan(0);
     // 設定値（アプリ ID など）も返す
     const parking = body.settings.find((s) => s.name === 'KINTONE_APP_ID_PARKING');
-    expect(parking?.values).toEqual([{ label: '本番', value: '136' }]);
+    expect(parking?.values).toEqual([
+      { label: '本番', value: '136' },
+      { label: '開発用', value: '43' },
+    ]);
     // 秘密情報は名前と手順だけ（値の項目は無い）
     expect(body.secrets.map((s) => s.name)).toContain('JWT_SECRET');
     expect(JSON.stringify(body.secrets)).not.toMatch(/"value"/);
