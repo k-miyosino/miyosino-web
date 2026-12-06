@@ -76,6 +76,74 @@ for (const building of ['1', '2', '3']) {
   }
 }
 
+const MANAGEMENT_FEE = 9000;
+const REPAIR_RESERVE_FEE = 6000;
+
+/** 前の組合員の所有の記録（練習用。名義変更で足し、取り消しで外す） */
+const PAST_OWNERS = {
+  '01-101': [{ display: '01-101前田 一夫', userCode: '01101maeda', startDate: '2005-04-01', endDate: '2015-03-31' }],
+};
+
+/** 駐車場の契約（練習用。見るだけ） */
+const PARKINGS = [
+  { id: '1', member: '01-101山田 太郎', userCode: '01101practice', startDate: '2018-04-01', endDate: null, fee: 3000, status: '有効' },
+  { id: '2', member: '01-101前田 一夫', userCode: '01101maeda', startDate: '2008-04-01', endDate: '2015-03-31', fee: 2500, status: '有効' },
+  { id: '3', member: '01-102鈴木 花子', userCode: '01102practice', startDate: '2020-10-01', endDate: null, fee: 3000, status: '有効' },
+  { id: '4', member: '02-101渡辺 四郎', userCode: '02101practice', startDate: '2019-04-01', endDate: '2024-03-31', fee: 3000, status: '有効' },
+  { id: '5', member: '03-101吉田 七郎', userCode: '03101practice', startDate: '2016-04-01', endDate: null, fee: 3000, status: '有効' },
+  { id: '6', member: '03-101吉田 七郎', userCode: '03101practice', startDate: '2022-01-01', endDate: null, fee: 3500, status: '有効' },
+  { id: '7', member: '03-102山本 八郎', userCode: '03102practice', startDate: '2023-01-01', endDate: null, fee: 3000, status: '無効' },
+];
+
+function covers(start, end, date) {
+  return (!start || start <= date) && (!end || date <= end);
+}
+
+function parkingView(p, date) {
+  return {
+    ...p,
+    propertyName: /^(\d{2}-\d{3,4})/.exec(p.member)?.[1] ?? '',
+    current: p.status !== '無効' && covers(p.startDate, p.endDate, date),
+  };
+}
+
+/** 住戸の詳細（GET /office/units/:物件名。workers/api/_office.ts の buildUnitDetail と同じ形） */
+function unitDetail(unit) {
+  const date = todayJst();
+  const ownership = (o, i, status) => ({
+    id: `${unit.name}-${i}`,
+    member: o.display,
+    userCode: o.userCode,
+    startDate: o.startDate,
+    endDate: o.endDate ?? null,
+    status,
+    managementFee: MANAGEMENT_FEE,
+    repairReserveFee: REPAIR_RESERVE_FEE,
+    current: covers(o.startDate, o.endDate ?? null, date),
+  });
+  const past = PAST_OWNERS[unit.name] ?? [];
+  const ownerships = [
+    ...(unit.owner ? [ownership(unit.owner, past.length + 1, '所有中')] : []),
+    ...past.map((o, i) => ownership(o, i + 1, '譲渡済')).toReversed(),
+  ];
+  const codes = new Set(ownerships.map((o) => o.userCode));
+  return {
+    date,
+    unit: {
+      id: unit.id,
+      name: unit.name,
+      building: unit.building,
+      room: unit.room,
+      managementFee: MANAGEMENT_FEE,
+      repairReserveFee: REPAIR_RESERVE_FEE,
+    },
+    ownerships,
+    parkings: PARKINGS.filter((p) => p.member.startsWith(unit.name) || codes.has(p.userCode))
+      .map((p) => parkingView(p, date))
+      .toSorted((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? '')),
+  };
+}
+
 /** 台帳の更新記録（練習用。止めると消える） */
 const logs = [];
 const submitKeys = new Map();
@@ -363,6 +431,9 @@ async function handleLedger(req, res, apply) {
     canceledAt: '',
     restore: { unit: unit.name, owner: oldOwner },
   });
+  if (input.type === '名義変更') {
+    (PAST_OWNERS[unit.name] ??= []).push({ ...oldOwner, endDate: previousDay(input.switchDate) });
+  }
   unit.owner =
     input.type === '名義変更'
       ? { display: newDisplay, userCode: input.newLogin, startDate: input.switchDate }
@@ -384,6 +455,7 @@ function handleCancel(res, id) {
   }
   const unit = UNITS.find((u) => u.name === log.restore.unit);
   unit.owner = log.restore.owner;
+  if (log.type === '名義変更') PAST_OWNERS[unit.name]?.pop();
   log.status = '取り消し';
   log.canceledBy = '練習 事務員（practice-clerk）';
   log.canceledAt = new Date().toISOString();
@@ -399,6 +471,23 @@ async function handleOffice(req, res, url, path) {
   }
   if (path === '/office/units') {
     send(res, 200, { date: todayJst(), units: UNITS });
+    return true;
+  }
+  const unitMatch = /^\/office\/units\/([^/]+)$/.exec(path);
+  if (unitMatch && req.method === 'GET') {
+    const unit = UNITS.find((u) => u.name === unitMatch[1]);
+    if (!unit) send(res, 404, { error: 'Not found' });
+    else send(res, 200, unitDetail(unit));
+    return true;
+  }
+  if (path === '/office/parking' && req.method === 'GET') {
+    const date = todayJst();
+    const parkings = PARKINGS.map((p) => parkingView(p, date)).toSorted(
+      (a, b) =>
+        a.propertyName.localeCompare(b.propertyName, 'ja', { numeric: true }) ||
+        (b.startDate ?? '').localeCompare(a.startDate ?? '')
+    );
+    send(res, 200, { date, available: true, parkings });
     return true;
   }
   if ((path === '/office/ledger/preview' || path === '/office/ledger') && req.method === 'POST') {

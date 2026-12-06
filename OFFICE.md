@@ -82,7 +82,12 @@ kintone の変更履歴には API トークンの名前しか残らないので�
 - 確認画面では、台帳のどこがどう変わるかを文章で見せる（例:「01-101 山田 太郎 様の所有を 2026年11月30日 で終え、佐藤 次郎 様（ログイン名 01101sato）の所有を 2026年12月1日 から始めます」）
 - 新規申し込みリスト・承認の画面は作らない（申請を受けないため）
 - **作ったもの（2026-11）**: トップは「台帳を更新する」（名義変更・氏名の変更を選ぶ）「今日の更新（N 件）」「住戸と組合員を見る」の 3 枚のカード。確認画面の文章・注意（旧組合員の駐車場の契約が続いているなど）・知らせること（管理者・会計担当へ。日割りの参考の金額も）は Worker が作り、反映したあとの画面にも出して「まとめてコピーする」で写せる。取り消しは「今日の更新」で「取り消す」→「本当に取り消す」の 2 回押す
-- 画面: `src/components/member/office/`（`OfficeHome.tsx`・`OfficeLedgerForm.tsx`・`OfficeLedgerLogList.tsx`・`officeLedger.ts`）。テストは同じフォルダの `*.test.ts(x)`
+- **メニューの組み替え（2026-12）**: トップを、やることごとのメニューにした。「届を受け取ったら」（台帳を更新する）、「台帳を調べる」（住戸と組合員・駐車場の契約）、「記録」（今日の更新）。調べる画面は見るだけ
+  - 住戸と組合員: 号棟 → 部屋を押すと、その住戸の詳細（いまの組合員・ログイン名、管理費・修繕積立費と駐車場の月額、駐車場の契約、所有の記録）を開く。月額は、いまの所有状況にあればそれを、なければ M_物件の月額を出す
+  - 駐車場の契約: 既定は今日続いている有効な契約だけ。「終わった契約も出す」で、終わったもの・無効のものも出す。住戸を押すと、その住戸の詳細を開く
+  - 駐車場の契約の住戸は、契約の「組合員」（M_組合員の表示）の先頭の物件名で決める。住戸の詳細では、その住戸を持っていた組合員のログイン名の契約も拾う
+  - 次の段階で、所有状況と駐車場の契約の登録・更新を足す。請求・入金・未入金（請求レコード 137）は、収納管理（請求アプリ）で一元管理するかを決めてから扱う
+- 画面: `src/components/member/office/`（`OfficeHome.tsx`・`OfficeLedgerForm.tsx`・`OfficeLedgerLogList.tsx`・`OfficeUnitsSection.tsx`・`OfficeUnitDetailView.tsx`・`OfficeParkingSection.tsx`・`officeLedger.ts`・`officeUnits.ts`）。テストは同じフォルダの `*.test.ts(x)`
 - 練習用の起動（`npm run office:practice`）でも、架空の住戸で名義変更・氏名の変更・取り消しを試せる（`scripts/office-practice.mjs`。止めると消える）
 
 ### 0-6. Worker の API と、使い始める準備
@@ -91,6 +96,8 @@ kintone の変更履歴には API トークンの名前しか残らないので�
 |---|---|
 | `GET /office/me` | ログインしている事務員 |
 | `GET /office/units` | 住戸と、いま所有している組合員 |
+| `GET /office/units/:物件名` | 住戸の詳細（所有の記録・月額・その住戸の組合員の駐車場の契約。駐車場契約のアプリが未設定なら `parkings: null`） |
+| `GET /office/parking` | 駐車場の契約の一覧（終わったもの・無効のものも含む。未設定なら `available: false`） |
 | `POST /office/ledger/preview` | 書き込まずに、台帳がどう変わるか・注意・知らせることを返す |
 | `POST /office/ledger` | 台帳に反映し、台帳の更新記録を残す（送信キーで二重の反映を防ぐ。kintone が断ったら 409 と理由） |
 | `GET /office/ledger/logs?date=` | その日（日本時間。省くと今日）の更新記録 |
@@ -107,7 +114,7 @@ kintone の変更履歴には API トークンの名前しか残らないので�
    npx wrangler secret put KINTONE_API_TOKEN_OFFICE   --config wrangler.office.toml
    npx wrangler secret put KINTONE_APP_ID_MEMBER      --config wrangler.office.toml  # M_組合員
    npx wrangler secret put KINTONE_APP_ID_LEDGER_LOG  --config wrangler.office.toml  # 台帳の更新記録
-   npx wrangler secret put KINTONE_APP_ID_PARKING     --config wrangler.office.toml  # 駐車場契約（なくても動く。氏名の変更で写し直さない）
+   npx wrangler secret put KINTONE_APP_ID_PARKING     --config wrangler.office.toml  # 駐車場契約（なくても動く。氏名の変更で写し直さず、駐車場の契約も見られない）
    ```
 
    入れる値（まず開発用の台帳で試し、うまくいったら本番に入れ直す。Worker は 1 つなので、どちらか一方をさす）:

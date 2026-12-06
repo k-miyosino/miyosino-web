@@ -5,14 +5,28 @@ import { fetchOfficeUnits } from '@/repositories/office/officeRepository';
 import { OfficeUnits } from '@/types/office';
 import { groupUnitsByBuilding, ownerName } from './officeUnits';
 
+interface Props {
+  /** 住戸の詳細を開く */
+  onOpenUnit: (propertyName: string) => void;
+  /** はじめに開く号棟（詳細から戻ったときに、同じ号棟を出す） */
+  initialBuilding?: string | null;
+  /** 号棟を選んだとき */
+  onSelectBuilding?: (building: string) => void;
+}
+
 /**
  * 住戸と組合員の一覧（事務員専用ページ）。号棟のボタンを押すと、その号棟の部屋と所有中の組合員を出す。
+ * 部屋を押すと、その住戸の詳細（所有の記録・駐車場の契約）を開く。
  * 個人情報なので、データは office Worker から事務員にだけ返る
  */
-export default function OfficeUnitsSection() {
+export default function OfficeUnitsSection({
+  onOpenUnit,
+  initialBuilding = null,
+  onSelectBuilding,
+}: Readonly<Props>) {
   const [data, setData] = useState<OfficeUnits | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialBuilding);
 
   useEffect(() => {
     fetchOfficeUnits()
@@ -49,7 +63,8 @@ export default function OfficeUnitsSection() {
       <div className="flex flex-col gap-1">
         <h2 className="text-2xl font-bold">住戸と組合員</h2>
         <p className="text-base text-gray-600">
-          {data.date} の時点で所有している組合員です。号棟を押してください。
+          {data.date}{' '}
+          の時点で所有している組合員です。号棟を押し、部屋を押すと詳しい情報（所有の記録・駐車場の契約）を開きます。
         </p>
       </div>
 
@@ -65,7 +80,10 @@ export default function OfficeUnitsSection() {
               key={group.building}
               type="button"
               aria-pressed={active}
-              onClick={() => setSelected(group.building)}
+              onClick={() => {
+                setSelected(group.building);
+                onSelectBuilding?.(group.building);
+              }}
               className={`min-h-12 min-w-16 px-4 rounded-lg border-2 text-lg font-bold transition-colors ${
                 active
                   ? 'bg-blue-700 border-blue-700 text-white'
@@ -107,8 +125,14 @@ export default function OfficeUnitsSection() {
           <tbody>
             {current.units.map((unit) => (
               <tr key={unit.id} className="border-t border-gray-200">
-                <td className="px-4 py-3 font-bold whitespace-nowrap">
-                  {unit.room}号室
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => onOpenUnit(unit.name)}
+                    className="font-bold text-blue-700 hover:text-blue-900 underline min-h-11"
+                  >
+                    {unit.room}号室
+                  </button>
                 </td>
                 <td className="px-4 py-3">
                   {unit.owner ? (
