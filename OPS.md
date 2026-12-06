@@ -12,6 +12,7 @@
 2. [管理者のしくみ](#2-管理者のしくみ)
 3. [初回の設定](#3-初回の設定)
 4. [タスク・秘密情報・リンクを足す](#4-タスク秘密情報リンクを足す)
+5. [microCMS の更新を反映する](#5-microcms-の更新を反映する)
 
 ## 1. 載っているもの
 
@@ -113,3 +114,37 @@ npx wrangler secret put KINTONE_OPS_ADMIN_APP_ID --config wrangler.auth.toml
 - **リンク**（`buildLinkGroups`）: 見出しごとのリンクの一覧
 
 秘密情報を新しく増やしたとき（Worker に secret を足した、GitHub Secrets を足したなど）は、ここにも足してください。
+
+## 5. microCMS の更新を反映する
+
+公開ページの microCMS の内容（トップの写真・団地の四季・自治会活動・共有施設・サービス）は、見る人のブラウザから取りに行かず、**ビルドのときに HTML に入れています**（`src/repositories/microcms/contentRepository.ts`）。ページを開いた瞬間に内容が出る代わりに、microCMS を更新したらビルドし直さないとサイトに出ません。
+
+ビルドし直すのは GitHub Actions の **Rebuild Contents**（`.github/workflows/rebuild-contents.yml`）です。Deploy を staging で動かし、GitHub Pages を出し直します。動くきっかけは3つです。
+
+- microCMS の Webhook（内容を公開・更新・削除したとき）。数分でサイトに出る
+- 毎日 4:00（Webhook が届かなかったときの念のため）
+- GitHub の Actions → Rebuild Contents → Run workflow（手で動かす）
+
+ビルドの最中に Worker（`miyosino-contents-api`）から取れなかったときは、ビルドを失敗させます。GitHub Pages には前の版が残るので、空のページは公開されません。
+
+### 5-1. 初回の設定
+
+`rebuild-contents.yml` が main に入ってから行います（GitHub は、外から呼ばれたときに main にあるワークフローしか動かしません）。
+
+1. GitHub → Settings → Developer settings → [Fine-grained tokens](https://github.com/settings/personal-access-tokens) → Generate new token で、トークンを作る
+   - 名前: 「microCMS Webhook - miyosino-web」
+   - Resource owner: `k-miyosino`、Repository access: Only select repositories → `miyosino-web`
+   - Permissions: Repository permissions の **Contents: Read and write** だけ
+   - 期限: 1年。期限の日を控えておく（組織の設定によっては、組織の Owner の承認が要る）
+2. microCMS の管理画面で、API「contents」の「API設定」→「Webhook」→「追加」→ **GitHub Actions** を選ぶ
+   - GitHub トークン: 1 のトークン
+   - リポジトリのユーザー名: `k-miyosino`、リポジトリ名: `miyosino-web`
+   - トリガーイベント名: `microcms_build`
+   - 通知のタイミング: 「コンテンツの公開時・更新時」「コンテンツの公開終了時」「公開中コンテンツの削除時」
+3. 内容を1つ開き、そのまま「公開」し直す。GitHub の Actions に Rebuild Contents と、続けて Deploy（staging）が出て、成功することを確かめる
+
+トークンの入れ替えは、このダッシュボードの定期タスク「microCMS の Webhook に入れた GitHub のトークンを入れ替える」と、秘密情報 `MICROCMS_WEBHOOK_GITHUB_TOKEN` に載せています。
+
+### 5-2. さくらの本番（main）を再開したら
+
+Deploy の `deploy-sakura` を動かすようにしたら、`rebuild-contents.yml` に main の行（`gh workflow run deploy.yml --ref main -f branch=main`）も足してください。足さないと、本番には microCMS の更新が次のデプロイまで出ません。
