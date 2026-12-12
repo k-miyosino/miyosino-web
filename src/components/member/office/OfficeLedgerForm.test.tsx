@@ -219,6 +219,51 @@ describe('台帳を更新する', () => {
   });
 });
 
+describe('選べるお部屋', () => {
+  const mixed: OfficeUnit[] = [
+    ...units,
+    {
+      id: '2',
+      name: '01-103',
+      building: '1',
+      room: '103',
+      owner: null,
+      ownerConflict: false,
+    },
+    {
+      id: '3',
+      name: '02-101',
+      building: '2',
+      room: '101',
+      owner: null,
+      ownerConflict: false,
+    },
+  ];
+
+  it.each(['名義変更', '氏名の変更'] as const)(
+    '%s: 所有している組合員がいないお部屋は押せず、所有者のいないお部屋しかない号棟も選べない',
+    async (type) => {
+      unitsMock.mockResolvedValue({ date: '2026-11-28', units: mixed });
+      render(<OfficeLedgerForm type={type} onDone={vi.fn()} />);
+      expect(
+        (await screen.findByRole('button', { name: '101' })).hasAttribute(
+          'disabled'
+        )
+      ).toBe(false);
+      expect(
+        screen.getByRole('button', { name: '103' }).hasAttribute('disabled')
+      ).toBe(true);
+      expect(
+        screen.getByText(/所有している組合員がいないお部屋は、押せません/)
+      ).toBeTruthy();
+      // 2 号棟は、所有者のいないお部屋しかないので、配置図で押せない
+      expect(
+        screen.getByRole('button', { name: '2号棟（台帳にない）' })
+      ).toBeTruthy();
+    }
+  );
+});
+
 describe('所有者を登録する', () => {
   it('所有者のいないお部屋だけを押せ、所有を始める日だけを入れて確認に進む', async () => {
     unitsMock.mockResolvedValue({
