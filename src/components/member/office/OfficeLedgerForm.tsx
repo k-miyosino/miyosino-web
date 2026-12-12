@@ -54,6 +54,11 @@ function currentOwnerLabel(unit: OfficeUnit): string {
   return isVacant(unit) ? 'いません' : '（確かめられません）';
 }
 
+/** 所有している組合員がひとりに決まっているお部屋（名義変更・氏名の変更で選べる） */
+function isOwned(unit: OfficeUnit): boolean {
+  return Boolean(unit.owner) && !unit.ownerConflict;
+}
+
 function isVacant(unit: OfficeUnit): boolean {
   return !unit.owner && !unit.ownerConflict;
 }
@@ -153,7 +158,7 @@ export default function OfficeLedgerForm({ type, onDone }: Readonly<Props>) {
         {step === 'unit' && (
           <UnitStep
             value={draft.propertyName}
-            vacantOnly={type === '所有者の登録'}
+            pick={type === '所有者の登録' ? 'vacant' : 'owned'}
             onChange={(unit) =>
               update({
                 propertyName: unit.name,
@@ -459,12 +464,15 @@ function NameStep({
 
 function UnitStep({
   value,
-  vacantOnly = false,
+  pick,
   onChange,
 }: Readonly<{
   value: string;
-  /** 所有者のいないお部屋だけを選べるようにする（所有者の登録） */
-  vacantOnly?: boolean;
+  /**
+   * 選べるお部屋。vacant: 所有者のいないお部屋だけ（所有者の登録）。
+   * owned: 所有している組合員がいるお部屋だけ（名義変更・氏名の変更）
+   */
+  pick: 'vacant' | 'owned';
   onChange: (unit: OfficeUnit) => void;
 }>) {
   const [units, setUnits] = useState<OfficeUnit[] | null>(null);
@@ -481,10 +489,9 @@ function UnitStep({
     () => (units ? groupUnitsByBuilding(units) : []),
     [units]
   );
-  // 所有者の登録では、所有者のいないお部屋がある号棟だけを選べるようにする
-  const groups = vacantOnly
-    ? allGroups.filter((g) => g.units.some(isVacant))
-    : allGroups;
+  // 選べるお部屋がある号棟だけを選べるようにする
+  const selectable = pick === 'vacant' ? isVacant : isOwned;
+  const groups = allGroups.filter((g) => g.units.some(selectable));
   const selectedUnit = units?.find((u) => u.name === value);
   const currentBuilding =
     building ?? selectedUnit?.building ?? groups[0]?.building ?? null;
@@ -540,18 +547,18 @@ function UnitStep({
               <ChoiceButton
                 key={unit.id}
                 selected={unit.name === value}
-                disabled={vacantOnly && !isVacant(unit)}
+                disabled={!selectable(unit)}
                 onClick={() => onChange(unit)}
               >
                 {unit.room}
               </ChoiceButton>
             ))}
           </div>
-          {vacantOnly && (
-            <p className="text-base text-gray-600">
-              所有している組合員がいるお部屋は、押せません（所有者が替わるときは「名義変更」を使います）
-            </p>
-          )}
+          <p className="text-base text-gray-600">
+            {pick === 'vacant'
+              ? '所有している組合員がいるお部屋は、押せません（所有者が替わるときは「名義変更」を使います）'
+              : '所有している組合員がいないお部屋は、押せません（最初の所有者は「所有者を登録する」で登録します）'}
+          </p>
         </div>
       )}
       {selectedUnit && (
