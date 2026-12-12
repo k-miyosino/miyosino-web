@@ -170,7 +170,11 @@ export default function OfficeHome() {
           onClick={() => openLedger('氏名の変更')}
         />
         <MenuCard
-          title={`所有者を登録する${vacantCount ? `（${vacantCount} 戸）` : ''}`}
+          title={
+            vacantCount
+              ? `所有者を登録する（${vacantCount} 戸）`
+              : '所有者を登録する'
+          }
           description="所有している組合員がいないお部屋に、最初の所有者を登録します"
           onClick={() => openLedger('所有者の登録')}
           disabledReason={registerDisabledReason(vacantCount)}

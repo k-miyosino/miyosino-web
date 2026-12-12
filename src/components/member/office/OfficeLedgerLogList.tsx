@@ -20,6 +20,15 @@ function timeJst(iso: string): string {
  * 今日の更新（事務員専用ページ。OFFICE.md 0-5）。その日に台帳を更新した記録を並べ、取り消しもここから行う。
  * 取り消しは押しまちがいを防ぐため、2 回押す（「取り消す」→「本当に取り消す」）
  */
+/** 台帳の手続き（名義変更・氏名の変更・所有者の登録）の記録を 1 行で書く */
+function ledgerLogLine(log: OfficeLedgerLog): string {
+  const newMember = `${log.propertyName}${log.newName}`;
+  const from = `（${formatJapaneseDate(log.switchDate)}から）`;
+  if (log.type === '所有者の登録') return `${newMember}${from}`;
+  if (log.type === '名義変更') return `${log.oldMember} → ${newMember}${from}`;
+  return `${log.oldMember} → ${newMember}`;
+}
+
 export default function OfficeLedgerLogList() {
   const [logs, setLogs] = useState<OfficeLedgerLog[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -119,13 +128,7 @@ export default function OfficeLedgerLogList() {
                       </span>
                     ))
                   ) : (
-                    <span className="text-lg">
-                      {log.type === '所有者の登録'
-                        ? `${log.propertyName}${log.newName}（${formatJapaneseDate(log.switchDate)}から）`
-                        : log.type === '名義変更'
-                          ? `${log.oldMember} → ${log.propertyName}${log.newName}（${formatJapaneseDate(log.switchDate)}から）`
-                          : `${log.oldMember} → ${log.propertyName}${log.newName}`}
-                    </span>
+                    <span className="text-lg">{ledgerLogLine(log)}</span>
                   )}
                   <span className="text-base text-gray-600">
                     記録番号 {log.id} ・ {timeJst(log.enteredAt)} ・{' '}

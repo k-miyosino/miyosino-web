@@ -187,33 +187,43 @@ function todayJst() {
   return jstDateOf(new Date().toISOString());
 }
 
+/** お部屋の所有者のあるなしが、手続きに合っているか */
+function unitError(input, unit) {
+  if (!unit) return 'お部屋を選んでください';
+  if (input.type === '所有者の登録' && unit.owner) {
+    return 'このお部屋には、いま所有している組合員がいます。所有者が替わるときは「名義変更」を使ってください';
+  }
+  if (input.type !== '所有者の登録' && !unit.owner) {
+    return 'このお部屋には、いま所有している組合員が登録されていません。管理者に台帳の確認を頼んでください';
+  }
+  return null;
+}
+
+/** 新しい組合員のログイン名と日付（名義変更・所有者の登録） */
+function newOwnerErrors(input) {
+  const errors = [];
+  const code = String(input.propertyName ?? '').replace('-', '');
+  if (!/^[A-Za-z0-9._@-]{1,64}$/.test(input.newLogin ?? '') || !input.newLogin.startsWith(code)) {
+    errors.push(`ログイン名は、お部屋の番号（${code}）で始まる半角の英数字です`);
+  }
+  if (input.type === '所有者の登録') {
+    if (!input.switchDate) errors.push('所有を始める日を入れてください');
+    return errors;
+  }
+  if (!input.switchDate) errors.push('新しい組合員の負担となる日を入れてください');
+  if (!input.transferDate) errors.push('名義変更日を入れてください');
+  return errors;
+}
+
 /** 本物の Worker（workers/api/_office-ledger.ts）の確認のうち、主なものだけをまねる */
 function checkLedgerInput(input) {
   const errors = [];
   if (!['名義変更', '氏名の変更', '所有者の登録'].includes(input.type)) errors.push('手続きを選んでください');
   const unit = UNITS.find((u) => u.name === input.propertyName);
-  if (!unit) errors.push('お部屋を選んでください');
-  else if (input.type === '所有者の登録' && unit.owner) {
-    errors.push('このお部屋には、いま所有している組合員がいます。所有者が替わるときは「名義変更」を使ってください');
-  } else if (input.type !== '所有者の登録' && !unit.owner) {
-    errors.push('このお部屋には、いま所有している組合員が登録されていません。管理者に台帳の確認を頼んでください');
-  }
+  const unitMessage = unitError(input, unit);
+  if (unitMessage) errors.push(unitMessage);
   if (!input.newName?.trim()) errors.push('氏名を入れてください');
-  if (input.type === '所有者の登録') {
-    const code = String(input.propertyName ?? '').replace('-', '');
-    if (!/^[A-Za-z0-9._@-]{1,64}$/.test(input.newLogin ?? '') || !input.newLogin.startsWith(code)) {
-      errors.push(`ログイン名は、お部屋の番号（${code}）で始まる半角の英数字です`);
-    }
-    if (!input.switchDate) errors.push('所有を始める日を入れてください');
-  }
-  if (input.type === '名義変更') {
-    const code = String(input.propertyName ?? '').replace('-', '');
-    if (!/^[A-Za-z0-9._@-]{1,64}$/.test(input.newLogin ?? '') || !input.newLogin.startsWith(code)) {
-      errors.push(`ログイン名は、お部屋の番号（${code}）で始まる半角の英数字です`);
-    }
-    if (!input.switchDate) errors.push('新しい組合員の負担となる日を入れてください');
-    if (!input.transferDate) errors.push('名義変更日を入れてください');
-  }
+  if (input.type === '所有者の登録' || input.type === '名義変更') errors.push(...newOwnerErrors(input));
   if (input.type === '氏名の変更' && unit?.owner?.display === `${input.propertyName}${practiceName(input.newName)}`) {
     errors.push('変更後の氏名が、いまの登録と同じです');
   }

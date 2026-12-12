@@ -48,6 +48,12 @@ const FORM_TITLES: Record<OfficeLedgerType, string> = {
 };
 
 /** 所有中の組合員がいない（記録の重なりもない）お部屋か */
+/** 選んだお部屋の「いまの組合員」の表示（所有者がいない・記録が重なっていて確かめられないときも書く） */
+function currentOwnerLabel(unit: OfficeUnit): string {
+  if (unit.owner && !unit.ownerConflict) return ownerName(unit);
+  return isVacant(unit) ? 'いません' : '（確かめられません）';
+}
+
 function isVacant(unit: OfficeUnit): boolean {
   return !unit.owner && !unit.ownerConflict;
 }
@@ -551,13 +557,7 @@ function UnitStep({
       {selectedUnit && (
         <p className="text-lg bg-blue-50 rounded-lg px-4 py-3">
           {selectedUnit.building}号棟 {selectedUnit.room}号室 ・ いまの組合員:{' '}
-          <span className="font-bold">
-            {selectedUnit.owner && !selectedUnit.ownerConflict
-              ? ownerName(selectedUnit)
-              : isVacant(selectedUnit)
-                ? 'いません'
-                : '（確かめられません）'}
-          </span>
+          <span className="font-bold">{currentOwnerLabel(selectedUnit)}</span>
         </p>
       )}
     </div>
