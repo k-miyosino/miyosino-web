@@ -18,7 +18,7 @@ import {
   formatJapaneseDate,
   formatJapaneseMonth,
   isValidDate,
-  jstDate,
+  openCancel,
   ownedOn,
   post,
   previousDay,
@@ -550,23 +550,9 @@ export function planRecordCancel(
   canceledBy: string,
   canceledAt: string
 ): Parsed<BulkRequest[]> {
-  if (str(log, 'status') !== '反映済み') return { ok: false, errors: ['この記録は、すでに取り消されています'] };
-  if (jstDate(str(log, 'entered_at')) !== today) {
-    return { ok: false, errors: ['取り消せるのは、その日の更新だけです。前の日の更新は、管理者に直してもらってください'] };
-  }
-  let before: Record<string, unknown>;
-  let after: Record<string, unknown>;
-  try {
-    before = JSON.parse(str(log, 'before')) as Record<string, unknown>;
-    after = JSON.parse(str(log, 'after')) as Record<string, unknown>;
-  } catch {
-    return { ok: false, errors: ['記録の中身が読めません。管理者に直してもらってください'] };
-  }
-  const closeLog = put(apps.log, str(log, '$id'), null, {
-    status: value('取り消し'),
-    canceled_by: value(canceledBy),
-    canceled_at: value(canceledAt),
-  });
+  const opened = openCancel(log, apps, today, canceledBy, canceledAt);
+  if (!opened.ok) return opened;
+  const { before, after, closeLog } = opened.value;
   const missing: Parsed<BulkRequest[]> = {
     ok: false,
     errors: ['取り消しに使う記録が足りません。管理者に直してもらってください'],

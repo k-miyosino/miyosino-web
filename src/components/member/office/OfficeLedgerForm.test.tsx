@@ -218,3 +218,58 @@ describe('台帳を更新する', () => {
     expect(first.submitKey).toBe(second.submitKey);
   });
 });
+
+describe('所有者を登録する', () => {
+  it('所有者のいないお部屋だけを押せ、所有を始める日だけを入れて確認に進む', async () => {
+    unitsMock.mockResolvedValue({
+      date: '2026-11-28',
+      units: [
+        ...units,
+        {
+          id: '2',
+          name: '01-103',
+          building: '1',
+          room: '103',
+          owner: null,
+          ownerConflict: false,
+        },
+      ],
+    });
+    render(<OfficeLedgerForm type="所有者の登録" onDone={vi.fn()} />);
+    expect(screen.getByText(/所有者を登録する ・ いま 1 \/ 5/)).toBeTruthy();
+    // 所有している組合員がいる 101 は押せない
+    expect(
+      (await screen.findByRole('button', { name: '101' })).hasAttribute(
+        'disabled'
+      )
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '103' }));
+    expect(screen.getByText('いません')).toBeTruthy();
+    click('次へ →');
+    fireEvent.change(screen.getByLabelText('姓'), {
+      target: { value: '佐藤' },
+    });
+    fireEvent.change(screen.getByLabelText('名'), {
+      target: { value: '次郎' },
+    });
+    click('次へ →');
+    fireEvent.change(screen.getByLabelText(/ログイン名/), {
+      target: { value: '01103sato' },
+    });
+    click('次へ →');
+    expect(screen.queryByLabelText(/所有名義変更月日/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/所有を始める日/), {
+      target: { value: '2026-12-01' },
+    });
+    click('次へ →');
+    await screen.findByText('台帳がこう変わります（確認）');
+    expect(previewMock.mock.calls[0][0]).toEqual({
+      type: '所有者の登録',
+      submitKey: expect.any(String),
+      propertyName: '01-103',
+      newName: '佐藤 次郎',
+      newLogin: '01103sato',
+      switchDate: '2026-12-01',
+    });
+  });
+});

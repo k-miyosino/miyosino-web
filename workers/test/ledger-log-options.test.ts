@@ -13,12 +13,22 @@ function options(...labels: string[]) {
 const desired = definition.properties.type.options as Record<string, { label: string; index: string }>;
 
 describe('mergeOptions', () => {
-  it('今のアプリ（名義変更・氏名の変更だけ）に、定義の 4 つを足す。並びは定義の順', () => {
+  it('名義変更・氏名の変更だけのアプリに、定義の残りを足す。並びは定義の順', () => {
     const result = mergeOptions(options('名義変更', '氏名の変更'), desired);
-    expect(result.added).toEqual(['駐車場の登録', '駐車場の終了', '駐車場の変更', '所有期間の変更']);
+    expect(result.added).toEqual(['駐車場の登録', '駐車場の終了', '駐車場の変更', '所有期間の変更', '所有者の登録']);
     expect(result.changed).toBe(true);
     expect(optionLabels(result.options)).toEqual(optionLabels(desired));
     expect(result.options['駐車場の登録']).toEqual({ label: '駐車場の登録', index: '2' });
+  });
+
+  it('駐車場などの 4 つまで足したアプリには、「所有者の登録」だけを最後に足す（今ある並びは変えない）', () => {
+    const result = mergeOptions(
+      options('名義変更', '氏名の変更', '駐車場の登録', '駐車場の終了', '駐車場の変更', '所有期間の変更'),
+      desired
+    );
+    expect(result.added).toEqual(['所有者の登録']);
+    expect(result.options['所有者の登録']).toEqual({ label: '所有者の登録', index: '6' });
+    expect(result.options['駐車場の登録'].index).toBe('2');
   });
 
   it('定義のとおりなら何もしない（何度実行してもよい）', () => {
