@@ -12,6 +12,7 @@ import {
   jstDate,
   parseLedgerInput,
   planCancel,
+  planRegister,
   planRename,
   planTransfer,
   previousDay,
@@ -709,5 +710,164 @@ describe('GET /office/ledger/logs と取り消し', () => {
 
   it('todayJst と同じ日を「今日」として扱う', () => {
     expect(jstDate(new Date().toISOString())).toBe(todayJst());
+  });
+});
+
+// ---- 所有者の登録（所有している組合員がいない住戸に、最初の所有者を登録する） ----
+
+const register = {
+  type: '所有者の登録' as const,
+  submitKey: 'key-register-1',
+  propertyName: '01-101',
+  newName: '佐藤 次郎',
+  newLogin: '01101sato',
+  switchDate: '2026-12-01',
+};
+
+/** 所有している組合員がいない住戸（前の所有は 2020 年に終わっている） */
+function vacantContext(overrides: Partial<LedgerContext> = {}): LedgerContext {
+  return context({
+    propertyOwnerships: [ownership({ end_date: { value: '2020-03-31' }, status: { value: '譲渡済' } })],
+    member: null,
+    memberOwnerships: [],
+    takenDisplays: [],
+    loginMembers: [],
+    ...overrides,
+  });
+}
+
+describe('parseLedgerInput（所有者の登録）', () => {
+  it('名義変更日はいらない。所有を始める日とログイン名は要る', () => {
+    expect(parseLedgerInput(register)).toEqual({ ok: true, value: register });
+    const missing = parseLedgerInput({ ...register, switchDate: '', newLogin: '' });
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) {
+      expect(missing.errors).toContain('所有を始める日を入れてください');
+      expect(missing.errors.some((e) => e.includes('ログイン名'))).toBe(true);
+    }
+  });
+});
+
+describe('planRegister', () => {
+  it('新しい組合員と、所有を始める日からの所有状況を作る（旧組合員の所有は終えない）', () => {
+    const r = planRegister(register, vacantContext(), apps, 'x', '2026-11-28T00:00:00Z');
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.requests.map((q) => [q.method, q.payload.app])).toEqual([
+      ['POST', '96'],
+      ['POST', '44'],
+    ]);
+    expect(r.value.requests[1].payload.record).toEqual({
+      member: { value: '01-101佐藤 次郎' },
+      property: { value: '01-101' },
+      start_date: { value: '2026-12-01' },
+      // 今日（11-28）より後に始まるので所有前
+      status: { value: '所有前' },
+    });
+    expect(r.value.logRecord.type.value).toBe('所有者の登録');
+    expect(r.value.logRecord.old_member.value).toBe('');
+    expect(r.value.logRecord.switch_date.value).toBe('2026-12-01');
+    expect(r.value.notices[0]).toContain('口座振替');
+  });
+
+  it('いま所有している組合員がいる住戸には登録しない（名義変更を案内する）', () => {
+    const r = planRegister(register, context(), apps, 'x', 'y');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors[0]).toContain('名義変更');
+  });
+
+  it('所有を始める日より後まで続く記録があれば、期間が重なるので登録しない', () => {
+    const r = planRegister(
+      { ...register, switchDate: '2019-04-01' },
+      vacantContext(),
+      apps,
+      'x',
+      'y'
+    );
+    expect(r.ok).toBe(false);
+  });
+
+  it('月の途中から始めるなら、会計担当に日割りを知らせる', () => {
+    const r = planRegister({ ...register, switchDate: '2026-11-16' }, vacantContext(), apps, 'x', 'y');
+    expect(r.ok && r.value.notices[1]).toContain('15 日分');
+    expect(r.ok && r.value.requests[1].payload.record).toMatchObject({ status: { value: '所有中' } });
+  });
+
+  it('ログイン名がほかの有効な組合員に使われていれば登録しない。取り消した組合員なら使い直す', () => {
+    const used = planRegister(
+      register,
+      vacantContext({ loginMembers: [canceledMember({ status: { value: '有効' } })] }),
+      apps,
+      'x',
+      'y'
+    );
+    expect(used.ok).toBe(false);
+    const reused = planRegister(register, vacantContext({ loginMembers: [canceledMember()] }), apps, 'x', 'y');
+    expect(reused.ok && reused.value.requests[0]).toMatchObject({ method: 'PUT', payload: { id: '300' } });
+  });
+
+  it('取り消しは、作った組合員を無効にし、所有状況の期間を空にする', () => {
+    const r = planRegister(register, vacantContext(), apps, 'x', TODAY_ISO());
+    if (!r.ok) throw new Error(r.errors.join());
+    const after = JSON.parse(r.value.logRecord.after.value);
+    after.ids = { member: '500', ownership: '600' };
+    const log = {
+      $id: { value: '70' },
+      type: { value: '所有者の登録' },
+      status: { value: '反映済み' },
+      before: { value: r.value.logRecord.before.value },
+      after: { value: JSON.stringify(after) },
+      entered_at: { value: TODAY_ISO() },
+    };
+    const c = planCancel(log, apps, TODAY, 'x', 'y');
+    expect(c.ok).toBe(true);
+    if (!c.ok) return;
+    expect(c.value[0].payload).toEqual({
+      app: '96',
+      id: '500',
+      record: { status: { value: '無効' }, display: { value: '01-101佐藤 次郎（取り消し 70）' } },
+    });
+    expect(c.value[1].payload).toEqual({
+      app: '44',
+      id: '600',
+      record: {
+        member: { value: '01-101佐藤 次郎（取り消し 70）' },
+        end_date: { value: '2026-11-30' },
+        status: { value: '所有前' },
+      },
+    });
+  });
+});
+
+/** TODAY の日本時間の昼（取り消せるのはその日の記録だけ） */
+function TODAY_ISO(): string {
+  return `${TODAY}T03:00:00.000Z`;
+}
+
+describe('POST /office/ledger（所有者の登録）', () => {
+  it('組合員と所有状況を作り、作った番号（1・2 番目の書き込み）を記録に足す', async () => {
+    const vacant = ownership({ end_date: { value: '2020-03-31' }, status: { value: '譲渡済' } });
+    const calls = stubFetch((url, init) => {
+      if (url.host !== KINTONE_DOMAIN) return undefined;
+      if (url.pathname === '/k/v1/records.json') {
+        const app = url.searchParams.get('app');
+        if (app === '44') return json({ records: [vacant] });
+        return json({ records: [] });
+      }
+      if (url.pathname === '/k/v1/bulkRequest.json') {
+        const body = JSON.parse(String(init?.body)) as { requests: unknown[] };
+        return json({ results: body.requests.map((_, i) => ({ id: String(100 + i), revision: '1' })) });
+      }
+      if (url.pathname === '/k/v1/record.json' && init?.method === 'PUT') return json({ revision: '2' });
+      return undefined;
+    });
+    const response = await office.fetch(await clerkRequest('/office/ledger', register), env);
+    expect(response.status).toBe(201);
+    const bulk = calls.find((c) => c.url.pathname === '/k/v1/bulkRequest.json');
+    const sent = JSON.parse(String(bulk?.init?.body)) as { requests: { payload: { app: string } }[] };
+    expect(sent.requests.map((r) => r.payload.app)).toEqual(['96', '44', '200']);
+    const saved = calls.find((c) => c.init?.method === 'PUT');
+    const after = JSON.parse(JSON.parse(String(saved?.init?.body)).record.after.value);
+    expect(after.ids).toEqual({ member: '100', ownership: '101' });
   });
 });

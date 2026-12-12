@@ -120,9 +120,11 @@ export default function OfficeLedgerLogList() {
                     ))
                   ) : (
                     <span className="text-lg">
-                      {log.type === '名義変更'
-                        ? `${log.oldMember} → ${log.propertyName}${log.newName}（${formatJapaneseDate(log.switchDate)}から）`
-                        : `${log.oldMember} → ${log.propertyName}${log.newName}`}
+                      {log.type === '所有者の登録'
+                        ? `${log.propertyName}${log.newName}（${formatJapaneseDate(log.switchDate)}から）`
+                        : log.type === '名義変更'
+                          ? `${log.oldMember} → ${log.propertyName}${log.newName}（${formatJapaneseDate(log.switchDate)}から）`
+                          : `${log.oldMember} → ${log.propertyName}${log.newName}`}
                     </span>
                   )}
                   <span className="text-base text-gray-600">

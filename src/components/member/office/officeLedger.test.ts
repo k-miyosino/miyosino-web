@@ -11,6 +11,7 @@ import {
   formatJapaneseDate,
   newSubmitKey,
   propertyCode,
+  registerDisabledReason,
   stepsFor,
   toLedgerInput,
   validateStep,
@@ -135,5 +136,63 @@ describe('そのほか', () => {
     const a = newSubmitKey();
     expect(a).toMatch(/^[A-Za-z0-9-]{8,64}$/);
     expect(newSubmitKey()).not.toBe(a);
+  });
+});
+
+describe('所有者の登録', () => {
+  function registerDraft(overrides: Partial<LedgerDraft> = {}): LedgerDraft {
+    return {
+      ...emptyDraft('所有者の登録'),
+      propertyName: '01-103',
+      unitVacant: true,
+      familyName: '佐藤',
+      givenName: '次郎',
+      newLogin: '01103sato',
+      switchDate: '2026-12-01',
+      ...overrides,
+    };
+  }
+
+  it('名義変更と同じ手順（お部屋 → 氏名 → ログイン名 → 日付 → 確認）', () => {
+    expect(stepsFor('所有者の登録')).toEqual([
+      'unit',
+      'newName',
+      'newLogin',
+      'dates',
+      'confirm',
+    ]);
+  });
+
+  it('所有している組合員がいるお部屋は選べない', () => {
+    expect(
+      validateStep(registerDraft({ unitVacant: false }), 'unit')[0]
+    ).toContain('名義変更');
+    expect(validateStep(registerDraft(), 'unit')).toEqual([]);
+  });
+
+  it('日付は所有を始める日だけ（名義変更日はいらない）', () => {
+    expect(validateStep(registerDraft({ switchDate: '' }), 'dates')).toEqual([
+      '所有を始める日を入れてください',
+    ]);
+    expect(validateStep(registerDraft(), 'dates')).toEqual([]);
+  });
+
+  it('送る内容には名義変更日を入れない', () => {
+    expect(toLedgerInput(registerDraft(), 'key-1')).toEqual({
+      type: '所有者の登録',
+      submitKey: 'key-1',
+      propertyName: '01-103',
+      newName: '佐藤 次郎',
+      newLogin: '01103sato',
+      switchDate: '2026-12-01',
+    });
+  });
+
+  it('メニューのカードは、所有者のいないお部屋がなければ理由を出して押せない', () => {
+    expect(registerDisabledReason(3)).toBeNull();
+    expect(registerDisabledReason(0)).toContain(
+      'すべてのお部屋に所有している組合員がいる'
+    );
+    expect(registerDisabledReason(null)).toContain('読み込めていない');
   });
 });

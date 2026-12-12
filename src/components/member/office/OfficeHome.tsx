@@ -6,9 +6,11 @@ import {
   OfficeForbiddenError,
   fetchOfficeLedgerLogs,
   fetchOfficeMe,
+  fetchOfficeUnits,
 } from '@/repositories/office/officeRepository';
 import { OfficeLedgerType, OfficeMe } from '@/types/office';
 import OfficeLedgerForm from './OfficeLedgerForm';
+import { registerDisabledReason } from './officeLedger';
 import OfficeLedgerLogList from './OfficeLedgerLogList';
 import OfficeParkingSection from './OfficeParkingSection';
 import OfficeUnitDetailView from './OfficeUnitDetailView';
@@ -29,6 +31,8 @@ export default function OfficeHome() {
   const [view, setView] = useState<View>('home');
   // 今日の更新の数（読めなければ null のまま。トップの表示だけに使う）
   const [todayCount, setTodayCount] = useState<number | null>(null);
+  // 所有している組合員がいない住戸の数（所有者の登録のカードを押せるかに使う。読めなければ null）
+  const [vacantCount, setVacantCount] = useState<number | null>(null);
   // 開いている住戸と、どこから開いたか・住戸の一覧で選んでいた号棟
   const [unitName, setUnitName] = useState<string | null>(null);
   const [unitOrigin, setUnitOrigin] = useState<UnitOrigin>('units');
@@ -64,6 +68,17 @@ export default function OfficeHome() {
       })
       .catch(() => {
         if (!cancelled) setTodayCount(null);
+      });
+    // 所有者の登録から戻ったときに古い数を出さないよう、これも読み直す
+    fetchOfficeUnits()
+      .then((data) => {
+        if (!cancelled)
+          setVacantCount(
+            data.units.filter((u) => !u.owner && !u.ownerConflict).length
+          );
+      })
+      .catch(() => {
+        if (!cancelled) setVacantCount(null);
       });
     return () => {
       cancelled = true;
@@ -154,6 +169,12 @@ export default function OfficeHome() {
           description="組合員の氏名が変わったとき。組合員の登録の表示を書き換えます"
           onClick={() => openLedger('氏名の変更')}
         />
+        <MenuCard
+          title={`所有者を登録する${vacantCount ? `（${vacantCount} 戸）` : ''}`}
+          description="所有している組合員がいないお部屋に、最初の所有者を登録します"
+          onClick={() => openLedger('所有者の登録')}
+          disabledReason={registerDisabledReason(vacantCount)}
+        />
       </MenuGroup>
 
       <MenuGroup title="台帳を調べる">
@@ -196,15 +217,38 @@ function MenuCard({
   title,
   description,
   onClick,
-}: Readonly<{ title: string; description: string; onClick: () => void }>) {
+  disabledReason = null,
+}: Readonly<{
+  title: string;
+  description: string;
+  onClick: () => void;
+  /** 押せないときの理由（押せないカードは灰色にして、理由を出す） */
+  disabledReason?: string | null;
+}>) {
+  const disabled = disabledReason !== null;
   return (
     <button
       type="button"
       onClick={onClick}
-      className="text-left bg-white border-2 border-blue-700 hover:bg-blue-50 rounded-2xl p-6 flex flex-col gap-2 min-h-36 transition-colors"
+      disabled={disabled}
+      className={`text-left border-2 rounded-2xl p-6 flex flex-col gap-2 min-h-36 transition-colors ${
+        disabled
+          ? 'bg-gray-50 border-gray-300 cursor-not-allowed'
+          : 'bg-white border-blue-700 hover:bg-blue-50'
+      }`}
     >
-      <span className="text-xl font-bold text-blue-800">{title} →</span>
+      <span
+        className={`text-xl font-bold ${disabled ? 'text-gray-500' : 'text-blue-800'}`}
+      >
+        {title}
+        {disabled ? '' : ' →'}
+      </span>
       <span className="text-base text-gray-600">{description}</span>
+      {disabled && (
+        <span className="text-base text-gray-700 bg-gray-100 rounded-lg px-3 py-2">
+          {disabledReason}
+        </span>
+      )}
     </button>
   );
 }

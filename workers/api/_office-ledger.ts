@@ -6,7 +6,7 @@
  * 台帳の更新記録のフィールドコードは workers/kintone/ledger-log.json に合わせる。
  */
 
-export const LEDGER_TYPES = ['名義変更', '氏名の変更'] as const;
+export const LEDGER_TYPES = ['名義変更', '氏名の変更', '所有者の登録'] as const;
 export type LedgerType = (typeof LEDGER_TYPES)[number];
 
 export const LOG_STATUSES = ['反映済み', '取り消し'] as const;
@@ -64,7 +64,18 @@ export interface RenameInput {
   newName: string;
 }
 
-export type LedgerInput = TransferInput | RenameInput;
+/** 所有者の登録: 所有している組合員がいない住戸に、最初の所有者を登録する（OFFICE.md 0-8） */
+export interface RegisterInput {
+  type: '所有者の登録';
+  submitKey: string;
+  propertyName: string;
+  newName: string;
+  newLogin: string;
+  /** 所有を始める日（管理費・修繕積立費の負担が始まる日） */
+  switchDate: string;
+}
+
+export type LedgerInput = TransferInput | RenameInput | RegisterInput;
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; errors: string[] };
 
@@ -165,6 +176,12 @@ export function parseLedgerInput(body: unknown): Parsed<LedgerInput> {
   const newLogin = text(data, 'newLogin');
   errors.push(...checkNewLogin(newLogin, propertyName));
   const switchDate = text(data, 'switchDate');
+  if (type === '所有者の登録') {
+    if (!isValidDate(switchDate)) errors.push('所有を始める日を入れてください');
+    return errors.length > 0
+      ? { ok: false, errors }
+      : { ok: true, value: { type: '所有者の登録', submitKey, propertyName, newName, newLogin, switchDate } };
+  }
   if (!isValidDate(switchDate)) errors.push('新しい組合員の負担となる日を入れてください');
   const transferDate = text(data, 'transferDate');
   if (!isValidDate(transferDate)) errors.push('名義変更日を入れてください');
@@ -178,7 +195,7 @@ export function parseLedgerInput(body: unknown): Parsed<LedgerInput> {
 
 function checkNewName(newName: string, type: string): string[] {
   if (!newName) {
-    return [type === '名義変更' ? '新しい組合員の氏名を入れてください' : '変更後の氏名を入れてください'];
+    return [type === '氏名の変更' ? '変更後の氏名を入れてください' : '新しい組合員の氏名を入れてください'];
   }
   return newName.length > MAX_NAME ? [`氏名は ${MAX_NAME} 文字までです`] : [];
 }
@@ -484,6 +501,118 @@ export function planTransfer(
   return { ok: true, value: { requests, logRecord, summary, warnings, notices, proration } };
 }
 
+/**
+ * 所有者の登録: 所有している組合員がいない住戸に、新しい組合員を作って所有を始める。
+ * 名義変更から「旧組合員の所有を終える」を除いたもの。ログイン名の扱い（取り消した組合員の使い直し）も名義変更と同じ
+ */
+export function planRegister(
+  input: RegisterInput,
+  ctx: LedgerContext,
+  apps: LedgerApps,
+  enteredBy: string,
+  enteredAt: string
+): Parsed<LedgerPlan> {
+  const errors: string[] = [];
+  const live = ctx.propertyOwnerships.filter((o) => !isEmptyPeriod(o));
+  if (live.some((o) => ownedOn(o, ctx.today))) {
+    errors.push('このお部屋には、いま所有している組合員がいます。所有者が替わるときは「名義変更」を使ってください');
+  } else {
+    // 所有を始める日より後まで続く記録（これから所有する予定の人など）があれば、期間が重なる
+    const later = live.find((o) => !o.end_date.value || o.end_date.value >= input.switchDate);
+    if (later) {
+      errors.push(
+        `${later.member.value} 様の所有の記録と期間が重なります（${later.start_date.value ? formatJapaneseDate(later.start_date.value) : '開始日なし'}〜）。管理者に台帳の確認を頼んでください`
+      );
+    }
+  }
+  const loginMembers = ctx.loginMembers ?? [];
+  const active = loginMembers.find((m) => m.status.value === '有効');
+  if (active) {
+    errors.push(
+      `ログイン名 ${input.newLogin} は、ほかの組合員（${active.display.value}）がいま使っています。管理者に相談してください`
+    );
+  }
+  if (errors.length > 0) return { ok: false, errors };
+
+  const reused = newestRecord(loginMembers);
+  const baseDisplay = memberDisplay(input.propertyName, input.newName);
+  const newDisplay = uniqueDisplay(
+    baseDisplay,
+    (ctx.takenDisplays ?? []).filter((d) => d !== reused?.display.value)
+  );
+  const reusedOwnership = reused
+    ? newestRecord(ctx.propertyOwnerships.filter((o) => o.member.value === reused.display.value && isEmptyPeriod(o)))
+    : undefined;
+  const status = input.switchDate > ctx.today ? '所有前' : '所有中';
+
+  const requests = [
+    reused
+      ? put(apps.member, reused.$id.value, reused.$revision.value, { display: value(newDisplay), status: value('有効') })
+      : post(apps.member, {
+          display: value(newDisplay),
+          user: { value: [{ code: input.newLogin }] },
+          status: value('有効'),
+        }),
+    reusedOwnership
+      ? put(apps.ownership, reusedOwnership.$id.value, reusedOwnership.$revision.value, {
+          member: value(newDisplay),
+          start_date: value(input.switchDate),
+          end_date: value(''),
+          status: value(status),
+        })
+      : post(apps.ownership, {
+          member: value(newDisplay),
+          property: value(input.propertyName),
+          start_date: value(input.switchDate),
+          status: value(status),
+        }),
+  ];
+  const before = {
+    ...(reused && {
+      reusedMember: { id: reused.$id.value, display: reused.display.value, status: reused.status.value },
+    }),
+    ...(reusedOwnership && {
+      reusedOwnership: {
+        id: reusedOwnership.$id.value,
+        member: reusedOwnership.member.value,
+        start_date: reusedOwnership.start_date.value ?? '',
+        end_date: reusedOwnership.end_date.value ?? '',
+        status: reusedOwnership.status.value,
+      },
+    }),
+  };
+  const after = {
+    newMember: { display: newDisplay },
+    newOwnership: { start_date: input.switchDate },
+    ...(reused && {
+      ids: { member: reused.$id.value, ...(reusedOwnership && { ownership: reusedOwnership.$id.value }) },
+    }),
+  };
+  const logRecord = {
+    ...baseLog(input, '', enteredBy, enteredAt, before, after),
+    new_login: value(input.newLogin),
+    switch_date: value(input.switchDate),
+  };
+  const summary = [
+    reused
+      ? `前に取り消した組合員の登録（${reused.display.value}）を使い直し、「${newDisplay}」（ログイン名 ${input.newLogin}）として有効に戻します`
+      : `新しい組合員「${newDisplay}」（ログイン名 ${input.newLogin}）を登録します`,
+    `${newDisplay} 様の所有を ${formatJapaneseDate(input.switchDate)} から始めます（${status}）`,
+  ];
+  const warnings = newDisplay === baseDisplay ? [] : [numberedWarning(baseDisplay, newDisplay)];
+  const notices = [
+    `会計担当へ: 新しい組合員（${newDisplay} 様、ログイン名 ${input.newLogin}）の口座振替の登録をお願いします（口座振替の依頼書は紙で回します）`,
+  ];
+  const [y, m, d] = input.switchDate.split('-').map(Number);
+  if (d !== 1) {
+    const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    notices.push(
+      `会計担当へ: ${formatJapaneseMonth(input.switchDate)}分の管理費・修繕積立費を日割りに直してください（${formatJapaneseDate(input.switchDate)}から ${daysInMonth - d + 1} 日分）`
+    );
+  }
+  return { ok: true, value: { requests, logRecord, summary, warnings, notices, proration: null } };
+}
+
 /** 氏名の変更: M_組合員の表示を書き換え、所有状況・駐車場契約の「組合員」（ルックアップ）も写し直す */
 export function planRename(
   input: RenameInput,
@@ -655,6 +784,43 @@ export function planCancel(
     canceled_by: value(canceledBy),
     canceled_at: value(canceledAt),
   });
+
+  if (str(log, 'type') === '所有者の登録') {
+    const reusedMember = before.reusedMember as { id: string; display: string; status: string } | undefined;
+    const reusedOwnership = before.reusedOwnership as
+      | { id: string; member: string; start_date: string; end_date: string; status: string }
+      | undefined;
+    const ids = after.ids as { member?: string; ownership?: string } | undefined;
+    const newMember = after.newMember as { display: string } | undefined;
+    const newOwnership = after.newOwnership as { start_date: string } | undefined;
+    if (!ids?.member || !ids.ownership || !newMember || !newOwnership) {
+      return { ok: false, errors: ['取り消しに使う記録が足りません。管理者に直してもらってください'] };
+    }
+    // 名義変更の取り消しと同じく、作った組合員は消さずに「無効」にし、所有状況は期間を空にする
+    const canceledDisplay = reusedMember?.display ?? `${newMember.display}（取り消し ${logId}）`;
+    return {
+      ok: true,
+      value: [
+        put(apps.member, ids.member, null, {
+          status: value(reusedMember?.status ?? '無効'),
+          display: value(canceledDisplay),
+        }),
+        reusedOwnership
+          ? put(apps.ownership, ids.ownership, null, {
+              member: value(reusedOwnership.member),
+              start_date: value(reusedOwnership.start_date),
+              end_date: value(reusedOwnership.end_date),
+              status: value(reusedOwnership.status),
+            })
+          : put(apps.ownership, ids.ownership, null, {
+              member: value(canceledDisplay),
+              end_date: value(previousDay(newOwnership.start_date)),
+              status: value('所有前'),
+            }),
+        closeLog,
+      ],
+    };
+  }
 
   if (str(log, 'type') === '名義変更') {
     const oldOwnership = before.oldOwnership as { id: string; end_date: string; status: string } | undefined;

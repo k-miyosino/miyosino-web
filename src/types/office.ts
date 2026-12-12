@@ -130,7 +130,7 @@ export type OfficeRecordInput =
       endDate: string;
     };
 
-export type OfficeLedgerType = '名義変更' | '氏名の変更';
+export type OfficeLedgerType = '名義変更' | '氏名の変更' | '所有者の登録';
 
 /** 台帳の更新で送る内容（workers/api/_office-ledger.ts の parseLedgerInput が受け取る形） */
 export interface OfficeLedgerInput {
