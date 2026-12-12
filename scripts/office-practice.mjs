@@ -187,22 +187,43 @@ function todayJst() {
   return jstDateOf(new Date().toISOString());
 }
 
+/** お部屋の所有者のあるなしが、手続きに合っているか */
+function unitError(input, unit) {
+  if (!unit) return 'お部屋を選んでください';
+  if (input.type === '所有者の登録' && unit.owner) {
+    return 'このお部屋には、いま所有している組合員がいます。所有者が替わるときは「名義変更」を使ってください';
+  }
+  if (input.type !== '所有者の登録' && !unit.owner) {
+    return 'このお部屋には、いま所有している組合員が登録されていません。管理者に台帳の確認を頼んでください';
+  }
+  return null;
+}
+
+/** 新しい組合員のログイン名と日付（名義変更・所有者の登録） */
+function newOwnerErrors(input) {
+  const errors = [];
+  const code = String(input.propertyName ?? '').replace('-', '');
+  if (!/^[A-Za-z0-9._@-]{1,64}$/.test(input.newLogin ?? '') || !input.newLogin.startsWith(code)) {
+    errors.push(`ログイン名は、お部屋の番号（${code}）で始まる半角の英数字です`);
+  }
+  if (input.type === '所有者の登録') {
+    if (!input.switchDate) errors.push('所有を始める日を入れてください');
+    return errors;
+  }
+  if (!input.switchDate) errors.push('新しい組合員の負担となる日を入れてください');
+  if (!input.transferDate) errors.push('名義変更日を入れてください');
+  return errors;
+}
+
 /** 本物の Worker（workers/api/_office-ledger.ts）の確認のうち、主なものだけをまねる */
 function checkLedgerInput(input) {
   const errors = [];
-  if (!['名義変更', '氏名の変更'].includes(input.type)) errors.push('手続きを選んでください');
+  if (!['名義変更', '氏名の変更', '所有者の登録'].includes(input.type)) errors.push('手続きを選んでください');
   const unit = UNITS.find((u) => u.name === input.propertyName);
-  if (!unit) errors.push('お部屋を選んでください');
-  else if (!unit.owner) errors.push('このお部屋には、いま所有している組合員が登録されていません。管理者に台帳の確認を頼んでください');
+  const unitMessage = unitError(input, unit);
+  if (unitMessage) errors.push(unitMessage);
   if (!input.newName?.trim()) errors.push('氏名を入れてください');
-  if (input.type === '名義変更') {
-    const code = String(input.propertyName ?? '').replace('-', '');
-    if (!/^[A-Za-z0-9._@-]{1,64}$/.test(input.newLogin ?? '') || !input.newLogin.startsWith(code)) {
-      errors.push(`ログイン名は、お部屋の番号（${code}）で始まる半角の英数字です`);
-    }
-    if (!input.switchDate) errors.push('新しい組合員の負担となる日を入れてください');
-    if (!input.transferDate) errors.push('名義変更日を入れてください');
-  }
+  if (input.type === '所有者の登録' || input.type === '名義変更') errors.push(...newOwnerErrors(input));
   if (input.type === '氏名の変更' && unit?.owner?.display === `${input.propertyName}${practiceName(input.newName)}`) {
     errors.push('変更後の氏名が、いまの登録と同じです');
   }
@@ -222,6 +243,21 @@ function practiceDisplay(unit, input) {
 
 /** 確認画面に出す「台帳がこう変わります」（本物と同じことばに近づける） */
 function planLedger(input, unit) {
+  if (input.type === '所有者の登録') {
+    const newDisplay = `${unit.name}${practiceName(input.newName)}`;
+    const status = input.switchDate > todayJst() ? '所有前' : '所有中';
+    return {
+      summary: [
+        `新しい組合員「${newDisplay}」（ログイン名 ${input.newLogin}）を登録します`,
+        `${newDisplay} 様の所有を ${formatJapaneseDate(input.switchDate)} から始めます（${status}）`,
+      ],
+      warnings: [],
+      notices: [
+        `会計担当へ: 新しい組合員（${newDisplay} 様、ログイン名 ${input.newLogin}）の口座振替の登録をお願いします（口座振替の依頼書は紙で回します）`,
+      ],
+      proration: null,
+    };
+  }
   const oldDisplay = unit.owner.display;
   const newDisplay = practiceDisplay(unit, input);
   if (input.type === '氏名の変更') {
@@ -432,13 +468,14 @@ async function handleLedger(req, res, apply) {
 
   const id = String(logs.length + 1);
   const oldOwner = unit.owner;
-  const newDisplay = practiceDisplay(unit, input);
+  const newDisplay =
+    input.type === '所有者の登録' ? `${unit.name}${practiceName(input.newName)}` : practiceDisplay(unit, input);
   logs.push({
     id,
     type: input.type,
     status: '反映済み',
     propertyName: unit.name,
-    oldMember: oldOwner.display,
+    oldMember: oldOwner?.display ?? '',
     newName: practiceName(input.newName),
     newLogin: input.newLogin ?? '',
     switchDate: input.switchDate ?? '',
@@ -453,7 +490,7 @@ async function handleLedger(req, res, apply) {
     (PAST_OWNERS[unit.name] ??= []).push({ ...oldOwner, endDate: previousDay(input.switchDate) });
   }
   unit.owner =
-    input.type === '名義変更'
+    input.type === '名義変更' || input.type === '所有者の登録'
       ? { display: newDisplay, userCode: input.newLogin, startDate: input.switchDate }
       : { ...oldOwner, display: newDisplay };
   submitKeys.set(input.submitKey, id);

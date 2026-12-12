@@ -9,7 +9,7 @@
  * - GET  /office/units                    住戸の一覧と、今日の時点で所有中の組合員
  * - GET  /office/units/:物件名             住戸の詳細（所有の記録・月額・その住戸の組合員の駐車場の契約）
  * - GET  /office/parking                  駐車場の契約の一覧（終わったもの・無効のものも含む。画面で絞る）
- * - POST /office/ledger/preview           名義変更・氏名の変更で、台帳がどう変わるか（書き込まない。確認画面用）
+ * - POST /office/ledger/preview           名義変更・氏名の変更・所有者の登録で、台帳がどう変わるか（書き込まない。確認画面用）
  * - POST /office/ledger                   名義変更・氏名の変更を台帳に反映する（1 回の bulkRequest。更新記録も残す）
  * - POST /office/records/preview          所有状況・駐車場の契約の登録・更新で、台帳がどう変わるか（書き込まない）
  * - POST /office/records                  所有状況・駐車場の契約の登録・更新を台帳に反映する（更新記録も残す）
@@ -51,6 +51,7 @@ import {
   isValidDate,
   parseLedgerInput,
   planCancel,
+  planRegister,
   planRename,
   planTransfer,
   toLogView,
@@ -349,7 +350,7 @@ async function loadContext(env: Env, apps: LedgerApps, input: LedgerInput): Prom
     .filter((d) => d.startsWith(propertyName));
   // 名義変更では、新しいログイン名の M_組合員がすでにあるかを読む（取り消したものは使い直す。ログイン名は形を確かめたもの）
   const loginMembers =
-    input.type === '名義変更'
+    input.type === '名義変更' || input.type === '所有者の登録'
       ? await fetchAllRecords<LedgerMember>(env, apps.member, MEMBER_FIELDS, `user in ("${input.newLogin}")`)
       : [];
   const userCode = owned.length === 1 ? owned[0].user.value[0]?.code : undefined;
@@ -391,9 +392,9 @@ function plan(
 ): Parsed<LedgerPlan> {
   const enteredBy = `${payload.name}（${payload.sub}）`;
   const enteredAt = new Date().toISOString();
-  return input.type === '名義変更'
-    ? planTransfer(input, ctx, apps, enteredBy, enteredAt)
-    : planRename(input, ctx, apps, enteredBy, enteredAt);
+  if (input.type === '名義変更') return planTransfer(input, ctx, apps, enteredBy, enteredAt);
+  if (input.type === '所有者の登録') return planRegister(input, ctx, apps, enteredBy, enteredAt);
+  return planRename(input, ctx, apps, enteredBy, enteredAt);
 }
 
 function invalid(messages: string[], origin?: string): Response {
@@ -404,7 +405,7 @@ function invalid(messages: string[], origin?: string): Response {
 function rejectedMessage(error: KintoneError, input?: LedgerInput): string {
   // 新しい組合員の「Kintoneユーザ」に入れたログイン名のユーザーがない（本番で確かめた: CB_VA01・record.user.values.value）
   if (
-    input?.type === '名義変更' &&
+    (input?.type === '名義変更' || input?.type === '所有者の登録') &&
     error.code === 'CB_VA01' &&
     error.fields.some((f) => f.startsWith('record.user.'))
   ) {
@@ -462,13 +463,15 @@ async function handleApply(request: Request, env: Env, apps: LedgerApps, payload
   const logId = String(results.at(-1)?.id ?? '');
 
   // 名義変更は、取り消しに使うため、作った組合員と所有状況の番号を記録に足す（失敗しても台帳の更新は済んでいる）
-  if (input.type === '名義変更') {
+  // 所有者の登録も同じ（書き込みの順番が違う。名義変更は 3・4 番目、所有者の登録は 1・2 番目が、作った組合員と所有状況）
+  if (input.type === '名義変更' || input.type === '所有者の登録') {
+    const [memberIndex, ownershipIndex] = input.type === '名義変更' ? [2, 3] : [0, 1];
     const after = JSON.parse(logRecord.after.value) as Record<string, unknown>;
     // 使い直した組合員・所有状況は、計画のときに番号が分かっている（書き換えの結果には id が返らない）
     const planned = (after.ids ?? {}) as { member?: string; ownership?: string };
     after.ids = {
-      member: planned.member ?? String(results[2]?.id ?? ''),
-      ownership: planned.ownership ?? String(results[3]?.id ?? ''),
+      member: planned.member ?? String(results[memberIndex]?.id ?? ''),
+      ownership: planned.ownership ?? String(results[ownershipIndex]?.id ?? ''),
     };
     try {
       await kintoneSend(env, 'PUT', '/k/v1/record.json', apps.log, {

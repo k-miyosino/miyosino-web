@@ -40,6 +40,24 @@ const LABEL_CLASS = 'flex flex-col gap-2 text-lg font-medium';
 const PRIMARY_BUTTON =
   'text-xl font-bold min-h-14 px-10 rounded-xl bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50';
 
+/** 上に出す手続きの名前 */
+const FORM_TITLES: Record<OfficeLedgerType, string> = {
+  名義変更: '名義変更を入力する',
+  氏名の変更: '氏名の変更を入力する',
+  所有者の登録: '所有者を登録する',
+};
+
+/** 所有中の組合員がいない（記録の重なりもない）お部屋か */
+/** 選んだお部屋の「いまの組合員」の表示（所有者がいない・記録が重なっていて確かめられないときも書く） */
+function currentOwnerLabel(unit: OfficeUnit): string {
+  if (unit.owner && !unit.ownerConflict) return ownerName(unit);
+  return isVacant(unit) ? 'いません' : '（確かめられません）';
+}
+
+function isVacant(unit: OfficeUnit): boolean {
+  return !unit.owner && !unit.ownerConflict;
+}
+
 function errorMessages(e: unknown, fallback: string): string[] {
   return e instanceof OfficeInputError ? e.messages : [fallback];
 }
@@ -126,8 +144,7 @@ export default function OfficeLedgerForm({ type, onDone }: Readonly<Props>) {
     <section className="flex flex-col gap-6 text-gray-900">
       <div className="flex flex-col gap-1">
         <p className="text-base text-gray-600">
-          {type === '名義変更' ? '名義変更を入力する' : '氏名の変更を入力する'}{' '}
-          ・ いま {stepIndex + 1} / {steps.length}
+          {FORM_TITLES[type]} ・ いま {stepIndex + 1} / {steps.length}
         </p>
         <h2 className="text-2xl font-bold">{STEP_TITLES[step]}</h2>
       </div>
@@ -136,11 +153,13 @@ export default function OfficeLedgerForm({ type, onDone }: Readonly<Props>) {
         {step === 'unit' && (
           <UnitStep
             value={draft.propertyName}
+            vacantOnly={type === '所有者の登録'}
             onChange={(unit) =>
               update({
                 propertyName: unit.name,
                 ownerDisplay:
                   unit.owner && !unit.ownerConflict ? unit.owner.display : '',
+                unitVacant: !unit.owner && !unit.ownerConflict,
               })
             }
           />
@@ -149,7 +168,8 @@ export default function OfficeLedgerForm({ type, onDone }: Readonly<Props>) {
         {step === 'newLogin' && (
           <>
             <p className="text-base text-gray-700 bg-amber-50 rounded-lg px-4 py-3">
-              名義変更では、先に管理者が新しい組合員の Kintone
+              {type === '所有者の登録' ? '所有者の登録' : '名義変更'}
+              では、先に管理者が新しい組合員の Kintone
               ユーザーを作ります。まだなら、管理者に頼んでから入力してください。
             </p>
             <label className={LABEL_CLASS}>
@@ -170,7 +190,18 @@ export default function OfficeLedgerForm({ type, onDone }: Readonly<Props>) {
             </label>
           </>
         )}
-        {step === 'dates' && (
+        {step === 'dates' && type === '所有者の登録' && (
+          <label className={LABEL_CLASS}>
+            <span>所有を始める日（管理費・修繕積立費の負担が始まる日）</span>
+            <input
+              type="date"
+              value={draft.switchDate}
+              onChange={(e) => update({ switchDate: e.target.value })}
+              className={`${INPUT_CLASS} max-w-xs`}
+            />
+          </label>
+        )}
+        {step === 'dates' && type !== '所有者の登録' && (
           <>
             <label className={LABEL_CLASS}>
               <span>
@@ -325,10 +356,12 @@ function LedgerDone({
 
 function ChoiceButton({
   selected,
+  disabled = false,
   onClick,
   children,
 }: Readonly<{
   selected: boolean;
+  disabled?: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }>) {
@@ -336,8 +369,9 @@ function ChoiceButton({
     <button
       type="button"
       aria-pressed={selected}
+      disabled={disabled}
       onClick={onClick}
-      className={`min-h-14 px-5 rounded-xl border-2 text-lg font-bold transition-colors ${
+      className={`min-h-14 px-5 rounded-xl border-2 text-lg font-bold transition-colors disabled:cursor-not-allowed disabled:bg-gray-100 disabled:border-gray-200 disabled:text-gray-400 ${
         selected
           ? 'bg-blue-700 border-blue-700 text-white'
           : 'bg-white border-gray-300 text-gray-900 hover:border-blue-700'
@@ -425,9 +459,12 @@ function NameStep({
 
 function UnitStep({
   value,
+  vacantOnly = false,
   onChange,
 }: Readonly<{
   value: string;
+  /** 所有者のいないお部屋だけを選べるようにする（所有者の登録） */
+  vacantOnly?: boolean;
   onChange: (unit: OfficeUnit) => void;
 }>) {
   const [units, setUnits] = useState<OfficeUnit[] | null>(null);
@@ -440,10 +477,14 @@ function UnitStep({
       .catch(() => setLoadError(true));
   }, []);
 
-  const groups = useMemo(
+  const allGroups = useMemo(
     () => (units ? groupUnitsByBuilding(units) : []),
     [units]
   );
+  // 所有者の登録では、所有者のいないお部屋がある号棟だけを選べるようにする
+  const groups = vacantOnly
+    ? allGroups.filter((g) => g.units.some(isVacant))
+    : allGroups;
   const selectedUnit = units?.find((u) => u.name === value);
   const currentBuilding =
     building ?? selectedUnit?.building ?? groups[0]?.building ?? null;
@@ -499,22 +540,24 @@ function UnitStep({
               <ChoiceButton
                 key={unit.id}
                 selected={unit.name === value}
+                disabled={vacantOnly && !isVacant(unit)}
                 onClick={() => onChange(unit)}
               >
                 {unit.room}
               </ChoiceButton>
             ))}
           </div>
+          {vacantOnly && (
+            <p className="text-base text-gray-600">
+              所有している組合員がいるお部屋は、押せません（所有者が替わるときは「名義変更」を使います）
+            </p>
+          )}
         </div>
       )}
       {selectedUnit && (
         <p className="text-lg bg-blue-50 rounded-lg px-4 py-3">
           {selectedUnit.building}号棟 {selectedUnit.room}号室 ・ いまの組合員:{' '}
-          <span className="font-bold">
-            {selectedUnit.owner && !selectedUnit.ownerConflict
-              ? ownerName(selectedUnit)
-              : '（確かめられません）'}
-          </span>
+          <span className="font-bold">{currentOwnerLabel(selectedUnit)}</span>
         </p>
       )}
     </div>
