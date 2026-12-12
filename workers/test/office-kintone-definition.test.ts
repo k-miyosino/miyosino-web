@@ -124,7 +124,12 @@ describe('台帳の更新記録アプリの定義', () => {
   });
 
   it('ドロップダウンの選択肢が Worker と同じ（順番も）', () => {
-    expect(optionsOf('type')).toEqual([...LEDGER_TYPES, ...RECORD_TYPES]);
+    // 「所有者の登録」はあとから足したので、kintone にある選択肢の並びを変えないよう最後に置く
+    expect(optionsOf('type')).toEqual([
+      ...LEDGER_TYPES.filter((t) => t !== '所有者の登録'),
+      ...RECORD_TYPES,
+      '所有者の登録',
+    ]);
     expect(optionsOf('status')).toEqual([...LOG_STATUSES]);
   });
 

@@ -1,7 +1,7 @@
 import { OfficeLedgerInput, OfficeLedgerType } from '@/types/office';
 
 /**
- * 事務員が台帳を更新する入力（名義変更・氏名の変更）の手順と、入力の確認・送る内容づくり（OFFICE.md 0-5）。
+ * 事務員が台帳を更新する入力（名義変更・氏名の変更・所有者の登録）の手順と、入力の確認・送る内容づくり（OFFICE.md 0-5）。
  * 画面から切り離して、テストしやすくする。最後は office Worker の確認が正
  */
 
@@ -13,6 +13,8 @@ export interface LedgerDraft {
   propertyName: string;
   /** 今所有中の組合員の表示（画面に出すだけ。Worker が改めて調べる） */
   ownerDisplay: string;
+  /** 選んだお部屋に、所有中の組合員がいない（記録の重なりもない）か。所有者の登録で使う */
+  unitVacant: boolean;
   /** 姓と名に分けて入れる（ふつう）か、1 つの欄にまとめて入れる（外国籍の方・ミドルネームがあるなど）か */
   nameMode: 'split' | 'single';
   familyName: string;
@@ -39,7 +41,7 @@ export const STEP_TITLES: Record<LedgerStep, string> = {
  * 管理者から伝えられたログイン名を足したもの
  */
 export function stepsFor(type: OfficeLedgerType): LedgerStep[] {
-  if (type === '名義変更') {
+  if (type === '名義変更' || type === '所有者の登録') {
     return ['unit', 'newName', 'newLogin', 'dates', 'confirm'];
   }
   return ['unit', 'newName', 'confirm'];
@@ -50,6 +52,7 @@ export function emptyDraft(type: OfficeLedgerType): LedgerDraft {
     type,
     propertyName: '',
     ownerDisplay: '',
+    unitVacant: false,
     nameMode: 'split',
     familyName: '',
     givenName: '',
@@ -87,6 +90,13 @@ const LOGIN_PATTERN = /^[A-Za-z0-9._@-]{1,64}$/;
 
 function checkUnit(draft: LedgerDraft): string[] {
   if (!draft.propertyName) return ['お部屋を選んでください'];
+  if (draft.type === '所有者の登録') {
+    return draft.unitVacant
+      ? []
+      : [
+          'このお部屋には、いま所有している組合員がいます（または記録が重なっています）。所有者が替わるときは「名義変更」を使ってください',
+        ];
+  }
   if (!draft.ownerDisplay)
     return [
       'このお部屋には、いま所有している組合員が登録されていません。管理者に台帳の確認を頼んでください',
@@ -95,7 +105,7 @@ function checkUnit(draft: LedgerDraft): string[] {
 }
 
 function checkNewName(draft: LedgerDraft): string[] {
-  const who = draft.type === '名義変更' ? '新しい組合員' : '変更後';
+  const who = draft.type === '氏名の変更' ? '変更後' : '新しい組合員';
   if (draft.nameMode === 'single') {
     return normalizeName(draft.newName) ? [] : [`${who}の氏名を入れてください`];
   }
@@ -120,6 +130,11 @@ function checkNewLogin(draft: LedgerDraft): string[] {
 }
 
 function checkDates(draft: LedgerDraft): string[] {
+  if (draft.type === '所有者の登録') {
+    return DATE_PATTERN.test(draft.switchDate)
+      ? []
+      : ['所有を始める日を入れてください'];
+  }
   const errors: string[] = [];
   if (!DATE_PATTERN.test(draft.switchDate))
     errors.push('新しい組合員の負担となる日を入れてください');
@@ -154,6 +169,13 @@ export function toLedgerInput(
     newName: composedName(draft),
   };
   if (draft.type === '氏名の変更') return common;
+  if (draft.type === '所有者の登録') {
+    return {
+      ...common,
+      newLogin: draft.newLogin.trim(),
+      switchDate: draft.switchDate,
+    };
+  }
   return {
     ...common,
     newLogin: draft.newLogin.trim(),
@@ -172,4 +194,17 @@ export function formatJapaneseDate(value: string): string {
 /** 二重の登録を防ぐ送信キー（入力を始めるたびに 1 つ作り、送り直しても変えない） */
 export function newSubmitKey(): string {
   return crypto.randomUUID();
+}
+
+/** 所有者の登録のカードを押せない理由（押せるなら null） */
+export function registerDisabledReason(
+  vacantCount: number | null
+): string | null {
+  if (vacantCount === null) {
+    return '住戸の一覧を読み込めていないので、いまは選べません';
+  }
+  if (vacantCount === 0) {
+    return 'すべてのお部屋に所有している組合員がいるので、登録するお部屋はありません。所有者が替わるときは「名義変更」を使います';
+  }
+  return null;
 }
