@@ -80,6 +80,8 @@ export interface KohoNotice {
   status: 'skipped' | 'pending' | 'sending' | 'sent' | 'failed';
   recipients: number | null;
   error: string | null;
+  /** LINE に載せる画像の枚数（段階 2。前の Worker は返さない） */
+  imageCount?: number;
   postedBy: string;
   createdAt: string;
   sentAt: string | null;

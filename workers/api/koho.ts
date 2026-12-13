@@ -10,6 +10,8 @@
  * - POST /koho/requests  依頼する（月の上限まで。D1 に記録し、GitHub の repository_dispatch で Action に渡す）
  * - /koho/announcements…・/koho/line/test  お知らせを出す（kintone に登録し、LINE でも知らせる。LINE.md。_koho-announcements.ts）
  *
+ * ログインなしで答えるのは、LINE が画像を読みに来る GET /line/images/:id.jpg だけ（LINE.md 7 章）
+ *
  * リンク集は kintone・microCMS には問い合わせない（リンクを作って返すだけ）。
  * D1: KOHO_DB（miyosino-koho）。GitHub: KOHO_GITHUB_TOKEN（このリポジトリだけの fine-grained トークン）
  * お知らせ: KINTONE_ANNOUNCEMENTS_WRITE_TOKEN（アプリ 53 の閲覧・追加）、LINE_CHANNEL_ACCESS_TOKEN、LINE_TEST_USER_IDS
@@ -39,6 +41,7 @@ import {
 import {
   AnnouncementsConfig,
   handleCreate,
+  handleLineImage,
   handleList,
   handlePreview,
   handleSendLine,
@@ -63,9 +66,11 @@ interface Env extends KohoCatalogEnv {
   LINE_TEST_USER_IDS?: string;
   /** LINE のリンクに使うホームページの URL（wrangler.koho.toml の vars） */
   LINE_SITE_URL?: string;
+  /** LINE に載せる画像の置き場所（KV miyosino-line-images。段階 2） */
+  LINE_IMAGES?: KVNamespace;
 }
 
-function announcementsConfig(env: Env): AnnouncementsConfig | null {
+function announcementsConfig(env: Env, request: Request): AnnouncementsConfig | null {
   if (!env.KOHO_DB || !env.KINTONE_ANNOUNCEMENTS_WRITE_TOKEN || !env.LINE_SITE_URL?.startsWith('https://')) {
     return null;
   }
@@ -76,6 +81,8 @@ function announcementsConfig(env: Env): AnnouncementsConfig | null {
     lineToken: env.LINE_CHANNEL_ACCESS_TOKEN || undefined,
     lineTestUserIds: env.LINE_TEST_USER_IDS,
     siteUrl: env.LINE_SITE_URL,
+    images: env.LINE_IMAGES,
+    workerOrigin: new URL(request.url).origin,
   };
 }
 
@@ -94,7 +101,7 @@ function routeAnnouncements(
     path === '/koho/line/test' ||
     sendLine !== null;
   if (!known) return null;
-  const config = announcementsConfig(env);
+  const config = announcementsConfig(env, request);
   if (!config) {
     console.error('[Koho] KOHO_DB, KINTONE_ANNOUNCEMENTS_WRITE_TOKEN or LINE_SITE_URL is not set');
     return Promise.resolve(jsonResponse({ error: 'not_configured' }, 503, origin));
@@ -275,6 +282,10 @@ export default {
 
     if (request.method === 'OPTIONS') {
       return new Response(null, { headers: corsHeaders(origin, METHODS) });
+    }
+    // LINE が画像を読みに来る（ログインなし）。チェックした画像しか置いていない
+    if (path === '/line' || path.startsWith('/line/')) {
+      return handleLineImage(request, env.LINE_IMAGES, path);
     }
     if (!env.JWT_SECRET || !env.KINTONE_DOMAIN) {
       console.error('[Koho] Required environment variables are not set');
