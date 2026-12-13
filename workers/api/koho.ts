@@ -5,7 +5,7 @@
  * 設計と設定の手順は KOHO.md。
  *
  * エンドポイント（すべて Authorization: Bearer <JWT> が必要）:
- * - GET  /koho/links     リンク集（kintone のアプリ・microCMS・「ここで直す」の早見表）
+ * - GET  /koho/links     リンク集（kintone のアプリ・microCMS）
  * - GET  /koho/requests  「言葉で頼む」の依頼と状態、今月の件数（段階 2）
  * - POST /koho/requests  依頼する（月の上限まで。D1 に記録し、GitHub の repository_dispatch で Action に渡す）
  * - /koho/announcements…・/koho/line/test  お知らせを出す（kintone に登録し、LINE でも知らせる。LINE.md。_koho-announcements.ts）
@@ -33,7 +33,6 @@ import {
   toView,
 } from './_koho-requests';
 import {
-  KOHO_GUIDE,
   KohoCatalogEnv,
   buildKintoneApps,
   buildMicrocms,
@@ -303,7 +302,6 @@ export default {
           me: { code: auth.sub, name: auth.name },
           kintone: buildKintoneApps(env),
           microcms: buildMicrocms(env),
-          guide: KOHO_GUIDE,
         },
         200,
         origin
