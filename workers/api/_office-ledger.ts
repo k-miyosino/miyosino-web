@@ -36,6 +36,7 @@ export interface LedgerMember {
   display: Field<string>;
   status: Field<string>;
   user: Field<{ code: string; name: string }[]>;
+  full_name?: Field<string>; // 氏名（姓と名を半角の空白でつなぐ）
 }
 
 /** M_組合員駐車場契約（使うフィールドだけ） */
@@ -337,7 +338,7 @@ function reusableOwnership(ctx: LedgerContext, reused: LedgerMember | undefined)
  * あわせて、取り消しに使う記録（before・after）と、確認の画面に出す組合員の 1 行を返す
  */
 function startOwnership(
-  input: { propertyName: string; newLogin: string; switchDate: string },
+  input: { propertyName: string; newName: string; newLogin: string; switchDate: string },
   apps: LedgerApps,
   newDisplay: string,
   status: string,
@@ -346,9 +347,14 @@ function startOwnership(
 ) {
   const requests = [
     reused
-      ? put(apps.member, reused.$id.value, reused.$revision.value, { display: value(newDisplay), status: value('有効') })
+      ? put(apps.member, reused.$id.value, reused.$revision.value, {
+          display: value(newDisplay),
+          full_name: value(input.newName),
+          status: value('有効'),
+        })
       : post(apps.member, {
           display: value(newDisplay),
+          full_name: value(input.newName),
           user: { value: [{ code: input.newLogin }] },
           status: value('有効'),
         }),
@@ -369,7 +375,12 @@ function startOwnership(
   // 使い直した組合員・所有状況の、使い直す前の状態（取り消したら、この状態に戻す）
   const before = {
     ...(reused && {
-      reusedMember: { id: reused.$id.value, display: reused.display.value, status: reused.status.value },
+      reusedMember: {
+        id: reused.$id.value,
+        display: reused.display.value,
+        fullName: reused.full_name?.value ?? '',
+        status: reused.status.value,
+      },
     }),
     ...(reusedOwnership && {
       reusedOwnership: {
@@ -629,7 +640,10 @@ export function planRename(
   const ownerships = ctx.memberOwnerships;
   const parkings = apps.parking ? ctx.memberParkings : [];
   const requests = [
-    put(apps.member, member.$id.value, member.$revision.value, { display: value(newDisplay) }),
+    put(apps.member, member.$id.value, member.$revision.value, {
+      display: value(newDisplay),
+      full_name: value(input.newName),
+    }),
     ...ownerships.map((o) => put(apps.ownership, o.$id.value, o.$revision.value, { member: value(newDisplay) })),
     ...parkings.map((p) =>
       put(apps.parking as string, p.$id.value, p.$revision.value, { member: value(newDisplay) })
@@ -639,7 +653,7 @@ export function planRename(
     return { ok: false, errors: ['書き換える記録が多すぎて、まとめて更新できません。管理者に頼んでください'] };
   }
   const before = {
-    member: { id: member.$id.value, display: oldDisplay },
+    member: { id: member.$id.value, display: oldDisplay, fullName: member.full_name?.value ?? '' },
     ownerships: ownerships.map((o) => o.$id.value),
     parkings: parkings.map((p) => p.$id.value),
   };
@@ -797,7 +811,9 @@ function undoStartOwnership(
   apps: LedgerApps,
   logId: string
 ): BulkRequest[] | null {
-  const reusedMember = before.reusedMember as { id: string; display: string; status: string } | undefined;
+  const reusedMember = before.reusedMember as
+    | { id: string; display: string; fullName?: string; status: string }
+    | undefined;
   const reusedOwnership = before.reusedOwnership as
     | { id: string; member: string; start_date: string; end_date: string; status: string }
     | undefined;
@@ -810,6 +826,8 @@ function undoStartOwnership(
     put(apps.member, ids.member, null, {
       status: value(reusedMember?.status ?? '無効'),
       display: value(canceledDisplay),
+      // 使い直した組合員は、前の氏名に戻す（氏名を記録していない古い記録では触らない）
+      ...(reusedMember?.fullName !== undefined && { full_name: value(reusedMember.fullName) }),
     }),
     reusedOwnership
       ? put(apps.ownership, ids.ownership, null, {
@@ -862,7 +880,7 @@ export function planCancel(
     return { ok: true, value: [...undoneOld, ...undone, closeLog] };
   }
 
-  const member = before.member as { id: string; display: string } | undefined;
+  const member = before.member as { id: string; display: string; fullName?: string } | undefined;
   const ownerships = (before.ownerships as string[] | undefined) ?? [];
   const parkings = (before.parkings as string[] | undefined) ?? [];
   if (!member) {
@@ -874,7 +892,11 @@ export function planCancel(
   return {
     ok: true,
     value: [
-      put(apps.member, member.id, null, { display: value(member.display) }),
+      put(apps.member, member.id, null, {
+        display: value(member.display),
+        // 氏名を記録していない古い記録では、氏名には触らない
+        ...(member.fullName !== undefined && { full_name: value(member.fullName) }),
+      }),
       ...ownerships.map((id) => put(apps.ownership, id, null, { member: value(member.display) })),
       ...parkings.map((id) => put(apps.parking as string, id, null, { member: value(member.display) })),
       closeLog,

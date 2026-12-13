@@ -53,6 +53,7 @@ function context(overrides: Partial<LedgerContext> = {}): LedgerContext {
       display: { value: '01-101山田' },
       status: { value: '有効' },
       user: owner.user,
+      full_name: { value: '山田 太郎' },
     },
     memberOwnerships: [owner],
     memberParkings: [],
@@ -68,6 +69,7 @@ function canceledMember(overrides: Record<string, unknown> = {}) {
     display: { value: '01-101佐藤次朗（取り消し 9）' },
     status: { value: '無効' },
     user: { value: [{ code: '01101sato', name: '佐藤' }] },
+    full_name: { value: '佐藤次朗' },
     ...overrides,
   } as LedgerContext['member'] & object;
 }
@@ -134,6 +136,7 @@ describe('planTransfer（名義変更）', () => {
       app: '96',
       record: {
         display: { value: '01-101佐藤次郎' },
+        full_name: { value: '佐藤次郎' },
         user: { value: [{ code: '01101sato' }] },
         status: { value: '有効' },
       },
@@ -219,13 +222,14 @@ describe('planTransfer（名義変更）', () => {
         app: '96',
         id: '300',
         revision: '7',
-        record: { display: { value: '01-101佐藤次郎' }, status: { value: '有効' } },
+        record: { display: { value: '01-101佐藤次郎' }, full_name: { value: '佐藤次郎' }, status: { value: '有効' } },
       },
     });
     expect(planned.value.requests[3].payload.record).toMatchObject({ member: { value: '01-101佐藤次郎' } });
     expect(JSON.parse(planned.value.logRecord.before.value).reusedMember).toEqual({
       id: '300',
       display: '01-101佐藤次朗（取り消し 9）',
+      fullName: '佐藤次朗',
       status: '無効',
     });
     expect(JSON.parse(planned.value.logRecord.after.value).ids).toEqual({ member: '300' });
@@ -289,7 +293,10 @@ describe('planTransfer（名義変更）', () => {
     const cancel = planCancel(log, apps, TODAY, 'x', 'now');
     if (!cancel.ok) throw new Error(cancel.errors.join(' / '));
     expect(cancel.value.slice(2, 4).map((r) => [r.payload.id, r.payload.record])).toEqual([
-      ['300', { status: { value: '無効' }, display: { value: '01-101佐藤次朗（取り消し 9）' } }],
+      [
+        '300',
+        { status: { value: '無効' }, display: { value: '01-101佐藤次朗（取り消し 9）' }, full_name: { value: '佐藤次朗' } },
+      ],
       [
         '400',
         {
@@ -338,12 +345,12 @@ describe('planRename（氏名の変更）', () => {
     const planned = planRename(rename, context({ memberParkings: [parking] }), apps, 'x', 'y');
     if (!planned.ok) throw new Error(planned.errors.join(' / '));
     expect(planned.value.requests.map((r) => [r.payload.app, r.payload.id, r.payload.record])).toEqual([
-      ['96', '5', { display: { value: '01-101山田花子' } }],
+      ['96', '5', { display: { value: '01-101山田花子' }, full_name: { value: '山田花子' } }],
       ['44', '10', { member: { value: '01-101山田花子' } }],
       ['50', '70', { member: { value: '01-101山田花子' } }],
     ]);
     expect(JSON.parse(planned.value.logRecord.before.value)).toEqual({
-      member: { id: '5', display: '01-101山田' },
+      member: { id: '5', display: '01-101山田', fullName: '山田 太郎' },
       ownerships: ['10'],
       parkings: ['70'],
     });
@@ -368,7 +375,10 @@ describe('planRename（氏名の変更）', () => {
       'y'
     );
     if (!planned.ok) throw new Error(planned.errors.join(' / '));
-    expect(recordOf(planned.value.requests[0])).toEqual({ display: { value: '01-101山田花子(2)' } });
+    expect(recordOf(planned.value.requests[0])).toEqual({
+      display: { value: '01-101山田花子(2)' },
+      full_name: { value: '山田花子' },
+    });
     expect(planned.value.warnings[0]).toContain('01-101山田花子(2)');
   });
 });
@@ -440,7 +450,11 @@ describe('planCancel（その日の取り消し）', () => {
     const cancel = planCancel(log, apps, TODAY, 'x', 'now');
     if (!cancel.ok) throw new Error(cancel.errors.join(' / '));
     expect(cancel.value.slice(2, 4).map((r) => [r.payload.app, r.payload.id, r.payload.record])).toEqual([
-      ['96', '300', { status: { value: '無効' }, display: { value: '01-101佐藤次朗（取り消し 9）' } }],
+      [
+        '96',
+        '300',
+        { status: { value: '無効' }, display: { value: '01-101佐藤次朗（取り消し 9）' }, full_name: { value: '佐藤次朗' } },
+      ],
       ['44', '410', { member: { value: '01-101佐藤次朗（取り消し 9）' }, end_date: { value: '2026-11-30' }, status: { value: '所有前' } }],
     ]);
   });
@@ -452,7 +466,7 @@ describe('planCancel（その日の取り消し）', () => {
     const cancel = planCancel(log, apps, TODAY, 'y', 'now');
     if (!cancel.ok) throw new Error(cancel.errors.join(' / '));
     expect(cancel.value.map((r) => [r.payload.id, r.payload.record])).toEqual([
-      ['5', { display: { value: '01-101山田' } }],
+      ['5', { display: { value: '01-101山田' }, full_name: { value: '山田 太郎' } }],
       ['10', { member: { value: '01-101山田' } }],
       ['8', { status: { value: '取り消し' }, canceled_by: { value: 'y' }, canceled_at: { value: 'now' } }],
     ]);
@@ -869,5 +883,18 @@ describe('POST /office/ledger（所有者の登録）', () => {
     const saved = calls.find((c) => c.init?.method === 'PUT');
     const after = JSON.parse(JSON.parse(String(saved?.init?.body)).record.after.value);
     expect(after.ids).toEqual({ member: '100', ownership: '101' });
+  });
+});
+
+describe('氏名（full_name）を記録していない古い記録の取り消し', () => {
+  it('氏名の変更の記録に fullName がなければ、氏名には触らない', () => {
+    const planned = planRename(rename, context(), apps, 'x', '2026-11-28T01:00:00.000Z');
+    if (!planned.ok) throw new Error('not ok');
+    const before = JSON.parse(planned.value.logRecord.before.value);
+    delete before.member.fullName;
+    const log = { $id: { value: '8' }, ...planned.value.logRecord, before: { value: JSON.stringify(before) } };
+    const cancel = planCancel(log, apps, TODAY, 'y', 'now');
+    if (!cancel.ok) throw new Error(cancel.errors.join(' / '));
+    expect(cancel.value[0].payload.record).toEqual({ display: { value: '01-101山田' } });
   });
 });
