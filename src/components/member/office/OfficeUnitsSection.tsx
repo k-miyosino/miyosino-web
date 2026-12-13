@@ -162,6 +162,11 @@ export default function OfficeUnitsSection({
                       （所有中の組合員なし）
                     </span>
                   )}
+                  {unit.owner?.memberMissing && (
+                    <span className="ml-2 text-base text-red-800">
+                      ※ 台帳の「組合員」が空です
+                    </span>
+                  )}
                   {unit.ownerConflict && (
                     <span className="ml-2 text-base text-red-800">
                       ※ 記録が重なっています

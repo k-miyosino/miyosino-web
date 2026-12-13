@@ -33,9 +33,18 @@ export function memberName(display: string, propertyName: string): string {
   return display.slice(propertyName.length).trimStart() || display;
 }
 
+/** 名前の表示。M_組合員の氏名（full_name）があればそれを、なければ表示から物件名を除いたもの */
+export function personName(
+  display: string,
+  propertyName: string,
+  fullName?: string
+): string {
+  return fullName?.trim() || memberName(display, propertyName);
+}
+
 /** 住戸の、いま所有している組合員の名前 */
 export function ownerName(unit: OfficeUnit): string {
-  return memberName(unit.owner?.display ?? '', unit.name);
+  return personName(unit.owner?.display ?? '', unit.name, unit.owner?.fullName);
 }
 
 /** 期間の表示（「2020-04-01 〜 2026-03-31」。終了日が空なら「2020-04-01 〜」、取り消した記録は「（取り消したもの）」） */
@@ -106,9 +115,9 @@ function normalize(text: string): string {
     .toLowerCase();
 }
 
-/** 駐車場の契約を、号棟・部屋・契約者の氏名で絞る */
+/** 駐車場の契約を、号棟・部屋・契約者の氏名（M_組合員の氏名と、表示の名前のどちらか）で絞る */
 export function searchParkings<
-  T extends { propertyName: string; member: string },
+  T extends { propertyName: string; member: string; fullName?: string },
 >(parkings: T[], query: ParkingQuery): T[] {
   const building = normalize(query.building);
   const room = normalize(query.room);
@@ -117,7 +126,11 @@ export function searchParkings<
     const unit = splitPropertyName(p.propertyName);
     if (building && unit.building !== String(Number(building))) return false;
     if (room && !unit.room.startsWith(room)) return false;
-    if (name && !normalize(memberName(p.member, p.propertyName)).includes(name))
+    if (
+      name &&
+      !normalize(memberName(p.member, p.propertyName)).includes(name) &&
+      !normalize(p.fullName ?? '').includes(name)
+    )
       return false;
     return true;
   });
@@ -134,3 +147,20 @@ export function parkingBuildings(
   );
   return [...set].sort((a, b) => Number(a) - Number(b));
 }
+
+/**
+ * 組合員の表示（「03-104則村」）を「3号棟 104号室 則村」の形にする。氏名（full_name）があれば名前はそれを使う。
+ * 物件名が先頭になければ氏名か表示のまま。空なら空
+ */
+export function memberLabel(display: string, fullName?: string): string {
+  const property = /^(\d{2}-\d{3,4})(?!\d)/.exec(display)?.[1];
+  if (!property) return fullName?.trim() || display.trim();
+  const { building, room } = splitPropertyName(property);
+  const shown = memberName(display, property);
+  const name = fullName?.trim() || (shown === display ? '' : shown);
+  return `${building}号棟 ${room}号室 ${name}`.trim();
+}
+
+/** 所有状況の「組合員」が空で、ログイン名から補ったことを知らせることば */
+export const MISSING_MEMBER_NOTE =
+  '台帳の所有の記録で「組合員」が空です（ログイン名から名前を出しています）。kintone で組合員を選び直してください';

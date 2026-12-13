@@ -32,8 +32,12 @@ import {
   PropertyDetailRecord,
   PropertyRecord,
   buildParkings,
+  MemberIndex,
+  MemberRecord,
   buildUnitDetail,
   buildUnits,
+  emptyMemberIndex,
+  indexMembers,
   todayJst,
 } from './_office';
 import {
@@ -259,7 +263,28 @@ async function handleUnits(env: Env, origin?: string): Promise<Response> {
     ]),
   ]);
   const date = todayJst();
-  return jsonResponse({ date, units: buildUnits(properties, ownerships, date) }, 200, origin);
+  const members = await fetchMemberIndex(env);
+  return jsonResponse({ date, units: buildUnits(properties, ownerships, date, members) }, 200, origin);
+}
+
+/**
+ * M_組合員の表示・ログイン名・氏名（full_name）を読む。名前の表示と、所有状況の「組合員」が空のときの補いに使う。
+ * M_組合員のアプリを設定していないとき・読めないときは使わない（台帳の表示のまま出す）
+ */
+async function fetchMemberIndex(env: Env): Promise<MemberIndex> {
+  if (!env.KINTONE_APP_ID_MEMBER) return emptyMemberIndex();
+  try {
+    const members = await fetchAllRecords<MemberRecord>(env, env.KINTONE_APP_ID_MEMBER, [
+      'display',
+      'user',
+      'status',
+      'full_name',
+    ]);
+    return indexMembers(members);
+  } catch (error) {
+    console.error('M_組合員を読めませんでした', error);
+    return emptyMemberIndex();
+  }
 }
 
 const PROPERTY_NAME_PATTERN = /^\d{2}-\d{3,4}$/;
@@ -299,7 +324,8 @@ async function handleUnitDetail(env: Env, propertyName: string, origin?: string)
       `(member like "${propertyName}"${byUser})`
     );
   }
-  return jsonResponse(buildUnitDetail(property, ownerships, parkings, todayJst()), 200, origin);
+  const members = await fetchMemberIndex(env);
+  return jsonResponse(buildUnitDetail(property, ownerships, parkings, todayJst(), members), 200, origin);
 }
 
 /** 駐車場の契約の一覧。駐車場契約のアプリを設定していなければ available: false */
@@ -308,8 +334,11 @@ async function handleParking(env: Env, origin?: string): Promise<Response> {
   if (!env.KINTONE_APP_ID_PARKING) {
     return jsonResponse({ date, available: false, parkings: [] }, 200, origin);
   }
-  const records = await fetchAllRecords<ParkingRecord>(env, env.KINTONE_APP_ID_PARKING, PARKING_VIEW_FIELDS);
-  return jsonResponse({ date, available: true, parkings: buildParkings(records, date) }, 200, origin);
+  const [records, members] = await Promise.all([
+    fetchAllRecords<ParkingRecord>(env, env.KINTONE_APP_ID_PARKING, PARKING_VIEW_FIELDS),
+    fetchMemberIndex(env),
+  ]);
+  return jsonResponse({ date, available: true, parkings: buildParkings(records, date, members) }, 200, origin);
 }
 
 const OWNERSHIP_FIELDS = [
@@ -326,7 +355,7 @@ const OWNERSHIP_FIELDS = [
 ];
 
 /** 物件の今の台帳の状態を読む（物件名・ログイン名は parseLedgerInput が形を確かめたものだけをクエリに入れる） */
-const MEMBER_FIELDS = ['$id', '$revision', 'display', 'status', 'user'];
+const MEMBER_FIELDS = ['$id', '$revision', 'display', 'status', 'user', 'full_name'];
 
 async function loadContext(env: Env, apps: LedgerApps, input: LedgerInput): Promise<LedgerContext> {
   const { propertyName } = input;
