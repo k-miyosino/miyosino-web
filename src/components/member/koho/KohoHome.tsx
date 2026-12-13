@@ -7,6 +7,7 @@ import {
   fetchKohoLinks,
 } from '@/repositories/koho/kohoRepository';
 import { KohoGuideRow, KohoLinks } from '@/types/koho';
+import KohoAnnouncementSection from './KohoAnnouncementSection';
 import KohoRequestSection from './KohoRequestSection';
 
 const EDIT_IN_STYLE: Record<KohoGuideRow['editIn'], string> = {
@@ -54,6 +55,8 @@ export default function KohoHome() {
   return (
     <div className="flex flex-col gap-10 text-gray-900">
       <p className="text-lg text-gray-600">{links.me.name} さん（広報委員）</p>
+
+      <KohoAnnouncementSection />
 
       <section className="flex flex-col gap-4" aria-labelledby="koho-guide">
         <div className="flex flex-col gap-1">

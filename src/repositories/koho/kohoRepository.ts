@@ -1,4 +1,10 @@
-import { KohoLinks, KohoRequests } from '@/types/koho';
+import {
+  KohoAnnouncementInput,
+  KohoAnnouncementPreview,
+  KohoLinks,
+  KohoNotice,
+  KohoRequests,
+} from '@/types/koho';
 import { getToken } from '@/shared/utils/auth';
 
 const KOHO_API_ENDPOINT =
@@ -99,4 +105,90 @@ export async function createKohoRequest(input: {
     throw new Error(`送れませんでした（${response.status}）`);
   }
   return (await response.json()) as { id: number };
+}
+
+// ---- お知らせを出す（LINE.md） ----
+
+/** 断られたとき（入力の誤り・通数が足りない・kintone や LINE の失敗）に、画面に出す文を取り出して投げる */
+async function throwWithMessages(
+  response: Response,
+  fallback: string
+): Promise<never> {
+  const data = (await response.json().catch(() => ({}))) as {
+    messages?: unknown;
+  };
+  const messages = Array.isArray(data.messages)
+    ? data.messages.filter((m): m is string => typeof m === 'string')
+    : [];
+  throw new KohoRequestError(messages.length > 0 ? messages : [fallback]);
+}
+
+export async function previewAnnouncement(
+  input: KohoAnnouncementInput
+): Promise<KohoAnnouncementPreview> {
+  const response = await requestKoho('/koho/announcements/preview', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) await throwWithMessages(response, '確かめられませんでした');
+  return (await response.json()) as KohoAnnouncementPreview;
+}
+
+/** kintone に登録し、notifyLine なら LINE でも知らせる。添付があるので multipart で送る */
+export async function createAnnouncement(
+  input: KohoAnnouncementInput,
+  files: File[]
+): Promise<{ recordId: string; notice: KohoNotice }> {
+  const token = getToken();
+  if (!token) {
+    throw new Error('認証トークンがありません');
+  }
+  const form = new FormData();
+  form.append('title', input.title);
+  form.append('body', input.body);
+  form.append('importance', input.importance);
+  form.append('notifyLine', input.notifyLine ? 'true' : 'false');
+  for (const file of files) form.append('files', file, file.name);
+  const response = await fetch(`${KOHO_API_ENDPOINT}/koho/announcements`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+    cache: 'no-store',
+  });
+  if (response.status === 403) throw new KohoForbiddenError();
+  if (response.status === 503) throw new KohoNotConfiguredError();
+  if (!response.ok) await throwWithMessages(response, '送れませんでした');
+  return (await response.json()) as { recordId: string; notice: KohoNotice };
+}
+
+export async function fetchAnnouncementNotices(): Promise<KohoNotice[]> {
+  const response = await requestKoho('/koho/announcements');
+  if (!response.ok) {
+    throw new Error(`読み込みに失敗しました（${response.status}）`);
+  }
+  return ((await response.json()) as { notices: KohoNotice[] }).notices;
+}
+
+/** LINE だけ送る・送り直す */
+export async function sendNoticeLine(id: number): Promise<KohoNotice> {
+  const response = await requestKoho(`/koho/announcements/${id}/line`, {
+    method: 'POST',
+    body: '{}',
+  });
+  if (!response.ok)
+    await throwWithMessages(response, 'LINE で送れませんでした');
+  return ((await response.json()) as { notice: KohoNotice }).notice;
+}
+
+/** 運営の LINE にだけ送る */
+export async function testSendLine(
+  input: KohoAnnouncementInput
+): Promise<{ sentTo: number }> {
+  const response = await requestKoho('/koho/line/test', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  if (!response.ok)
+    await throwWithMessages(response, 'テスト送信できませんでした');
+  return (await response.json()) as { sentTo: number };
 }

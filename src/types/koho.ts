@@ -49,3 +49,46 @@ export interface KohoRequests {
   pages: { key: string; name: string }[];
   requests: KohoRequest[];
 }
+
+/** LINE の状態（workers/api/_koho-line.ts の LineStatus と合わせる） */
+export interface KohoLineStatus {
+  /** LINE のトークンが設定されているか */
+  configured: boolean;
+  /** 届く友だちのおおよその数（分からなければ null） */
+  recipients: number | null;
+  /** 今月の残りの通数（上限がなければ null） */
+  remaining: number | null;
+  /** 残りの通数が足りず、送れない */
+  blocked: boolean;
+}
+
+/** 確認画面に出すもの（POST /koho/announcements/preview） */
+export interface KohoAnnouncementPreview {
+  /** LINE に届く文面（Worker が作る。送る文面と同じ） */
+  lineText: string;
+  /** LINE の状態を確かめられなかったときは null */
+  line: KohoLineStatus | null;
+}
+
+/** 広報ページから出したお知らせと、LINE で送ったかどうか（_koho-line.ts の NoticeView と合わせる） */
+export interface KohoNotice {
+  id: number;
+  recordId: string;
+  title: string;
+  importance: string;
+  /** skipped（送らない）／pending／sending（送れたか分からない）／sent／failed */
+  status: 'skipped' | 'pending' | 'sending' | 'sent' | 'failed';
+  recipients: number | null;
+  error: string | null;
+  postedBy: string;
+  createdAt: string;
+  sentAt: string | null;
+  sentBy: string | null;
+}
+
+export interface KohoAnnouncementInput {
+  title: string;
+  body: string;
+  importance: string;
+  notifyLine: boolean;
+}
