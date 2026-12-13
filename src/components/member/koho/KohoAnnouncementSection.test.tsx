@@ -33,11 +33,19 @@ vi.mock('@/repositories/koho/kohoRepository', () => {
     KohoRequestError,
     fetchAnnouncementNotices: () => listMock(),
     previewAnnouncement: (input: unknown) => previewMock(input),
-    createAnnouncement: (input: unknown, files: unknown) =>
-      createMock(input, files),
+    createAnnouncement: (input: unknown, files: unknown, images: unknown) =>
+      createMock(input, files, images),
     sendNoticeLine: (id: number) => sendLineMock(id),
-    testSendLine: (input: unknown) => testSendMock(input),
+    testSendLine: (input: unknown, images: unknown) =>
+      testSendMock(input, images),
   };
+});
+
+// 画像を縮める処理（canvas）は jsdom では動かないので差し替える。LINE に載せられるかの判定は本物を使う
+const resizeMock = vi.fn();
+vi.mock('./lineImage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./lineImage')>();
+  return { ...actual, resizeForLine: (file: File) => resizeMock(file) };
 });
 
 import KohoAnnouncementSection, {
@@ -78,6 +86,13 @@ const notice = (overrides: Partial<KohoNotice> = {}): KohoNotice => ({
 });
 
 beforeEach(() => {
+  resizeMock.mockImplementation(async (file: File) => ({
+    name: file.name,
+    original: new Blob(['original']),
+    preview: new Blob(['preview']),
+  }));
+  URL.createObjectURL = vi.fn(() => 'blob:preview');
+  URL.revokeObjectURL = vi.fn();
   listMock.mockResolvedValue([]);
   previewMock.mockResolvedValue(preview());
   createMock.mockResolvedValue({
@@ -176,6 +191,11 @@ describe('確かめの関数', () => {
     expect(noticeStatusLabel(notice({ status: 'sent', recipients: 30 }))).toBe(
       'LINE で送った（約 30 人）'
     );
+    expect(
+      noticeStatusLabel(
+        notice({ status: 'sent', recipients: 30, imageCount: 2 })
+      )
+    ).toBe('LINE で送った（約 30 人・画像 2 枚）');
     expect(sendButtonLabel(notice({ status: 'skipped' }))).toBe(
       'LINE で知らせる'
     );
@@ -240,6 +260,82 @@ describe('添付', () => {
     expect(formatSize(2048)).toBe('2 KB');
     expect(formatSize(100)).toBe('1 KB');
     expect(formatSize(3.5 * 1024 * 1024)).toBe('3.5 MB');
+  });
+});
+
+describe('LINE に載せる画像', () => {
+  const pick = (...names: string[]) =>
+    fireEvent.change(screen.getByLabelText(/^添付/), {
+      target: { files: names.map((n) => new File(['x'], n)) },
+    });
+  const imageBox = (name: string) =>
+    screen.queryByRole('checkbox', {
+      name: `${name} を LINE にも載せる`,
+    }) as HTMLInputElement | null;
+
+  it('「LINE にも載せる」は、LINE で知らせるときの JPG・PNG にだけ出る', async () => {
+    await fillForm('必須');
+    pick('チラシ.jpg', '地図.PNG', '議事録.pdf');
+    expect(imageBox('チラシ.jpg')).toBeTruthy();
+    expect(imageBox('地図.PNG')).toBeTruthy();
+    expect(imageBox('議事録.pdf')).toBeNull();
+    fireEvent.click(checkbox());
+    expect(imageBox('チラシ.jpg')).toBeNull();
+  });
+
+  it('4 枚まで。4 枚選ぶと、残りは選べない', async () => {
+    await fillForm('必須');
+    pick('1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg');
+    ['1', '2', '3', '4'].forEach((n) => fireEvent.click(imageBox(`${n}.jpg`)!));
+    expect(imageBox('5.jpg')!.disabled).toBe(true);
+    fireEvent.click(imageBox('1.jpg')!);
+    expect(imageBox('5.jpg')!.disabled).toBe(false);
+  });
+
+  it('確認画面に画像を出し、出すときとテスト送信で、縮めた画像を渡す（チェックしたものだけ）', async () => {
+    await fillForm('必須');
+    pick('チラシ.jpg', '地図.png', '議事録.pdf');
+    fireEvent.click(imageBox('チラシ.jpg')!);
+    fireEvent.click(screen.getByRole('button', { name: '確認へ →' }));
+    expect(
+      await screen.findByAltText('LINE に載せる画像: チラシ.jpg')
+    ).toBeTruthy();
+    expect(screen.queryByAltText('LINE に載せる画像: 地図.png')).toBeNull();
+    expect(resizeMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: '運営の LINE にだけテスト送信' })
+    );
+    await waitFor(() => expect(testSendMock).toHaveBeenCalled());
+    expect(testSendMock.mock.calls[0][1]).toHaveLength(1);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: '出して、LINE でも送る' })
+    );
+    await waitFor(() => expect(createMock).toHaveBeenCalled());
+    const [, files, images] = createMock.mock.calls[0] as [
+      unknown,
+      File[],
+      { name: string }[],
+    ];
+    expect(files.map((f) => f.name)).toEqual([
+      'チラシ.jpg',
+      '地図.png',
+      '議事録.pdf',
+    ]);
+    expect(images.map((i) => i.name)).toEqual(['チラシ.jpg']);
+  });
+
+  it('画像を作り直せなければ、確認画面に進まずに理由を出す', async () => {
+    resizeMock.mockRejectedValue(new Error('broken'));
+    await fillForm('必須');
+    pick('壊れた.jpg');
+    fireEvent.click(imageBox('壊れた.jpg')!);
+    fireEvent.click(screen.getByRole('button', { name: '確認へ →' }));
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      '壊れた.jpg'
+    );
+    expect(previewMock).not.toHaveBeenCalled();
   });
 });
 

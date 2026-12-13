@@ -11,6 +11,9 @@ import koho from '../api/koho';
 import {
   NoticeRow,
   bodyToHtml,
+  checkLineImages,
+  isJpeg,
+  lineMessages,
   classifyLineResponse,
   defaultNotifyLine,
   lineStatus,
@@ -37,6 +40,7 @@ function fakeNoticesDb(initial: Partial<NoticeRow>[] = []) {
     retry_key: `key-${i + 1}`,
     recipients: null,
     error: null,
+    image_ids: '[]',
     posted_by: 'u1',
     posted_by_name: '広報 花子',
     created_at: '2026-12-13 01:00:00',
@@ -57,7 +61,7 @@ function fakeNoticesDb(initial: Partial<NoticeRow>[] = []) {
         },
         async first() {
           if (sql.startsWith('INSERT INTO line_notices')) {
-            const [record_id, title, importance, status, retry_key, posted_by, posted_by_name] = params as string[];
+            const [record_id, title, importance, status, retry_key, posted_by, posted_by_name, image_ids] = params as string[];
             const row = {
               id: rows.length + 1,
               record_id,
@@ -67,6 +71,7 @@ function fakeNoticesDb(initial: Partial<NoticeRow>[] = []) {
               retry_key,
               recipients: null,
               error: null,
+              image_ids,
               posted_by,
               posted_by_name,
               created_at: now(),
@@ -111,6 +116,25 @@ function fakeNoticesDb(initial: Partial<NoticeRow>[] = []) {
     },
   };
   return { db: db as unknown as D1Database, rows };
+}
+
+/** KV の小さな代わり（put・get だけ）。期限も残して調べられるようにする */
+function fakeBucket(options: { putFails?: boolean } = {}) {
+  const objects = new Map<string, Uint8Array>();
+  const ttls = new Map<string, number | undefined>();
+  const store = {
+    async put(key: string, value: Uint8Array, opts?: { expirationTtl?: number }) {
+      if (options.putFails) throw new Error('KV down');
+      objects.set(key, value);
+      ttls.set(key, opts?.expirationTtl);
+    },
+    async get(key: string, type: string) {
+      if (type !== 'arrayBuffer') throw new Error(`想定していない type: ${type}`);
+      const value = objects.get(key);
+      return value ? value.slice().buffer : null;
+    },
+  };
+  return { bucket: store as unknown as KVNamespace, objects, ttls };
 }
 
 function makeEnv(db: D1Database, overrides: Record<string, unknown> = {}) {
@@ -161,11 +185,30 @@ async function token(overrides = {}) {
   return makeToken({ sub: 'u1', name: '広報 花子', koho: true, ...overrides });
 }
 
-async function postForm(fields: Record<string, string>, files: File[] = [], auth?: string): Promise<Request> {
+/** JPEG の先頭（FF D8 FF）を付けた、小さな偽の画像 */
+const jpeg = (name: string, size = 100) =>
+  new File([new Uint8Array([0xff, 0xd8, 0xff, ...new Array<number>(size).fill(1)])], name, { type: 'image/jpeg' });
+
+async function postForm(
+  fields: Record<string, string>,
+  files: File[] = [],
+  auth?: string,
+  lineImages: number | { originals: File[]; previews: File[] } = 0,
+  path = '/koho/announcements'
+): Promise<Request> {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
   for (const file of files) form.append('files', file);
-  return new Request(`${WORKER}/koho/announcements`, {
+  const images =
+    typeof lineImages === 'number'
+      ? {
+          originals: Array.from({ length: lineImages }, (_, i) => jpeg(`${i}.jpg`)),
+          previews: Array.from({ length: lineImages }, (_, i) => jpeg(`${i}-preview.jpg`)),
+        }
+      : lineImages;
+  for (const f of images.originals) form.append('lineImages', f);
+  for (const f of images.previews) form.append('linePreviews', f);
+  return new Request(`${WORKER}${path}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${auth ?? (await token())}` },
     body: form,
@@ -440,5 +483,149 @@ describe('確認画面・一覧・テスト送信', () => {
     const response = await koho.fetch(await postJson('/koho/line/test', input), makeEnv(db, { LINE_TEST_USER_IDS: '' }));
     expect(response.status).toBe(409);
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe('LINE に載せる画像（段階 2。LINE.md 7 章）', () => {
+  type Broadcast = { messages: { type: string; text?: string; originalContentUrl?: string; previewImageUrl?: string }[] };
+
+  it('画像の確かめ: JPEG だけ、4 枚まで、元とプレビューの数がそろっていること', () => {
+    const ok = { original: new Uint8Array([0xff, 0xd8, 0xff, 0]), preview: new Uint8Array([0xff, 0xd8, 0xff, 0]) };
+    const png = { ...ok, original: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) };
+    expect(isJpeg(ok.original)).toBe(true);
+    expect(checkLineImages([ok], 1)).toEqual([]);
+    expect(checkLineImages([png], 1)).toEqual(['LINE に載せる 1 枚目の画像が JPEG ではありません']);
+    expect(checkLineImages([ok, ok, ok, ok, ok], 5)).toContain('LINE に載せる画像は 4 枚までです');
+    expect(checkLineImages([ok], 0)).toContain('LINE に載せる画像の送り方が正しくありません');
+  });
+
+  it('吹き出しは文字 1 つ ＋ 画像。画像の URL はこの Worker の /line/images/…', () => {
+    const id = 'a'.repeat(32);
+    expect(lineMessages('本文', [id], `${WORKER}/`)).toEqual([
+      { type: 'text', text: '本文' },
+      {
+        type: 'image',
+        originalContentUrl: `${WORKER}/line/images/${id}.jpg`,
+        previewImageUrl: `${WORKER}/line/images/${id}-preview.jpg`,
+      },
+    ]);
+  });
+
+  it('チェックした画像を KV に置き、文字のあとに画像を付けて 1 度だけ送る。LINE はその URL から読める（ログインなし）', async () => {
+    const calls = fakeServices();
+    const { db, rows } = fakeNoticesDb();
+    const { bucket, objects, ttls } = fakeBucket();
+    const env = makeEnv(db, { LINE_IMAGES: bucket });
+    const response = await koho.fetch(await postForm({ ...input, notifyLine: 'true' }, [], undefined, 2), env);
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ notice: { status: 'sent', imageCount: 2 } });
+    expect(objects.size).toBe(4);
+    // 1 年で消える
+    expect([...ttls.values()]).toEqual(Array(4).fill(365 * 24 * 60 * 60));
+    const ids = JSON.parse(rows[0].image_ids) as string[];
+    expect(ids).toHaveLength(2);
+    ids.forEach((id) => expect(id).toMatch(/^[0-9a-f]{32}$/));
+
+    const broadcasts = sentTo(calls, '/v2/bot/message/broadcast');
+    expect(broadcasts).toHaveLength(1);
+    const { messages } = JSON.parse(String(broadcasts[0].init?.body)) as Broadcast;
+    expect(messages.map((m) => m.type)).toEqual(['text', 'image', 'image']);
+    expect(messages[1].originalContentUrl).toBe(`${WORKER}/line/images/${ids[0]}.jpg`);
+
+    // LINE が読みに来る（Authorization なし）
+    const image = await koho.fetch(new Request(`${WORKER}/line/images/${ids[0]}-preview.jpg`), env);
+    expect(image.status).toBe(200);
+    expect(image.headers.get('Content-Type')).toBe('image/jpeg');
+    expect(new Uint8Array(await image.arrayBuffer()).slice(0, 3)).toEqual(new Uint8Array([0xff, 0xd8, 0xff]));
+  });
+
+  it('画像の URL は、置いていない名前や形の違うものには 404（一覧も返さない）', async () => {
+    const { db } = fakeNoticesDb();
+    const { bucket } = fakeBucket();
+    const env = makeEnv(db, { LINE_IMAGES: bucket });
+    for (const path of [`/line/images/${'b'.repeat(32)}.jpg`, '/line/images/', '/line/images/../secret.jpg', '/line/images/abc.jpg']) {
+      expect((await koho.fetch(new Request(`${WORKER}${path}`), env)).status).toBe(404);
+    }
+  });
+
+  it('LINE で知らせないなら、画像があっても KV には置かない', async () => {
+    fakeServices();
+    const { db, rows } = fakeNoticesDb();
+    const { bucket, objects } = fakeBucket();
+    const response = await koho.fetch(
+      await postForm({ ...input, notifyLine: 'false' }, [], undefined, 2),
+      makeEnv(db, { LINE_IMAGES: bucket })
+    );
+    expect(response.status).toBe(201);
+    expect(objects.size).toBe(0);
+    expect(rows[0].image_ids).toBe('[]');
+  });
+
+  it('JPEG でない画像や 5 枚以上は 400 で、どこにも通信せず、KV にも置かない', async () => {
+    const calls = fakeServices();
+    const { db } = fakeNoticesDb();
+    const { bucket, objects } = fakeBucket();
+    const env = makeEnv(db, { LINE_IMAGES: bucket });
+    const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'a.png', { type: 'image/png' });
+    const bad = await koho.fetch(
+      await postForm({ ...input, notifyLine: 'true' }, [], undefined, { originals: [png], previews: [jpeg('p.jpg')] }),
+      env
+    );
+    expect(bad.status).toBe(400);
+    expect((await koho.fetch(await postForm({ ...input, notifyLine: 'true' }, [], undefined, 5), env)).status).toBe(400);
+    expect(calls).toHaveLength(0);
+    expect(objects.size).toBe(0);
+  });
+
+  it('KV がなければ、画像付きは kintone に登録する前に止める', async () => {
+    const calls = fakeServices();
+    const { db, rows } = fakeNoticesDb();
+    const response = await koho.fetch(await postForm({ ...input, notifyLine: 'true' }, [], undefined, 1), makeEnv(db));
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as { messages: string[] }).messages[0]).toContain('準備中');
+    expect(calls.some((c) => c.url.hostname === 'example.cybozu.com')).toBe(false);
+    expect(rows).toHaveLength(0);
+  });
+
+  it('KV に置けなければ 502 で、kintone にも LINE にも送らない', async () => {
+    const calls = fakeServices();
+    const { db, rows } = fakeNoticesDb();
+    const { bucket } = fakeBucket({ putFails: true });
+    const response = await koho.fetch(
+      await postForm({ ...input, notifyLine: 'true' }, [], undefined, 1),
+      makeEnv(db, { LINE_IMAGES: bucket })
+    );
+    expect(response.status).toBe(502);
+    // KV の 1 日の書き込みの上限を超えたときにも、どうすればよいかが分かる
+    expect(((await response.json()) as { messages: string[] }).messages[0]).toContain('1 日に置ける写真の数');
+    expect(calls.some((c) => c.url.hostname === 'example.cybozu.com')).toBe(false);
+    expect(sentTo(calls, '/v2/bot/message/broadcast')).toHaveLength(0);
+    expect(rows).toHaveLength(0);
+  });
+
+  it('送り直すときも、登録のときに選んだ画像を同じように付ける', async () => {
+    const id = 'c'.repeat(32);
+    const { db } = fakeNoticesDb([{ status: 'failed', image_ids: JSON.stringify([id]) }]);
+    const calls = fakeServices();
+    expect((await koho.fetch(await postJson('/koho/announcements/1/line'), makeEnv(db))).status).toBe(200);
+    const { messages } = JSON.parse(String(sentTo(calls, '/v2/bot/message/broadcast')[0].init?.body)) as Broadcast;
+    expect(messages[1]).toMatchObject({ type: 'image', previewImageUrl: `${WORKER}/line/images/${id}-preview.jpg` });
+  });
+
+  it('テスト送信も画像を付けられる（運営の LINE にだけ）', async () => {
+    const calls = fakeServices();
+    const { db } = fakeNoticesDb();
+    const { bucket, objects } = fakeBucket();
+    const response = await koho.fetch(
+      await postForm(input, [], undefined, 1, '/koho/line/test'),
+      makeEnv(db, { LINE_IMAGES: bucket })
+    );
+    expect(response.status).toBe(200);
+    expect(objects.size).toBe(2);
+    const body = JSON.parse(String(sentTo(calls, '/v2/bot/message/multicast')[0].init?.body)) as Broadcast & { to: string[] };
+    expect(body.to).toEqual([TEST_USER]);
+    expect(body.messages.map((m) => m.type)).toEqual(['text', 'image']);
+    expect(body.messages[0].text).toMatch(/^【テスト送信】/);
+    expect(sentTo(calls, '/v2/bot/message/broadcast')).toHaveLength(0);
   });
 });
