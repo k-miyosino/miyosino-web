@@ -5,6 +5,9 @@
  * 「LINE でも知らせる」なら、LINE公式アカウントの友だち全員に、タイトルとお知らせのページへのリンクだけを送る
  * （本文は送らない。LINE.md 2 章）。LINE の配信は取り消せないので、D1 の line_notices に状態を残し、
  * 同じ X-Line-Retry-Key で二重に送らないようにする（LINE.md 5-3）。
+ *
+ * 画像（段階 2。LINE.md 7 章）: 投稿した人がチェックした画像だけを、ブラウザで縮めた JPEG で受け取り、
+ * R2 に推測できない名前で置く。LINE はその画像を GET /line/images/:id.jpg（ログインなし）から読みに来る。
  */
 
 /** お知らせのアプリ（announcements.ts・_koho-catalog.ts と同じ） */
@@ -17,6 +20,12 @@ export const MAX_TITLE = 80;
 export const MAX_BODY = 5000;
 export const MAX_FILES = 5;
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+/** LINE に載せる画像（1 回の配信は吹き出し 5 つまで。文字 1 つ ＋ 画像 4 枚。LINE.md 6 章） */
+export const MAX_LINE_IMAGES = 4;
+/** LINE の上限: 元の画像 10 MB・プレビュー 1 MB */
+export const MAX_LINE_IMAGE_BYTES = 10 * 1024 * 1024;
+export const MAX_LINE_PREVIEW_BYTES = 1024 * 1024;
 
 export interface AnnouncementInput {
   title: string;
@@ -74,6 +83,58 @@ export function checkFiles(files: { name: string; size: number }[]): string[] {
   return errors;
 }
 
+/** LINE に載せる画像 1 枚（ブラウザで縮めた JPEG の、元の大きさとプレビュー） */
+export interface LineImageUpload {
+  original: Uint8Array;
+  preview: Uint8Array;
+}
+
+/** JPEG か（先頭の FF D8 FF）。ブラウザで JPEG に作り直してから送ってくるので、JPEG だけ受け付ける */
+export function isJpeg(bytes: Uint8Array): boolean {
+  return bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+}
+
+/** LINE に載せる画像を確かめる（枚数・元とプレビューの数がそろっているか・大きさ・JPEG か） */
+export function checkLineImages(images: LineImageUpload[], previewCount: number): string[] {
+  const errors: string[] = [];
+  if (images.length !== previewCount) errors.push('LINE に載せる画像の送り方が正しくありません');
+  if (images.length > MAX_LINE_IMAGES) errors.push(`LINE に載せる画像は ${MAX_LINE_IMAGES} 枚までです`);
+  images.forEach((image, i) => {
+    const n = i + 1;
+    if (!isJpeg(image.original) || !isJpeg(image.preview)) {
+      errors.push(`LINE に載せる ${n} 枚目の画像が JPEG ではありません`);
+    }
+    if (image.original.length > MAX_LINE_IMAGE_BYTES || image.preview.length > MAX_LINE_PREVIEW_BYTES) {
+      errors.push(`LINE に載せる ${n} 枚目の画像が大きすぎます`);
+    }
+  });
+  return errors;
+}
+
+/** 画像の名前（推測できない 128 ビットのランダムな値。LINE.md 7 章） */
+export function newImageId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** GET /line/images/:file の :file。元の画像は {id}.jpg、プレビューは {id}-preview.jpg */
+export const IMAGE_PATH = /^\/line\/images\/([0-9a-f]{32}(?:-preview)?)\.jpg$/;
+
+/** R2 に置くときの名前 */
+export function imageKeys(id: string): { original: string; preview: string } {
+  return { original: `${id}.jpg`, preview: `${id}-preview.jpg` };
+}
+
+/** D1 の image_ids（JSON の配列）を読む。形が違えば画像なし */
+export function parseImageIds(value: string | null | undefined): string[] {
+  try {
+    const ids = JSON.parse(value ?? '[]') as unknown;
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id)) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** 日本時間の日付（'YYYY-MM-DD'）。days で前後にずらす */
 export function jstDate(now: Date, days = 0): string {
   return new Date(now.getTime() + 9 * 60 * 60 * 1000 + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -119,6 +180,23 @@ export function lineText(title: string, importance: string, siteUrl: string): st
     'くわしくは組合員専用ページで（ログインが必要です）',
     announcementsUrl(siteUrl),
   ].join('\n');
+}
+
+export type LineMessage =
+  | { type: 'text'; text: string }
+  | { type: 'image'; originalContentUrl: string; previewImageUrl: string };
+
+/** LINE に送る吹き出し（文字 1 つ ＋ 画像）。画像の URL は、この Worker の GET /line/images/… */
+export function lineMessages(text: string, imageIds: string[], workerOrigin: string): LineMessage[] {
+  const base = `${workerOrigin.replace(/\/+$/, '')}/line/images`;
+  return [
+    { type: 'text', text },
+    ...imageIds.slice(0, MAX_LINE_IMAGES).map((id) => ({
+      type: 'image' as const,
+      originalContentUrl: `${base}/${imageKeys(id).original}`,
+      previewImageUrl: `${base}/${imageKeys(id).preview}`,
+    })),
+  ];
 }
 
 // ---- LINE Messaging API ----
@@ -203,12 +281,12 @@ export async function classifyLineResponse(response: Response): Promise<SendOutc
 }
 
 /** 友だち全員に送る（broadcast）。同じ retryKey なら、LINE が 2 度は送らない */
-export async function lineBroadcast(token: string, text: string, retryKey: string): Promise<SendOutcome> {
+export async function lineBroadcast(token: string, messages: LineMessage[], retryKey: string): Promise<SendOutcome> {
   try {
     const response = await fetch(`${LINE_API}/v2/bot/message/broadcast`, {
       method: 'POST',
       headers: lineHeaders(token, { 'Content-Type': 'application/json', 'X-Line-Retry-Key': retryKey }),
-      body: JSON.stringify({ messages: [{ type: 'text', text }] }),
+      body: JSON.stringify({ messages }),
     });
     return await classifyLineResponse(response);
   } catch (error) {
@@ -224,13 +302,14 @@ export function testUserIds(value: string | undefined): string[] {
     .filter((s) => /^U[0-9a-f]{32}$/.test(s));
 }
 
-/** 運営の LINE にだけ送る（multicast） */
-export async function lineTestSend(token: string, to: string[], text: string): Promise<SendOutcome> {
+/** 運営の LINE にだけ送る（multicast）。文字の頭に【テスト送信】を付ける */
+export async function lineTestSend(token: string, to: string[], messages: LineMessage[]): Promise<SendOutcome> {
+  const marked = messages.map((m) => (m.type === 'text' ? { ...m, text: `【テスト送信】\n${m.text}` } : m));
   try {
     const response = await fetch(`${LINE_API}/v2/bot/message/multicast`, {
       method: 'POST',
       headers: lineHeaders(token, { 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ to, messages: [{ type: 'text', text: `【テスト送信】\n${text}` }] }),
+      body: JSON.stringify({ to, messages: marked }),
     });
     return await classifyLineResponse(response);
   } catch (error) {
@@ -258,6 +337,8 @@ export interface NoticeRow {
   retry_key: string;
   recipients: number | null;
   error: string | null;
+  /** LINE に載せる画像の名前（JSON の配列。段階 2） */
+  image_ids: string;
   posted_by_name: string;
   created_at: string;
   attempted_at: string | null;
@@ -273,6 +354,8 @@ export interface NoticeView {
   status: NoticeStatus;
   recipients: number | null;
   error: string | null;
+  /** LINE に載せる画像の枚数 */
+  imageCount: number;
   postedBy: string;
   createdAt: string;
   sentAt: string | null;
@@ -288,6 +371,7 @@ export function toNoticeView(row: NoticeRow): NoticeView {
     status: row.status,
     recipients: row.recipients,
     error: row.error,
+    imageCount: parseImageIds(row.image_ids).length,
     postedBy: row.posted_by_name,
     createdAt: row.created_at,
     sentAt: row.sent_at,

@@ -134,10 +134,27 @@ export async function previewAnnouncement(
   return (await response.json()) as KohoAnnouncementPreview;
 }
 
-/** kintone に登録し、notifyLine なら LINE でも知らせる。添付があるので multipart で送る */
+/** LINE に載せる画像（ブラウザで縮めた JPEG。lineImage.ts）を、元とプレビューの組で同じ順に入れる */
+function appendLineImages(form: FormData, images: LineImageBlobs[]) {
+  images.forEach((image, i) => {
+    form.append('lineImages', image.original, `line-${i + 1}.jpg`);
+    form.append('linePreviews', image.preview, `line-${i + 1}-preview.jpg`);
+  });
+}
+
+export interface LineImageBlobs {
+  original: Blob;
+  preview: Blob;
+}
+
+/**
+ * kintone に登録し、notifyLine なら LINE でも知らせる。添付があるので multipart で送る。
+ * lineImages は LINE にも載せる画像（notifyLine のときだけ Worker が使う）
+ */
 export async function createAnnouncement(
   input: KohoAnnouncementInput,
-  files: File[]
+  files: File[],
+  lineImages: LineImageBlobs[] = []
 ): Promise<{ recordId: string; notice: KohoNotice }> {
   const token = getToken();
   if (!token) {
@@ -149,6 +166,7 @@ export async function createAnnouncement(
   form.append('importance', input.importance);
   form.append('notifyLine', input.notifyLine ? 'true' : 'false');
   for (const file of files) form.append('files', file, file.name);
+  appendLineImages(form, lineImages);
   const response = await fetch(`${KOHO_API_ENDPOINT}/koho/announcements`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
@@ -180,14 +198,34 @@ export async function sendNoticeLine(id: number): Promise<KohoNotice> {
   return ((await response.json()) as { notice: KohoNotice }).notice;
 }
 
-/** 運営の LINE にだけ送る */
+/** 運営の LINE にだけ送る。画像があれば multipart、なければ JSON */
 export async function testSendLine(
-  input: KohoAnnouncementInput
+  input: KohoAnnouncementInput,
+  lineImages: LineImageBlobs[] = []
 ): Promise<{ sentTo: number }> {
-  const response = await requestKoho('/koho/line/test', {
-    method: 'POST',
-    body: JSON.stringify(input),
-  });
+  let response: Response;
+  if (lineImages.length === 0) {
+    response = await requestKoho('/koho/line/test', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  } else {
+    const token = getToken();
+    if (!token) {
+      throw new Error('認証トークンがありません');
+    }
+    const form = new FormData();
+    form.append('title', input.title);
+    form.append('body', input.body);
+    form.append('importance', input.importance);
+    appendLineImages(form, lineImages);
+    response = await fetch(`${KOHO_API_ENDPOINT}/koho/line/test`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+      cache: 'no-store',
+    });
+  }
   if (!response.ok)
     await throwWithMessages(response, 'テスト送信できませんでした');
   return (await response.json()) as { sentTo: number };

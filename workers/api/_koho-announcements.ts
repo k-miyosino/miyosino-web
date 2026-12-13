@@ -7,6 +7,10 @@
  * - GET  /koho/announcements          広報ページから出したお知らせと、LINE で送ったかどうか
  * - POST /koho/announcements/:id/line LINE だけ送る・送り直す（まだ送っていないものだけ）
  * - POST /koho/line/test              運営の LINE（LINE_TEST_USER_IDS）にだけ送る
+ * - GET  /line/images/:id.jpg         LINE が画像を読みに来る先（ログインなし。koho.ts が認証の前に呼ぶ）
+ *
+ * LINE に載せる画像（段階 2）は、multipart の lineImages（元）と linePreviews（プレビュー）で、同じ順に受け取る。
+ * ブラウザで縮めた JPEG だけを受け付け、R2（LINE_IMAGES）に置いてから kintone に登録する。
  *
  * kintone の登録が先。LINE だけ失敗したら、記録を残して画面から送り直せるようにする。
  */
@@ -15,19 +19,26 @@ import { jsonResponse } from './_cors';
 import { JWTPayload } from './_jwt';
 import {
   ANNOUNCEMENTS_APP_ID,
+  IMAGE_PATH,
+  LineImageUpload,
   NoticeRow,
   NoticeStatus,
   RESENDABLE,
   RETRY_KEY_HOURS,
   SendOutcome,
   checkFiles,
+  checkLineImages,
   hoursSince,
+  imageKeys,
   kintoneRecord,
   lineBroadcast,
+  lineMessages,
   lineStatus,
   lineTestSend,
   lineText,
+  newImageId,
   parseAnnouncement,
+  parseImageIds,
   testUserIds,
   toNoticeView,
 } from './_koho-line';
@@ -41,13 +52,17 @@ export interface AnnouncementsConfig {
   lineToken?: string;
   lineTestUserIds?: string;
   siteUrl: string;
+  /** LINE に載せる画像の置き場所（R2 miyosino-line-images。なければ画像は載せられない） */
+  images?: R2Bucket;
+  /** この Worker の URL（LINE が画像を読みに来る先。https://…workers.dev） */
+  workerOrigin: string;
 }
 
-/** 1 回に受け付ける大きさ（添付 5 つ × 10 MB ＋ 文字の項目） */
-const MAX_REQUEST_BYTES = 51 * 1024 * 1024;
+/** 1 回に受け付ける大きさ（添付 5 つ × 10 MB ＋ LINE の画像 4 枚 ×（10 MB ＋ 1 MB）＋ 文字の項目） */
+const MAX_REQUEST_BYTES = 95 * 1024 * 1024;
 
 const NOTICE_COLUMNS =
-  'id, record_id, title, importance, status, retry_key, recipients, error, posted_by_name, created_at, attempted_at, sent_at, sent_by_name';
+  'id, record_id, title, importance, status, retry_key, recipients, error, image_ids, posted_by_name, created_at, attempted_at, sent_at, sent_by_name';
 
 function invalid(messages: string[], origin?: string, status = 400): Response {
   return jsonResponse({ error: 'invalid', messages }, status, origin);
@@ -87,6 +102,38 @@ async function kintoneAddRecord(config: AnnouncementsConfig, record: unknown): P
 async function readNotice(db: D1Database, id: number): Promise<NoticeRow | null> {
   return db.prepare(`SELECT ${NOTICE_COLUMNS} FROM line_notices WHERE id = ?`).bind(id).first<NoticeRow>();
 }
+
+/** multipart から、LINE に載せる画像を取り出す（lineImages と linePreviews を同じ順に組にする） */
+async function readLineImages(form: FormData): Promise<{ images: LineImageUpload[]; previewCount: number }> {
+  const files = (name: string) => form.getAll(name).filter((f): f is File => typeof f !== 'string');
+  const originals = files('lineImages');
+  const previews = files('linePreviews');
+  const images: LineImageUpload[] = [];
+  for (let i = 0; i < originals.length; i++) {
+    images.push({
+      original: new Uint8Array(await originals[i].arrayBuffer()),
+      preview: new Uint8Array(previews[i] ? await previews[i].arrayBuffer() : new ArrayBuffer(0)),
+    });
+  }
+  return { images, previewCount: previews.length };
+}
+
+/** 画像を R2 に置き、名前を返す */
+async function storeLineImages(bucket: R2Bucket, images: LineImageUpload[]): Promise<string[]> {
+  const ids: string[] = [];
+  for (const image of images) {
+    const id = newImageId();
+    const keys = imageKeys(id);
+    const httpMetadata = { contentType: 'image/jpeg' };
+    await bucket.put(keys.original, image.original, { httpMetadata });
+    await bucket.put(keys.preview, image.preview, { httpMetadata });
+    ids.push(id);
+  }
+  return ids;
+}
+
+const IMAGES_NOT_READY = '画像を LINE に載せるしくみが、まだ準備中です。画像のチェックを外して送ってください';
+const IMAGES_FAILED = '画像を LINE 用に置けませんでした。時間をおいて、もう一度送ってください（kintone にも LINE にも、まだ送っていません）';
 
 /** 送る前に、残りの通数が足りるかを確かめる。足りなければ画面に出す一文 */
 async function quotaProblem(config: AnnouncementsConfig, now: Date): Promise<string | null> {
@@ -130,7 +177,7 @@ async function sendNotice(
   }
   const outcome: SendOutcome = await lineBroadcast(
     config.lineToken ?? '',
-    lineText(row.title, row.importance, config.siteUrl),
+    lineMessages(lineText(row.title, row.importance, config.siteUrl), parseImageIds(row.image_ids), config.workerOrigin),
     retryKey
   );
   if (outcome.result === 'sent') {
@@ -192,16 +239,34 @@ export async function handleCreate(
   });
   const files = form.getAll('files').filter((f): f is File => typeof f !== 'string');
   const fileErrors = checkFiles(files);
-  if (!parsed.ok || fileErrors.length > 0) {
-    return invalid([...(parsed.ok ? [] : parsed.errors), ...fileErrors], origin);
+  const { images, previewCount } = await readLineImages(form);
+  const imageErrors = checkLineImages(images, previewCount);
+  if (!parsed.ok || fileErrors.length > 0 || imageErrors.length > 0) {
+    return invalid([...(parsed.ok ? [] : parsed.errors), ...fileErrors, ...imageErrors], origin);
   }
   const input = parsed.value;
   const now = new Date();
+  // LINE で知らせないなら、画像は置かない（外に出す必要がないため）
+  const lineImages = input.notifyLine ? images : [];
 
   // LINE で送れないと分かっているなら、kintone に入れる前に止める（入れてから送れないと困るため）
   if (input.notifyLine) {
     const problem = await quotaProblem(config, now);
     if (problem) return jsonResponse({ error: 'line_unavailable', messages: [problem] }, 409, origin);
+  }
+  if (lineImages.length > 0 && !config.images) {
+    return jsonResponse({ error: 'line_unavailable', messages: [IMAGES_NOT_READY] }, 409, origin);
+  }
+
+  // 画像を先に置く（置けなければ、kintone にも登録しない）
+  let imageIds: string[] = [];
+  if (lineImages.length > 0 && config.images) {
+    try {
+      imageIds = await storeLineImages(config.images, lineImages);
+    } catch (error) {
+      console.error('[Koho] R2 put failed:', error);
+      return jsonResponse({ error: 'images_failed', messages: [IMAGES_FAILED] }, 502, origin);
+    }
   }
 
   let recordId: string;
@@ -223,7 +288,7 @@ export async function handleCreate(
 
   const inserted = await config.db
     .prepare(
-      `INSERT INTO line_notices (record_id, title, importance, status, retry_key, posted_by, posted_by_name) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING ${NOTICE_COLUMNS}`
+      `INSERT INTO line_notices (record_id, title, importance, status, retry_key, posted_by, posted_by_name, image_ids) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${NOTICE_COLUMNS}`
     )
     .bind(
       recordId,
@@ -232,7 +297,8 @@ export async function handleCreate(
       input.notifyLine ? 'pending' : 'skipped',
       crypto.randomUUID(),
       payload.sub,
-      payload.name
+      payload.name,
+      JSON.stringify(imageIds)
     )
     .first<NoticeRow>();
   if (!inserted) {
@@ -281,20 +347,69 @@ export async function handleTestSend(
   config: AnnouncementsConfig,
   origin?: string
 ): Promise<Response> {
-  const parsed = parseAnnouncement(await request.json().catch(() => null));
-  if (!parsed.ok) return invalid(parsed.errors, origin);
+  // 画像があれば multipart、なければ JSON（画像のない画面からも送れるように、どちらも受け付ける）
+  let fields: unknown = null;
+  let images: LineImageUpload[] = [];
+  let imageErrors: string[] = [];
+  if ((request.headers.get('Content-Type') ?? '').startsWith('multipart/form-data')) {
+    const form = await request.formData().catch(() => null);
+    if (form) {
+      fields = { title: form.get('title'), body: form.get('body'), importance: form.get('importance') };
+      const read = await readLineImages(form);
+      images = read.images;
+      imageErrors = checkLineImages(read.images, read.previewCount);
+    }
+  } else {
+    fields = await request.json().catch(() => null);
+  }
+  const parsed = parseAnnouncement(fields);
+  if (!parsed.ok || imageErrors.length > 0) {
+    return invalid([...(parsed.ok ? [] : parsed.errors), ...imageErrors], origin);
+  }
   const to = testUserIds(config.lineTestUserIds);
   if (!config.lineToken || to.length === 0) {
     return jsonResponse({ error: 'line_unavailable', messages: ['テスト送信の宛先が、まだ設定されていません'] }, 409, origin);
   }
+  if (images.length > 0 && !config.images) {
+    return jsonResponse({ error: 'line_unavailable', messages: [IMAGES_NOT_READY] }, 409, origin);
+  }
+  let imageIds: string[] = [];
+  if (images.length > 0 && config.images) {
+    try {
+      imageIds = await storeLineImages(config.images, images);
+    } catch (error) {
+      console.error('[Koho] R2 put failed:', error);
+      return jsonResponse({ error: 'images_failed', messages: ['画像を LINE 用に置けませんでした'] }, 502, origin);
+    }
+  }
   const outcome = await lineTestSend(
     config.lineToken,
     to,
-    lineText(parsed.value.title, parsed.value.importance, config.siteUrl)
+    lineMessages(lineText(parsed.value.title, parsed.value.importance, config.siteUrl), imageIds, config.workerOrigin)
   );
   if (outcome.result !== 'sent') {
     console.error('[Koho] LINE test send:', outcome.result, outcome.reason);
     return jsonResponse({ error: 'line_failed', messages: ['テスト送信できませんでした'] }, 502, origin);
   }
   return jsonResponse({ sentTo: to.length }, 200, origin);
+}
+
+/**
+ * LINE が画像を読みに来る先（GET /line/images/{id}.jpg・{id}-preview.jpg）。ログインなしで答える。
+ * 置いてあるのは、投稿した人が「LINE にも載せる」とチェックした画像だけ。一覧を返す API はない
+ */
+export async function handleLineImage(request: Request, bucket: R2Bucket | undefined, path: string): Promise<Response> {
+  const match = IMAGE_PATH.exec(path);
+  if (!match || !bucket || (request.method !== 'GET' && request.method !== 'HEAD')) {
+    return new Response('Not found', { status: 404 });
+  }
+  const object = await bucket.get(`${match[1]}.jpg`);
+  if (!object) return new Response('Not found', { status: 404 });
+  return new Response(request.method === 'HEAD' ? null : object.body, {
+    headers: {
+      'Content-Type': 'image/jpeg',
+      'Cache-Control': 'public, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
 }

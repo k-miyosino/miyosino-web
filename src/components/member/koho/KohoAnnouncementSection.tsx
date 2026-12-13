@@ -16,6 +16,15 @@ import {
   KohoNotice,
 } from '@/types/koho';
 import KohoNoticeList from './KohoNoticeList';
+import {
+  LineImage,
+  MAX_LINE_IMAGES,
+  isLineImageCandidate,
+  resizeForLine,
+} from './lineImage';
+
+/** 確認画面に出す、LINE 用に作り直した画像（url は画面に出すための一時的な URL） */
+type ResizedImage = LineImage & { url: string };
 
 export const IMPORTANCES = ['必須', '推奨', '任意'] as const;
 export const MAX_TITLE = 80;
@@ -97,6 +106,9 @@ export default function KohoAnnouncementSection() {
   const [notifyTouched, setNotifyTouched] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
+  // LINE にも載せる画像（添付のうち、チェックを付けたものの名前。LINE.md 7 章）
+  const [lineImageNames, setLineImageNames] = useState<string[]>([]);
+  const [lineImages, setLineImages] = useState<ResizedImage[]>([]);
   const [preview, setPreview] = useState<KohoAnnouncementPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -129,6 +141,31 @@ export default function KohoAnnouncementSection() {
     notifyLine,
   };
 
+  // 「LINE でも知らせる」を外したら、画像も載せない
+  const chosenImages = notifyLine
+    ? files.filter((f) => lineImageNames.includes(f.name))
+    : [];
+
+  const clearLineImages = () => {
+    setLineImages((prev) => {
+      prev.forEach((image) => URL.revokeObjectURL(image.url));
+      return [];
+    });
+  };
+
+  const removeFile = (name: string) => {
+    setFiles((prev) => prev.filter((x) => x.name !== name));
+    setLineImageNames((prev) => prev.filter((n) => n !== name));
+  };
+
+  const toggleLineImage = (name: string, checked: boolean) => {
+    setLineImageNames((prev) =>
+      checked
+        ? [...prev.filter((n) => n !== name), name]
+        : prev.filter((n) => n !== name)
+    );
+  };
+
   const changeImportance = (value: string) => {
     setImportance(value);
     if (!notifyTouched) setNotifyLine(defaultNotifyLine(value));
@@ -141,7 +178,23 @@ export default function KohoAnnouncementSection() {
     if (found.length > 0) return;
     setBusy(true);
     try {
-      setPreview(await previewAnnouncement(input));
+      const resized: ResizedImage[] = [];
+      for (const file of chosenImages) {
+        try {
+          const image = await resizeForLine(file);
+          resized.push({ ...image, url: URL.createObjectURL(image.preview) });
+        } catch {
+          resized.forEach((r) => URL.revokeObjectURL(r.url));
+          setErrors([
+            `「${file.name}」を LINE 用に作り直せませんでした。「LINE にも載せる」を外すか、別の画像にしてください。`,
+          ]);
+          return;
+        }
+      }
+      const result = await previewAnnouncement(input);
+      clearLineImages();
+      setLineImages(resized);
+      setPreview(result);
       setTestDone(null);
     } catch (e) {
       setErrors(
@@ -159,12 +212,17 @@ export default function KohoAnnouncementSection() {
     setBusy(true);
     setErrors([]);
     try {
-      const result = await createAnnouncement(input, files);
+      const result = await createAnnouncement(
+        input,
+        files,
+        notifyLine ? lineImages : []
+      );
       const line = result.notice;
       let message =
         'kintone に登録しました。組合員専用ページの「お知らせ」に出ています。';
       if (line.status === 'sent') {
-        message += ` LINE でも送りました（約 ${line.recipients ?? '?'} 人）。`;
+        const images = line.imageCount ? `、画像 ${line.imageCount} 枚` : '';
+        message += ` LINE でも送りました（約 ${line.recipients ?? '?'} 人${images}）。`;
       } else if (line.status !== 'skipped') {
         message += ` ただし LINE は送れませんでした（${line.error ?? '理由が分かりません'}）。下の一覧から送り直せます。`;
       }
@@ -176,6 +234,8 @@ export default function KohoAnnouncementSection() {
       setNotifyLine(false);
       setNotifyTouched(false);
       setFiles([]);
+      setLineImageNames([]);
+      clearLineImages();
       load();
     } catch (e) {
       setErrors(
@@ -193,9 +253,9 @@ export default function KohoAnnouncementSection() {
     setBusy(true);
     setErrors([]);
     try {
-      const result = await testSendLine(input);
+      const result = await testSendLine(input, lineImages);
       setTestDone(
-        `運営の LINE（${result.sentTo} 人）にだけ送りました。届いた文面を確かめてください。`
+        `運営の LINE（${result.sentTo} 人）にだけ送りました。届いた文面とリンク、画像を確かめてください。`
       );
     } catch (e) {
       setErrors(errorMessages(e, 'テスト送信できませんでした。'));
@@ -262,6 +322,10 @@ export default function KohoAnnouncementSection() {
                   にも出ます）
                 </li>
                 <li>LINE で送ったものは、取り消せません</li>
+                <li>
+                  LINE
+                  に載せる画像は、だれでも見られるものとして扱います。名前・部屋番号・顔・車のナンバーなどが写っていないか確かめてください
+                </li>
               </ul>
 
               {done && (
@@ -307,6 +371,25 @@ export default function KohoAnnouncementSection() {
                       <pre className="whitespace-pre-wrap break-all bg-green-50 rounded-lg p-3 text-base font-sans">
                         {preview.lineText}
                       </pre>
+                      {lineImages.length > 0 && (
+                        <>
+                          <p className="text-base text-gray-700">
+                            続けて届く画像（{lineImages.length} 枚）:
+                          </p>
+                          <ul className="flex flex-wrap gap-3">
+                            {lineImages.map((image) => (
+                              <li key={image.name}>
+                                {/* eslint-disable-next-line @next/next/no-img-element -- ブラウザで作った一時的な画像 */}
+                                <img
+                                  src={image.url}
+                                  alt={`LINE に載せる画像: ${image.name}`}
+                                  className="h-32 w-32 rounded-lg border border-gray-300 object-cover"
+                                />
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
                       <p className="text-base font-bold text-red-800">
                         送ったあとは取り消せません。
                       </p>
@@ -350,7 +433,10 @@ export default function KohoAnnouncementSection() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setPreview(null)}
+                      onClick={() => {
+                        setPreview(null);
+                        clearLineImages();
+                      }}
                       disabled={busy}
                       className={SECONDARY}
                     >
@@ -424,7 +510,7 @@ export default function KohoAnnouncementSection() {
                         {files.map((f) => (
                           <li
                             key={f.name}
-                            className="flex items-center justify-between gap-3 rounded-xl border-2 border-gray-300 bg-gray-50 px-3 py-2 text-base"
+                            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-gray-300 bg-gray-50 px-3 py-2 text-base"
                           >
                             <span className="break-all">
                               📎 {f.name}
@@ -432,13 +518,27 @@ export default function KohoAnnouncementSection() {
                                 （{formatSize(f.size)}）
                               </span>
                             </span>
+                            {notifyLine && isLineImageCandidate(f) && (
+                              <label className="ml-auto flex items-center gap-2 font-bold text-green-900">
+                                <input
+                                  type="checkbox"
+                                  checked={lineImageNames.includes(f.name)}
+                                  disabled={
+                                    !lineImageNames.includes(f.name) &&
+                                    chosenImages.length >= MAX_LINE_IMAGES
+                                  }
+                                  onChange={(e) =>
+                                    toggleLineImage(f.name, e.target.checked)
+                                  }
+                                  aria-label={`${f.name} を LINE にも載せる`}
+                                  className="w-6 h-6"
+                                />
+                                LINE にも載せる
+                              </label>
+                            )}
                             <button
                               type="button"
-                              onClick={() =>
-                                setFiles((prev) =>
-                                  prev.filter((x) => x.name !== f.name)
-                                )
-                              }
+                              onClick={() => removeFile(f.name)}
                               className="shrink-0 min-h-10 rounded-lg border-2 border-gray-400 bg-white px-3 font-bold"
                             >
                               外す
@@ -459,8 +559,10 @@ export default function KohoAnnouncementSection() {
                     )}
                     <span className="text-base font-normal text-gray-600">
                       PDF・Word・Excel・写真（JPG・PNG）など、どのファイルでも
-                      kintone のお知らせに付きます。LINE
-                      には添付を送らず、お知らせへのリンクだけを送ります。
+                      kintone のお知らせに付きます。LINE には、「LINE
+                      にも載せる」を付けた写真（JPG・PNG。{MAX_LINE_IMAGES}{' '}
+                      枚まで）だけを載せます。PDF
+                      などは、お知らせへのリンクから開いてもらいます。
                     </span>
                   </div>
                   <label className="flex items-center gap-3 text-lg font-medium">

@@ -19,12 +19,20 @@ account_id = "e6544c934cee9bfb0cdfc5b155ce8aeb"
 # wrangler secret put KINTONE_ANNOUNCEMENTS_WRITE_TOKEN --config wrangler.koho.toml （お知らせアプリ 53 の API トークン。閲覧・追加だけ）
 # wrangler secret put LINE_CHANNEL_ACCESS_TOKEN --config wrangler.koho.toml         （LINE のチャネルアクセストークン。アカウントを替えるときは、これを入れ替える）
 # wrangler secret put LINE_TEST_USER_IDS --config wrangler.koho.toml                （テスト送信の宛先。運営の LINE のユーザー ID。カンマ区切り）
+# LINE に載せる画像の置き場所（段階 2。LINE.md 7 章）。main にマージする前に作っておく（ないとデプロイが失敗する）
+#   npx wrangler r2 bucket create miyosino-line-images
+#   npx wrangler r2 bucket lifecycle add miyosino-line-images expire-1-year --expire-days 365 --config wrangler.koho.toml
 
 [[d1_databases]]
 binding = "KOHO_DB"
 database_name = "miyosino-koho"
 database_id = "199276c9-6fde-4f2e-8e8f-9943123fa762"
 migrations_dir = "migrations/koho"
+
+# LINE に載せる画像（チェックした画像だけ。GET /line/images/:id.jpg からログインなしで返す）
+[[r2_buckets]]
+binding = "LINE_IMAGES"
+bucket_name = "miyosino-line-images"
 
 [vars]
 KOHO_GITHUB_REPO = "k-miyosino/miyosino-web"
