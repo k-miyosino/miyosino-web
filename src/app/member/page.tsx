@@ -159,7 +159,7 @@ export default function MemberPage() {
             className="flex items-center justify-between bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg px-6 py-5 mb-4 text-lg transition-colors"
           >
             <span className="font-bold">
-              広報ページ（ホームページの情報を直す）
+              広報ページ（お知らせを出す・ホームページを直す）
             </span>
             <span aria-hidden="true">→</span>
           </Link>
