@@ -69,3 +69,68 @@ export function parkingStateLabel(
   if (parking.status === '無効') return '無効';
   return parking.endDate && parking.endDate < date ? '終了' : '開始前';
 }
+
+/** 物件名（「01-101」）を号棟（「1」）と部屋（「101」）に分ける。形が違えば空 */
+export function splitPropertyName(propertyName: string): {
+  building: string;
+  room: string;
+} {
+  const match = /^(\d+)-(\d+)$/.exec(propertyName);
+  if (!match) return { building: '', room: '' };
+  return { building: String(Number(match[1])), room: match[2] };
+}
+
+/** 駐車場の契約の絞り込みの条件（空の項目は絞らない） */
+export interface ParkingQuery {
+  /** 号棟（「1」。数字だけ） */
+  building: string;
+  /** 部屋の番号（前から一致。「1」なら 101〜199 など） */
+  room: string;
+  /** 契約者の氏名（一部が合えばよい。空白は無視する） */
+  name: string;
+}
+
+export const EMPTY_PARKING_QUERY: ParkingQuery = {
+  building: '',
+  room: '',
+  name: '',
+};
+
+/** 空白（全角も）を除き、全角の英数字を半角にする */
+function normalize(text: string): string {
+  return text
+    .replace(/[\s　]/g, '')
+    .replace(/[０-９Ａ-Ｚａ-ｚ]/g, (c) =>
+      String.fromCharCode(c.charCodeAt(0) - 0xfee0)
+    )
+    .toLowerCase();
+}
+
+/** 駐車場の契約を、号棟・部屋・契約者の氏名で絞る */
+export function searchParkings<
+  T extends { propertyName: string; member: string },
+>(parkings: T[], query: ParkingQuery): T[] {
+  const building = normalize(query.building);
+  const room = normalize(query.room);
+  const name = normalize(query.name);
+  return parkings.filter((p) => {
+    const unit = splitPropertyName(p.propertyName);
+    if (building && unit.building !== String(Number(building))) return false;
+    if (room && !unit.room.startsWith(room)) return false;
+    if (name && !normalize(memberName(p.member, p.propertyName)).includes(name))
+      return false;
+    return true;
+  });
+}
+
+/** 駐車場の契約がある号棟（数字の順） */
+export function parkingBuildings(
+  parkings: { propertyName: string }[]
+): string[] {
+  const set = new Set(
+    parkings
+      .map((p) => splitPropertyName(p.propertyName).building)
+      .filter(Boolean)
+  );
+  return [...set].sort((a, b) => Number(a) - Number(b));
+}
