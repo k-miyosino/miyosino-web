@@ -130,7 +130,8 @@ export default function KohoRequestSection() {
                 </li>
                 <li>
                   お知らせ・イベントなど kintone や microCMS
-                  で書くものは、上のリンクから直してください
+                  で書くものは、メニューの「kintone・microCMS
+                  を開く」から直してください
                 </li>
               </ul>
 
