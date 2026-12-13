@@ -11,7 +11,10 @@ import {
   groupUnitsByBuilding,
   memberName,
   ownerName,
+  parkingBuildings,
   parkingStateLabel,
+  searchParkings,
+  splitPropertyName,
 } from './officeUnits';
 
 function unit(
@@ -121,5 +124,61 @@ describe('parkingStateLabel', () => {
       parkingStateLabel({ ...base, endDate: '2026-12-05' }, '2026-12-06')
     ).toBe('終了');
     expect(parkingStateLabel(base, '2026-12-06')).toBe('開始前');
+  });
+});
+
+describe('splitPropertyName', () => {
+  it('物件名を号棟（先頭の 0 を除く）と部屋に分け、形が違えば空にする', () => {
+    expect(splitPropertyName('01-101')).toEqual({ building: '1', room: '101' });
+    expect(splitPropertyName('12-1203')).toEqual({
+      building: '12',
+      room: '1203',
+    });
+    expect(splitPropertyName('')).toEqual({ building: '', room: '' });
+  });
+});
+
+describe('searchParkings', () => {
+  const list = [
+    { id: 'a', propertyName: '01-101', member: '01-101田中 太郎' },
+    { id: 'b', propertyName: '01-205', member: '01-205 山田 花子' },
+    { id: 'c', propertyName: '11-101', member: '11-101 田中 一郎' },
+    { id: 'd', propertyName: '', member: '名前だけ' },
+  ];
+  const ids = (q: Partial<Parameters<typeof searchParkings>[1]>) =>
+    searchParkings(list, { building: '', room: '', name: '', ...q }).map(
+      (p) => p.id
+    );
+
+  it('条件が空ならすべて', () => {
+    expect(ids({})).toEqual(['a', 'b', 'c', 'd']);
+  });
+  it('号棟で絞る（1 号棟に 11 号棟は入らない）', () => {
+    expect(ids({ building: '1' })).toEqual(['a', 'b']);
+  });
+  it('部屋の番号は前から合わせ、全角の数字も使える', () => {
+    expect(ids({ room: '101' })).toEqual(['a', 'c']);
+    expect(ids({ room: '２' })).toEqual(['b']);
+  });
+  it('氏名は一部が合えばよく、空白は無視し、物件名には合わせない', () => {
+    expect(ids({ name: '田中' })).toEqual(['a', 'c']);
+    expect(ids({ name: '山田　花子' })).toEqual(['b']);
+    expect(ids({ name: '101' })).toEqual([]);
+  });
+  it('条件を重ねる', () => {
+    expect(ids({ building: '11', name: '田中' })).toEqual(['c']);
+  });
+});
+
+describe('parkingBuildings', () => {
+  it('契約のある号棟を重ねずに数字の順で返す', () => {
+    expect(
+      parkingBuildings([
+        { propertyName: '11-101' },
+        { propertyName: '02-101' },
+        { propertyName: '02-102' },
+        { propertyName: '' },
+      ])
+    ).toEqual(['2', '11']);
   });
 });
