@@ -11,6 +11,7 @@ import {
   groupUnitsByBuilding,
   memberLabel,
   memberName,
+  personName,
   ownerName,
   parkingBuildings,
   parkingStateLabel,
@@ -191,5 +192,32 @@ describe('memberLabel', () => {
     expect(memberLabel('03-104')).toBe('3号棟 104号室');
     expect(memberLabel('名前だけ')).toBe('名前だけ');
     expect(memberLabel('')).toBe('');
+  });
+});
+
+describe('氏名（full_name）を優先する', () => {
+  it('personName は氏名があればそれ、なければ表示から物件名を除いたもの', () => {
+    expect(personName('03-104則村', '03-104', '則村 太郎')).toBe('則村 太郎');
+    expect(personName('03-104則村', '03-104', ' ')).toBe('則村');
+    expect(personName('03-104則村', '03-104')).toBe('則村');
+  });
+  it('memberLabel は氏名があれば名前に使う', () => {
+    expect(memberLabel('03-104則村', '則村 太郎')).toBe(
+      '3号棟 104号室 則村 太郎'
+    );
+    expect(memberLabel('', '則村 太郎')).toBe('則村 太郎');
+  });
+  it('駐車場の氏名の絞り込みは、氏名（名）でも合う', () => {
+    const list = [
+      {
+        id: 'a',
+        propertyName: '03-104',
+        member: '03-104則村',
+        fullName: '則村 太郎',
+      },
+    ];
+    expect(
+      searchParkings(list, { building: '', room: '', name: '太郎' })
+    ).toHaveLength(1);
   });
 });

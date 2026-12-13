@@ -11,6 +11,8 @@ export interface OfficeUnitOwner {
   /** Kintone ユーザーのコード（ログイン名） */
   userCode: string;
   startDate: string | null;
+  /** M_組合員の氏名（入っていなければ空。古い Worker からは来ない） */
+  fullName?: string;
   /** 所有状況の「組合員」が空で、ログイン名から M_組合員の表示を補ったもの（台帳の直しが要る） */
   memberMissing?: boolean;
 }
@@ -37,6 +39,8 @@ export interface OfficeOwnership {
   id: string;
   /** M_組合員の表示（物件名＋名前） */
   member: string;
+  /** M_組合員の氏名（入っていなければ空。古い Worker からは来ない） */
+  fullName?: string;
   /** 所有状況の「組合員」が空で、ログイン名から M_組合員の表示を補ったもの（台帳の直しが要る） */
   memberMissing?: boolean;
   userCode: string;
@@ -55,6 +59,8 @@ export interface OfficeParking {
   id: string;
   /** M_組合員の表示（物件名＋名前） */
   member: string;
+  /** M_組合員の氏名（入っていなければ空。古い Worker からは来ない） */
+  fullName?: string;
   /** 組合員の表示の先頭の物件名（取れなければ空） */
   propertyName: string;
   userCode: string;

@@ -22,7 +22,7 @@ import {
   monthOptions,
   parseFeeInput,
 } from './officeRecords';
-import { formatPeriod, formatYen, memberName } from './officeUnits';
+import { formatPeriod, formatYen, personName } from './officeUnits';
 
 /** 何をするか（住戸の詳細のボタンから選ぶ） */
 export type RecordMode =
@@ -295,7 +295,7 @@ function Target({
         契約者:{' '}
         <span className="font-bold">
           {owner
-            ? `${memberName(owner.member, name)} 様`
+            ? `${personName(owner.member, name, owner.fullName)} 様`
             : '（いま所有している組合員がいません）'}
         </span>
         <span className="block text-base text-gray-600">
@@ -308,7 +308,9 @@ function Target({
     const o = mode.ownership;
     return (
       <p className="text-lg">
-        <span className="font-bold">{memberName(o.member, name)} 様</span>
+        <span className="font-bold">
+          {personName(o.member, name, o.fullName)} 様
+        </span>
         の所有（いま {formatPeriod(o.startDate, o.endDate)}・{o.status}）
       </p>
     );
@@ -316,7 +318,9 @@ function Target({
   const p = mode.parking;
   return (
     <p className="text-lg">
-      <span className="font-bold">{memberName(p.member, name)} 様</span>
+      <span className="font-bold">
+        {personName(p.member, name, p.fullName)} 様
+      </span>
       の駐車場の契約（いま {formatPeriod(p.startDate, p.endDate)}・月額{' '}
       {formatYen(p.fee)}）
     </p>

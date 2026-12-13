@@ -10,7 +10,7 @@ import {
   formatPeriod,
   formatYen,
   memberLabel,
-  memberName,
+  personName,
   parkingStateLabel,
 } from './officeUnits';
 
@@ -125,7 +125,7 @@ export default function OfficeUnitDetailView({
             <>
               <p className="text-2xl font-bold">
                 {owner.member
-                  ? `${memberName(owner.member, unit.name)} 様`
+                  ? `${personName(owner.member, unit.name, owner.fullName)} 様`
                   : '（名前が台帳にありません）'}
               </p>
               {owner.memberMissing && (
@@ -220,7 +220,7 @@ export default function OfficeUnitDetailView({
                     className={`border-t border-gray-200 ${p.current ? '' : 'text-gray-500'}`}
                   >
                     <td className="px-4 py-3 whitespace-nowrap">
-                      {memberName(p.member, unit.name)}
+                      {personName(p.member, unit.name, p.fullName)}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       {formatPeriod(p.startDate, p.endDate)}
@@ -302,7 +302,8 @@ export default function OfficeUnitDetailView({
                     className={`border-t border-gray-200 ${o.current ? '' : 'text-gray-500'}`}
                   >
                     <td className="px-4 py-3 whitespace-nowrap">
-                      {memberLabel(o.member) || '（名前が台帳にありません）'}
+                      {memberLabel(o.member, o.fullName) ||
+                        '（名前が台帳にありません）'}
                       <span className="block text-sm text-gray-500">
                         ログイン名 {o.userCode || '（なし）'}
                       </span>

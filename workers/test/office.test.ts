@@ -11,8 +11,7 @@ import {
   buildParkings,
   buildUnitDetail,
   buildUnits,
-  memberDisplaysByUser,
-  missingMemberCodes,
+  indexMembers,
   propertyOfDisplay,
   todayJst,
 } from '../api/_office';
@@ -368,31 +367,46 @@ describe('todayJst', () => {
   });
 });
 
-describe('組合員が空の所有状況（ログイン名から M_組合員の表示を補う）', () => {
-  const members = [
+describe('M_組合員の引き当て（氏名と、組合員が空の所有状況の補い）', () => {
+  const members = indexMembers([
     { display: { value: '03-104旧' }, user: { value: [{ code: 'u1', name: '' }] }, status: { value: '無効' } },
-    { display: { value: '03-104則村' }, user: { value: [{ code: 'u1', name: '' }] }, status: { value: '有効' } },
-  ];
+    {
+      display: { value: '03-104則村' },
+      user: { value: [{ code: 'u1', name: '' }] },
+      status: { value: '有効' },
+      full_name: { value: ' 則村　太郎 ' },
+    },
+  ]);
 
-  it('組合員が空のもののログイン名だけを拾い、有効な M_組合員の表示を先にする', () => {
-    const owns = [ownership('1', '03-104', '', '2025-04-01', null, 'u1'), ownership('2', '03-104', '03-104前', null, '2025-03-31', 'u0')];
-    expect(missingMemberCodes(owns)).toEqual(['u1']);
-    expect(memberDisplaysByUser(members).get('u1')).toBe('03-104則村');
+  it('有効な M_組合員の表示を先にし、氏名の空白をそろえる', () => {
+    expect(members.displayByUser.get('u1')).toBe('03-104則村');
+    expect(members.fullNameByDisplay.get('03-104則村')).toBe('則村 太郎');
   });
 
-  it('住戸の一覧と詳細で、空の組合員を補い memberMissing を付ける', () => {
+  it('住戸の一覧と詳細で、空の組合員を補い memberMissing と氏名を付ける', () => {
     const owns = [ownership('1', '03-104', '', '2025-04-01', null, 'u1')];
-    const displays = memberDisplaysByUser(members);
-    const [unit] = buildUnits([property('1', '03-104', '3', '104')], owns, '2026-12-13', displays);
-    expect(unit.owner).toMatchObject({ display: '03-104則村', memberMissing: true });
-    const detail = buildUnitDetail(property('1', '03-104', '3', '104'), owns, null, '2026-12-13', displays);
-    expect(detail.ownerships[0]).toMatchObject({ member: '03-104則村', memberMissing: true });
+    const [unit] = buildUnits([property('1', '03-104', '3', '104')], owns, '2026-12-13', members);
+    expect(unit.owner).toMatchObject({ display: '03-104則村', fullName: '則村 太郎', memberMissing: true });
+    const detail = buildUnitDetail(
+      property('1', '03-104', '3', '104'),
+      owns,
+      [parking('7', '03-104則村', '2025-04-01', null)],
+      '2026-12-13',
+      members
+    );
+    expect(detail.ownerships[0]).toMatchObject({ member: '03-104則村', fullName: '則村 太郎', memberMissing: true });
+    expect(detail.parkings?.[0].fullName).toBe('則村 太郎');
   });
 
-  it('組合員が入っていれば補わない。M_組合員に無ければ空のまま', () => {
+  it('組合員が入っていれば補わない。M_組合員に無ければ空のまま、氏名も空', () => {
     const [filled] = buildUnits([property('1', '03-104', '3', '104')], [ownership('1', '03-104', '03-104則村', null, null, 'u1')], '2026-12-13');
-    expect(filled.owner).toMatchObject({ display: '03-104則村', memberMissing: false });
-    const [empty] = buildUnits([property('1', '03-104', '3', '104')], [ownership('1', '03-104', '', null, null, 'u9')], '2026-12-13');
+    expect(filled.owner).toMatchObject({ display: '03-104則村', fullName: '', memberMissing: false });
+    const [empty] = buildUnits([property('1', '03-104', '3', '104')], [ownership('1', '03-104', '', null, null, 'u9')], '2026-12-13', members);
     expect(empty.owner).toMatchObject({ display: '', memberMissing: true });
+  });
+
+  it('駐車場の一覧にも氏名を付ける', () => {
+    const [p] = buildParkings([parking('7', '03-104則村', '2025-04-01', null)], '2026-12-13', members);
+    expect(p.fullName).toBe('則村 太郎');
   });
 });
