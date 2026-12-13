@@ -568,11 +568,6 @@ function handleKoho(req, res, path) {
         { name: '共有施設・サービス', where: '「共有施設・サービス」のページ' },
       ],
     },
-    guide: [
-      { area: 'ホームのいちばん上の写真', editIn: 'microCMS', target: 'トップの写真' },
-      { area: '組合員専用ページのお知らせ', editIn: 'kintone', target: 'お知らせ' },
-      { area: '各ページの文章（アクセスの説明・団地の紹介など）', editIn: 'ソース', target: 'いまはシステム管理者に頼む（言葉で頼むと直せるしくみは準備中）' },
-    ],
   });
   return true;
 }

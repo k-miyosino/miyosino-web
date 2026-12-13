@@ -56,7 +56,6 @@ const LINKS: KohoLinks = {
     url: 'https://example.microcms.io/',
     items: [{ name: '団地の紹介', where: 'トップ' }],
   },
-  guide: [{ area: 'トップの写真', editIn: 'microCMS', target: '写真' }],
 } as KohoLinks;
 
 const notice = (status: KohoNotice['status']) =>
@@ -106,16 +105,28 @@ describe('広報ページのトップ', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '← メニューに戻る' }));
     fireEvent.click(
-      await screen.findByRole('button', { name: /^どこで直す？/ })
-    );
-    expect(screen.getByRole('table')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: '← メニューに戻る' }));
-    fireEvent.click(
       await screen.findByRole('button', { name: /^kintone・microCMS を開く/ })
     );
     expect(screen.getByRole('link', { name: '新しく書く' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'microCMS を開く' })).toBeTruthy();
+  });
+
+  it('早見表はなく、kintone・microCMS で直せないものは「頼む」の画面へ案内する', async () => {
+    render(<KohoHome />);
+    await screen.findByText('今月 3 / 20 件');
+    expect(screen.queryByRole('button', { name: /どこで直す/ })).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /^kintone・microCMS を開く/ })
+    );
+    const notHere = screen.getByRole('region', { name: 'ここにないもの' });
+    expect(within(notHere).getByText(/各ページの文章/)).toBeTruthy();
+    fireEvent.click(
+      within(notHere).getByRole('button', {
+        name: /ページの文章を直してと頼む/,
+      })
+    );
+    expect(screen.getByText('言葉で頼む（画面）')).toBeTruthy();
   });
 
   it('広報委員でなければ、Worker に問い合わせずに断る', async () => {

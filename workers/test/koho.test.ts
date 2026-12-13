@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import koho from '../api/koho';
-import { KOHO_GUIDE, buildKintoneApps, buildMicrocms } from '../api/_koho-catalog';
+import { buildKintoneApps, buildMicrocms } from '../api/_koho-catalog';
 import { TEST_SECRET, makeToken, silenceConsole, stubFetch } from './helpers';
 
 silenceConsole();
@@ -60,7 +60,6 @@ describe('リンク集（GET /koho/links）', () => {
       me: { name: string };
       kintone: { key: string; listUrl: string; addUrl: string }[];
       microcms: { url: string };
-      guide: unknown[];
     };
     expect(body.me.name).toBe('広報 花子');
     expect(body.kintone.find((a) => a.key === 'announcements')).toMatchObject({
@@ -68,7 +67,7 @@ describe('リンク集（GET /koho/links）', () => {
       addUrl: 'https://example.cybozu.com/k/53/edit',
     });
     expect(body.microcms.url).toBe('https://k-miyoshino.microcms.io/apis/contents');
-    expect(body.guide).toHaveLength(KOHO_GUIDE.length);
+    expect(body).not.toHaveProperty('guide');
     expect(calls).toHaveLength(0);
   });
 });
@@ -106,16 +105,10 @@ describe('buildKintoneApps', () => {
   });
 });
 
-describe('buildMicrocms・早見表', () => {
+describe('buildMicrocms', () => {
   it('microCMS のサービスのドメインを変えられる', () => {
     expect(buildMicrocms({ ...env, MICROCMS_SERVICE_DOMAIN: 'other' }).url).toBe(
       'https://other.microcms.io/apis/contents'
     );
-  });
-
-  it('早見表は kintone・microCMS・ソースのどれかで直す', () => {
-    for (const row of KOHO_GUIDE) {
-      expect(['kintone', 'microCMS', 'ソース']).toContain(row.editIn);
-    }
   });
 });
