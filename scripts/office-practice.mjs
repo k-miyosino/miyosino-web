@@ -462,6 +462,11 @@ function practiceSend(notice) {
 }
 
 /** お知らせを出す API（workers/api/_koho-announcements.ts と同じ形）。扱ったら true */
+/** multipart を Node の Request に読ませる */
+function readForm(req) {
+  return new Request(MOCK_URL, { method: 'POST', headers: req.headers, body: req, duplex: 'half' }).formData();
+}
+
 async function handleKohoAnnouncements(req, res, path) {
   if (path === '/koho/announcements' && req.method === 'GET') {
     send(res, 200, { notices: [...practiceNotices].reverse() });
@@ -469,12 +474,21 @@ async function handleKohoAnnouncements(req, res, path) {
   }
   if (req.method !== 'POST') return false;
   if (path === '/koho/announcements/preview' || path === '/koho/line/test') {
-    const input = (await readBody(req)) ?? {};
+    // テスト送信は、画像があれば multipart で届く
+    let input;
+    let imageCount = 0;
+    if (String(req.headers['content-type'] ?? '').startsWith('multipart/form-data')) {
+      const form = await readForm(req);
+      input = Object.fromEntries(['title', 'body', 'importance'].map((k) => [k, form.get(k)]));
+      imageCount = form.getAll('lineImages').length;
+    } else {
+      input = (await readBody(req)) ?? {};
+    }
     const errors = practiceAnnouncementErrors(input);
     if (errors.length > 0) {
       send(res, 400, { error: 'invalid', messages: errors });
     } else if (path === '/koho/line/test') {
-      console.log('[練習] テスト送信したことにしました（本物の LINE には送っていません）');
+      console.log(`[練習] テスト送信したことにしました（画像 ${imageCount} 枚。本物の LINE には送っていません）`);
       send(res, 200, { sentTo: 1 });
     } else {
       send(res, 200, { lineText: practiceLineText(input.title.trim(), input.importance), line: practiceLine });
@@ -482,13 +496,8 @@ async function handleKohoAnnouncements(req, res, path) {
     return true;
   }
   if (path === '/koho/announcements') {
-    // 添付があるので multipart。Node の Request に読ませる
-    const form = await new Request(MOCK_URL, {
-      method: 'POST',
-      headers: req.headers,
-      body: req,
-      duplex: 'half',
-    }).formData();
+    // 添付があるので multipart
+    const form = await readForm(req);
     const input = Object.fromEntries(['title', 'body', 'importance', 'notifyLine'].map((k) => [k, form.get(k)]));
     const errors = practiceAnnouncementErrors(input);
     if (errors.length > 0) {
@@ -496,21 +505,24 @@ async function handleKohoAnnouncements(req, res, path) {
       return true;
     }
     const files = form.getAll('files').filter((f) => typeof f !== 'string');
+    const notifyLine = input.notifyLine === 'true';
+    const imageCount = notifyLine ? form.getAll('lineImages').length : 0;
     const notice = {
       id: practiceNotices.length + 1,
       recordId: String(200 + practiceNotices.length),
       title: String(input.title).trim(),
       importance: input.importance,
-      status: input.notifyLine === 'true' ? 'pending' : 'skipped',
+      status: notifyLine ? 'pending' : 'skipped',
       recipients: null,
       error: null,
+      imageCount,
       postedBy: '練習 事務員',
       createdAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
       sentAt: null,
       sentBy: null,
     };
     practiceNotices.push(notice);
-    console.log(`[練習] お知らせ「${notice.title}」を登録したことにしました（添付 ${files.length} つ。kintone には送っていません）`);
+    console.log(`[練習] お知らせ「${notice.title}」を登録したことにしました（添付 ${files.length} つ、LINE の画像 ${imageCount} 枚。kintone には送っていません）`);
     if (notice.status === 'pending') practiceSend(notice);
     send(res, 201, { recordId: notice.recordId, notice });
     return true;

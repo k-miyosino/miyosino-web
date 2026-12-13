@@ -7,7 +7,7 @@ import { KohoNotice } from '@/types/koho';
 export function noticeStatusLabel(notice: KohoNotice): string {
   switch (notice.status) {
     case 'sent':
-      return `LINE で送った（約 ${notice.recipients ?? '?'} 人）`;
+      return `LINE で送った（約 ${notice.recipients ?? '?'} 人${notice.imageCount ? `・画像 ${notice.imageCount} 枚` : ''}）`;
     case 'skipped':
       return 'LINE では送っていない';
     case 'pending':
