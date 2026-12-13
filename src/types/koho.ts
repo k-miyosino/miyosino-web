@@ -15,17 +15,10 @@ export interface KohoMicrocms {
   items: { name: string; where: string }[];
 }
 
-export interface KohoGuideRow {
-  area: string;
-  editIn: 'kintone' | 'microCMS' | 'ソース';
-  target: string;
-}
-
 export interface KohoLinks {
   me: { code: string; name: string };
   kintone: KohoKintoneApp[];
   microcms: KohoMicrocms;
-  guide: KohoGuideRow[];
 }
 
 /** 「言葉で頼む」の依頼（workers/api/_koho-requests.ts の KohoRequestView と合わせる） */

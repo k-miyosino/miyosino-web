@@ -22,15 +22,6 @@ export interface KohoMicrocms {
   items: { name: string; where: string }[];
 }
 
-export interface KohoGuideRow {
-  /** ホームページの場所 */
-  area: string;
-  /** どこで直すか */
-  editIn: 'kintone' | 'microCMS' | 'ソース';
-  /** 何を開くか */
-  target: string;
-}
-
 export interface KohoCatalogEnv {
   KINTONE_DOMAIN: string;
   KINTONE_APP_ID_HISTORY?: string;
@@ -132,28 +123,3 @@ export function buildMicrocms(env: KohoCatalogEnv): KohoMicrocms {
     ],
   };
 }
-
-/** 「この部分はここで直す」の早見表 */
-export const KOHO_GUIDE: KohoGuideRow[] = [
-  { area: 'ホームのいちばん上の写真', editIn: 'microCMS', target: 'トップの写真' },
-  { area: '組合員専用ページのお知らせ', editIn: 'kintone', target: 'お知らせ' },
-  { area: '回覧板・配布資料', editIn: 'kintone', target: '回覧板・配布資料' },
-  { area: 'イベント情報', editIn: 'kintone', target: 'イベント' },
-  { area: 'グリーンウェルネス', editIn: 'kintone', target: 'グリーンウェルネス' },
-  { area: '会議情報（議事録）', editIn: 'kintone', target: '会議情報' },
-  { area: '届出・申請書のダウンロード', editIn: 'kintone', target: '届出・申請書' },
-  { area: '「コミュニティ」のページの自治会活動の紹介', editIn: 'microCMS', target: 'コミュニティ活動' },
-  {
-    area: '「コミュニティ」のページのいちばん上の見出しと説明文',
-    editIn: 'ソース',
-    target: '広報ページの「ページの文章を言葉で頼む」から頼む',
-  },
-  { area: '共有施設・サービスのページ', editIn: 'microCMS', target: '共有施設・サービス' },
-  { area: '「特徴」のページの季節の写真', editIn: 'microCMS', target: '季節の写真' },
-  { area: '周辺施設', editIn: 'kintone', target: '周辺施設（Google から毎月自動で更新）' },
-  {
-    area: '各ページの文章（アクセスの説明・団地の紹介など）',
-    editIn: 'ソース',
-    target: '広報ページの「ページの文章を言葉で頼む」から頼む',
-  },
-];

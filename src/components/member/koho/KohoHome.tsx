@@ -8,18 +8,12 @@ import {
   fetchKohoLinks,
   fetchKohoRequests,
 } from '@/repositories/koho/kohoRepository';
-import { KohoGuideRow, KohoLinks, KohoNotice } from '@/types/koho';
+import { KohoLinks, KohoNotice } from '@/types/koho';
 import { MemberIdentityCard, MenuCard, MenuGroup } from '../MemberMenu';
 import KohoAnnouncementSection from './KohoAnnouncementSection';
 import KohoRequestSection from './KohoRequestSection';
 
-type View = 'home' | 'announce' | 'request' | 'guide' | 'links';
-
-const EDIT_IN_STYLE: Record<KohoGuideRow['editIn'], string> = {
-  kintone: 'bg-blue-100 text-blue-900',
-  microCMS: 'bg-purple-100 text-purple-900',
-  ソース: 'bg-gray-200 text-gray-800',
-};
+type View = 'home' | 'announce' | 'request' | 'links';
 
 /** お知らせのカードに出す状態（LINE で送れていないものがあれば、その数） */
 export function announceStatus(notices: KohoNotice[] | null): string | null {
@@ -111,8 +105,9 @@ export default function KohoHome() {
         </button>
         {view === 'announce' && <KohoAnnouncementSection />}
         {view === 'request' && <KohoRequestSection />}
-        {view === 'guide' && <KohoGuide links={links} />}
-        {view === 'links' && <KohoLinkList links={links} />}
+        {view === 'links' && (
+          <KohoLinkList links={links} onOpenRequest={() => open('request')} />
+        )}
       </div>
     );
   }
@@ -138,11 +133,6 @@ export default function KohoHome() {
 
       <MenuGroup title="自分で直す">
         <MenuCard
-          title="どこで直す？（早見表）"
-          description="ホームページのこの部分は、kintone・microCMS のどこで直すかを調べます"
-          onClick={() => open('guide')}
-        />
-        <MenuCard
           title="kintone・microCMS を開く"
           description="お知らせ・回覧板・行事などの kintone のアプリと、写真や紹介の文章の microCMS を開きます"
           onClick={() => open('links')}
@@ -152,54 +142,14 @@ export default function KohoHome() {
   );
 }
 
-/** 「この部分はここで直す」の早見表 */
-function KohoGuide({ links }: Readonly<{ links: KohoLinks }>) {
-  return (
-    <section className="flex flex-col gap-4" aria-labelledby="koho-guide">
-      <div className="flex flex-col gap-1">
-        <h2 id="koho-guide" className="text-2xl font-bold">
-          どこで直す？（早見表）
-        </h2>
-        <p className="text-base text-gray-600">
-          直したい場所を探して、右の「どこで直すか」を開いてください。kintone・microCMS
-          は、メニューの「kintone・microCMS を開く」から開けます。
-        </p>
-      </div>
-      <div className="bg-white border border-gray-300 rounded-2xl overflow-x-auto">
-        <table className="w-full text-left text-base sm:text-lg">
-          <thead className="bg-gray-100 text-gray-700">
-            <tr>
-              <th scope="col" className="px-4 py-3 font-medium">
-                ホームページの場所
-              </th>
-              <th scope="col" className="px-4 py-3 font-medium">
-                どこで直すか
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {links.guide.map((row) => (
-              <tr key={row.area} className="border-t border-gray-200">
-                <td className="px-4 py-3">{row.area}</td>
-                <td className="px-4 py-3">
-                  <span
-                    className={`inline-block rounded-md px-2 py-0.5 mr-2 text-sm font-bold ${EDIT_IN_STYLE[row.editIn]}`}
-                  >
-                    {row.editIn}
-                  </span>
-                  {row.target}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
-/** kintone のアプリと microCMS へのリンク */
-function KohoLinkList({ links }: Readonly<{ links: KohoLinks }>) {
+/**
+ * kintone のアプリと microCMS へのリンク。
+ * どちらでも直せないもの（各ページの文章など）は、「ページの文章を直してと頼む」へ案内する
+ */
+function KohoLinkList({
+  links,
+  onOpenRequest,
+}: Readonly<{ links: KohoLinks; onOpenRequest: () => void }>) {
   return (
     <div className="flex flex-col gap-10">
       <section className="flex flex-col gap-4" aria-labelledby="koho-kintone">
@@ -276,6 +226,26 @@ function KohoLinkList({ links }: Readonly<{ links: KohoLinks }>) {
             microCMS を開く
           </a>
         </div>
+      </section>
+
+      <section
+        className="bg-gray-50 border border-gray-300 rounded-2xl p-6 flex flex-col gap-3"
+        aria-labelledby="koho-not-here"
+      >
+        <h2 id="koho-not-here" className="text-xl font-bold">
+          ここにないもの
+        </h2>
+        <p className="text-base sm:text-lg text-gray-700">
+          各ページの文章（アクセスの説明・団地の紹介など）や、「コミュニティ」のページのいちばん上の見出しと説明文は、kintone
+          や microCMS では直せません。
+        </p>
+        <button
+          type="button"
+          onClick={onOpenRequest}
+          className="self-start inline-flex items-center min-h-12 px-5 rounded-xl border-2 border-blue-700 text-blue-800 hover:bg-blue-50 text-lg font-bold"
+        >
+          ページの文章を直してと頼む →
+        </button>
       </section>
     </div>
   );
