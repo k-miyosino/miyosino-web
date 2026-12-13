@@ -10,7 +10,7 @@ import {
   filterParkings,
   formatPeriod,
   formatYen,
-  memberName,
+  personName,
   parkingBuildings,
   parkingStateLabel,
   searchParkings,
@@ -216,7 +216,7 @@ export default function OfficeParkingSection({ onOpenUnit }: Readonly<Props>) {
                     )}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">
-                    {memberName(p.member, p.propertyName)}
+                    {personName(p.member, p.propertyName, p.fullName)}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     {formatPeriod(p.startDate, p.endDate)}
