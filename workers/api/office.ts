@@ -32,8 +32,12 @@ import {
   PropertyDetailRecord,
   PropertyRecord,
   buildParkings,
+  MemberDisplays,
+  MemberRecord,
   buildUnitDetail,
   buildUnits,
+  memberDisplaysByUser,
+  missingMemberCodes,
   todayJst,
 } from './_office';
 import {
@@ -259,7 +263,29 @@ async function handleUnits(env: Env, origin?: string): Promise<Response> {
     ]),
   ]);
   const date = todayJst();
-  return jsonResponse({ date, units: buildUnits(properties, ownerships, date) }, 200, origin);
+  const displays = await fetchMemberDisplays(env, missingMemberCodes(ownerships));
+  return jsonResponse({ date, units: buildUnits(properties, ownerships, date, displays) }, 200, origin);
+}
+
+/**
+ * 所有状況の「組合員」が空のもの（ログイン名だけ入っている）に出す、M_組合員の表示を読む。
+ * M_組合員のアプリを設定していないとき・読めないときは補わない（空のまま出す）
+ */
+async function fetchMemberDisplays(env: Env, codes: string[]): Promise<MemberDisplays> {
+  const valid = codes.filter((c) => LOGIN_CODE_PATTERN.test(c));
+  if (!env.KINTONE_APP_ID_MEMBER || valid.length === 0) return new Map();
+  try {
+    const members = await fetchAllRecords<MemberRecord>(
+      env,
+      env.KINTONE_APP_ID_MEMBER,
+      ['display', 'user', 'status'],
+      `user in (${valid.map((c) => `"${c}"`).join(', ')})`
+    );
+    return memberDisplaysByUser(members);
+  } catch (error) {
+    console.error('M_組合員の表示を読めませんでした', error);
+    return new Map();
+  }
 }
 
 const PROPERTY_NAME_PATTERN = /^\d{2}-\d{3,4}$/;
@@ -299,7 +325,8 @@ async function handleUnitDetail(env: Env, propertyName: string, origin?: string)
       `(member like "${propertyName}"${byUser})`
     );
   }
-  return jsonResponse(buildUnitDetail(property, ownerships, parkings, todayJst()), 200, origin);
+  const displays = await fetchMemberDisplays(env, missingMemberCodes(ownerships));
+  return jsonResponse(buildUnitDetail(property, ownerships, parkings, todayJst(), displays), 200, origin);
 }
 
 /** 駐車場の契約の一覧。駐車場契約のアプリを設定していなければ available: false */

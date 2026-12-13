@@ -6,8 +6,10 @@ import { OfficeUnitDetail } from '@/types/office';
 import OfficeRecordForm, { RecordMode } from './OfficeRecordForm';
 import { canEditOwnership, canEditParking } from './officeRecords';
 import {
+  MISSING_MEMBER_NOTE,
   formatPeriod,
   formatYen,
+  memberLabel,
   memberName,
   parkingStateLabel,
 } from './officeUnits';
@@ -122,8 +124,13 @@ export default function OfficeUnitDetailView({
           {owner ? (
             <>
               <p className="text-2xl font-bold">
-                {memberName(owner.member, unit.name)} 様
+                {owner.member
+                  ? `${memberName(owner.member, unit.name)} 様`
+                  : '（名前が台帳にありません）'}
               </p>
+              {owner.memberMissing && (
+                <p className="text-base text-red-800">{MISSING_MEMBER_NOTE}</p>
+              )}
               <p className="text-base text-gray-700">
                 ログイン名 {owner.userCode || '（なし）'}
               </p>
@@ -295,10 +302,15 @@ export default function OfficeUnitDetailView({
                     className={`border-t border-gray-200 ${o.current ? '' : 'text-gray-500'}`}
                   >
                     <td className="px-4 py-3 whitespace-nowrap">
-                      {memberName(o.member, unit.name)}
+                      {memberLabel(o.member) || '（名前が台帳にありません）'}
                       <span className="block text-sm text-gray-500">
-                        {o.userCode}
+                        ログイン名 {o.userCode || '（なし）'}
                       </span>
+                      {o.memberMissing && (
+                        <span className="block text-sm text-red-800">
+                          ※ 「組合員」が空です
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       {formatPeriod(o.startDate, o.endDate)}

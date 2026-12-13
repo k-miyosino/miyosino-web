@@ -33,6 +33,8 @@ export interface UnitOwner {
   /** Kintone ユーザーのコード（ログイン名） */
   userCode: string;
   startDate: string | null;
+  /** 所有状況の「組合員」が空で、ログイン名から M_組合員の表示を補ったもの（台帳の直しが要る） */
+  memberMissing: boolean;
 }
 
 export interface Unit {
@@ -47,6 +49,51 @@ export interface Unit {
   ownerConflict: boolean;
 }
 
+/** M_組合員のレコード（表示を補うのに使うフィールドだけ） */
+export interface MemberRecord {
+  display: KintoneField<string>;
+  user: KintoneField<{ code: string; name: string }[]>;
+  status?: KintoneField<string>; // 有効・無効
+}
+
+/** ログイン名 → M_組合員の表示。同じログイン名が複数あれば、有効なものを先にする */
+export type MemberDisplays = Map<string, string>;
+
+export function memberDisplaysByUser(members: MemberRecord[]): MemberDisplays {
+  const map: MemberDisplays = new Map();
+  const ordered = [...members].sort(
+    (a, b) => Number(b.status?.value === '有効') - Number(a.status?.value === '有効')
+  );
+  for (const m of ordered) {
+    const code = m.user.value[0]?.code;
+    if (code && m.display.value && !map.has(code)) map.set(code, m.display.value);
+  }
+  return map;
+}
+
+/** 「組合員」が空で、ログイン名だけ入っている所有状況のログイン名（M_組合員から表示を補うため） */
+export function missingMemberCodes(ownerships: OwnershipRecord[]): string[] {
+  return [
+    ...new Set(
+      ownerships
+        .filter((o) => !o.member.value.trim())
+        .map((o) => o.user.value[0]?.code ?? '')
+        .filter(Boolean)
+    ),
+  ];
+}
+
+/** 所有状況の組合員の表示。空なら、ログイン名から M_組合員の表示を補う */
+function ownershipMember(
+  ownership: OwnershipRecord,
+  displays: MemberDisplays
+): { member: string; memberMissing: boolean } {
+  const member = ownership.member.value.trim();
+  if (member) return { member, memberMissing: false };
+  const code = ownership.user.value[0]?.code ?? '';
+  return { member: displays.get(code) ?? '', memberMissing: true };
+}
+
 /** その日に所有中か（開始日 ≤ その日 ≤ 終了日。開始日・終了日が空なら、その側は限りなし） */
 export function isOwnedOn(ownership: OwnershipRecord, date: string): boolean {
   const start = ownership.start_date.value;
@@ -58,7 +105,8 @@ export function isOwnedOn(ownership: OwnershipRecord, date: string): boolean {
 export function buildUnits(
   properties: PropertyRecord[],
   ownerships: OwnershipRecord[],
-  date: string
+  date: string,
+  displays: MemberDisplays = new Map()
 ): Unit[] {
   const ownedByProperty = new Map<string, OwnershipRecord[]>();
   for (const ownership of ownerships) {
@@ -78,17 +126,21 @@ export function buildUnits(
         name: property.property_name.value,
         building: property.building.value,
         room: property.room_number.value,
-        owner: first
-          ? {
-              display: first.member.value,
-              userCode: first.user.value[0]?.code ?? '',
-              startDate: first.start_date.value,
-            }
-          : null,
+        owner: first ? toUnitOwner(first, displays) : null,
         ownerConflict: owned.length > 1,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name, 'ja', { numeric: true }));
+}
+
+function toUnitOwner(ownership: OwnershipRecord, displays: MemberDisplays): UnitOwner {
+  const { member, memberMissing } = ownershipMember(ownership, displays);
+  return {
+    display: member,
+    userCode: ownership.user.value[0]?.code ?? '',
+    startDate: ownership.start_date.value,
+    memberMissing,
+  };
 }
 
 /** 日本時間の今日（'YYYY-MM-DD'） */
@@ -126,6 +178,8 @@ export interface OwnershipView {
   id: string;
   /** M_組合員の表示（物件名＋名前） */
   member: string;
+  /** 「組合員」が空で、ログイン名から M_組合員の表示を補ったもの（台帳の直しが要る） */
+  memberMissing: boolean;
   userCode: string;
   startDate: string | null;
   endDate: string | null;
@@ -194,10 +248,14 @@ function newestFirst<T extends { startDate: string | null; id: string }>(a: T, b
   return byStart !== 0 ? byStart : Number(b.id) - Number(a.id);
 }
 
-export function toOwnershipView(record: OwnershipDetailRecord, date: string): OwnershipView {
+export function toOwnershipView(
+  record: OwnershipDetailRecord,
+  date: string,
+  displays: MemberDisplays = new Map()
+): OwnershipView {
   return {
     id: record.$id.value,
-    member: record.member.value,
+    ...ownershipMember(record, displays),
     userCode: record.user.value[0]?.code ?? '',
     startDate: record.start_date.value,
     endDate: record.end_date.value,
@@ -238,7 +296,8 @@ export function buildUnitDetail(
   property: PropertyDetailRecord,
   ownerships: OwnershipDetailRecord[],
   parkings: ParkingRecord[] | null,
-  date: string
+  date: string,
+  displays: MemberDisplays = new Map()
 ): UnitDetail {
   const name = property.property_name.value;
   const own = ownerships.filter((o) => o.property.value === name);
@@ -253,7 +312,7 @@ export function buildUnitDetail(
       managementFee: toNumber(property.management_fee),
       repairReserveFee: toNumber(property.repair_reserve_fee),
     },
-    ownerships: own.map((o) => toOwnershipView(o, date)).sort(newestFirst),
+    ownerships: own.map((o) => toOwnershipView(o, date, displays)).sort(newestFirst),
     parkings:
       parkings === null
         ? null

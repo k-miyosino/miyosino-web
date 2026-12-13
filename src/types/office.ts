@@ -11,6 +11,8 @@ export interface OfficeUnitOwner {
   /** Kintone ユーザーのコード（ログイン名） */
   userCode: string;
   startDate: string | null;
+  /** 所有状況の「組合員」が空で、ログイン名から M_組合員の表示を補ったもの（台帳の直しが要る） */
+  memberMissing?: boolean;
 }
 
 export interface OfficeUnit {
@@ -35,6 +37,8 @@ export interface OfficeOwnership {
   id: string;
   /** M_組合員の表示（物件名＋名前） */
   member: string;
+  /** 所有状況の「組合員」が空で、ログイン名から M_組合員の表示を補ったもの（台帳の直しが要る） */
+  memberMissing?: boolean;
   userCode: string;
   startDate: string | null;
   endDate: string | null;

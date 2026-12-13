@@ -134,3 +134,16 @@ export function parkingBuildings(
   );
   return [...set].sort((a, b) => Number(a) - Number(b));
 }
+
+/** 組合員の表示（「03-104則村」）を「3号棟 104号室 則村」の形にする。物件名が先頭になければ表示のまま。空なら空 */
+export function memberLabel(display: string): string {
+  const property = /^(\d{2}-\d{3,4})(?!\d)/.exec(display)?.[1];
+  if (!property) return display.trim();
+  const { building, room } = splitPropertyName(property);
+  const name = memberName(display, property);
+  return `${building}号棟 ${room}号室 ${name === display ? '' : name}`.trim();
+}
+
+/** 所有状況の「組合員」が空で、ログイン名から補ったことを知らせることば */
+export const MISSING_MEMBER_NOTE =
+  '台帳の所有の記録で「組合員」が空です（ログイン名から名前を出しています）。kintone で組合員を選び直してください';

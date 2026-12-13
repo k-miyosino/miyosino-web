@@ -9,6 +9,7 @@ import {
   formatPeriod,
   formatYen,
   groupUnitsByBuilding,
+  memberLabel,
   memberName,
   ownerName,
   parkingBuildings,
@@ -180,5 +181,15 @@ describe('parkingBuildings', () => {
         { propertyName: '' },
       ])
     ).toEqual(['2', '11']);
+  });
+});
+
+describe('memberLabel', () => {
+  it('組合員の表示を「号棟 号室 名前」にする', () => {
+    expect(memberLabel('03-104則村')).toBe('3号棟 104号室 則村');
+    expect(memberLabel('12-1203 田中 太郎')).toBe('12号棟 1203号室 田中 太郎');
+    expect(memberLabel('03-104')).toBe('3号棟 104号室');
+    expect(memberLabel('名前だけ')).toBe('名前だけ');
+    expect(memberLabel('')).toBe('');
   });
 });
