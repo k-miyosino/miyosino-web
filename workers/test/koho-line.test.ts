@@ -118,21 +118,23 @@ function fakeNoticesDb(initial: Partial<NoticeRow>[] = []) {
   return { db: db as unknown as D1Database, rows };
 }
 
-/** R2 の小さな代わり（put・get だけ） */
+/** KV の小さな代わり（put・get だけ）。期限も残して調べられるようにする */
 function fakeBucket(options: { putFails?: boolean } = {}) {
   const objects = new Map<string, Uint8Array>();
-  const bucket = {
-    async put(key: string, value: Uint8Array) {
-      if (options.putFails) throw new Error('R2 down');
+  const ttls = new Map<string, number | undefined>();
+  const store = {
+    async put(key: string, value: Uint8Array, opts?: { expirationTtl?: number }) {
+      if (options.putFails) throw new Error('KV down');
       objects.set(key, value);
-      return {};
+      ttls.set(key, opts?.expirationTtl);
     },
-    async get(key: string) {
+    async get(key: string, type: string) {
+      if (type !== 'arrayBuffer') throw new Error(`想定していない type: ${type}`);
       const value = objects.get(key);
-      return value ? { body: new Blob([value]).stream() } : null;
+      return value ? value.slice().buffer : null;
     },
   };
-  return { bucket: bucket as unknown as R2Bucket, objects };
+  return { bucket: store as unknown as KVNamespace, objects, ttls };
 }
 
 function makeEnv(db: D1Database, overrides: Record<string, unknown> = {}) {
@@ -509,15 +511,17 @@ describe('LINE に載せる画像（段階 2。LINE.md 7 章）', () => {
     ]);
   });
 
-  it('チェックした画像を R2 に置き、文字のあとに画像を付けて 1 度だけ送る。LINE はその URL から読める（ログインなし）', async () => {
+  it('チェックした画像を KV に置き、文字のあとに画像を付けて 1 度だけ送る。LINE はその URL から読める（ログインなし）', async () => {
     const calls = fakeServices();
     const { db, rows } = fakeNoticesDb();
-    const { bucket, objects } = fakeBucket();
+    const { bucket, objects, ttls } = fakeBucket();
     const env = makeEnv(db, { LINE_IMAGES: bucket });
     const response = await koho.fetch(await postForm({ ...input, notifyLine: 'true' }, [], undefined, 2), env);
     expect(response.status).toBe(201);
     expect(await response.json()).toMatchObject({ notice: { status: 'sent', imageCount: 2 } });
     expect(objects.size).toBe(4);
+    // 1 年で消える
+    expect([...ttls.values()]).toEqual(Array(4).fill(365 * 24 * 60 * 60));
     const ids = JSON.parse(rows[0].image_ids) as string[];
     expect(ids).toHaveLength(2);
     ids.forEach((id) => expect(id).toMatch(/^[0-9a-f]{32}$/));
@@ -544,7 +548,7 @@ describe('LINE に載せる画像（段階 2。LINE.md 7 章）', () => {
     }
   });
 
-  it('LINE で知らせないなら、画像があっても R2 には置かない', async () => {
+  it('LINE で知らせないなら、画像があっても KV には置かない', async () => {
     fakeServices();
     const { db, rows } = fakeNoticesDb();
     const { bucket, objects } = fakeBucket();
@@ -557,7 +561,7 @@ describe('LINE に載せる画像（段階 2。LINE.md 7 章）', () => {
     expect(rows[0].image_ids).toBe('[]');
   });
 
-  it('JPEG でない画像や 5 枚以上は 400 で、どこにも通信せず、R2 にも置かない', async () => {
+  it('JPEG でない画像や 5 枚以上は 400 で、どこにも通信せず、KV にも置かない', async () => {
     const calls = fakeServices();
     const { db } = fakeNoticesDb();
     const { bucket, objects } = fakeBucket();
@@ -573,7 +577,7 @@ describe('LINE に載せる画像（段階 2。LINE.md 7 章）', () => {
     expect(objects.size).toBe(0);
   });
 
-  it('R2 がなければ、画像付きは kintone に登録する前に止める', async () => {
+  it('KV がなければ、画像付きは kintone に登録する前に止める', async () => {
     const calls = fakeServices();
     const { db, rows } = fakeNoticesDb();
     const response = await koho.fetch(await postForm({ ...input, notifyLine: 'true' }, [], undefined, 1), makeEnv(db));
@@ -583,7 +587,7 @@ describe('LINE に載せる画像（段階 2。LINE.md 7 章）', () => {
     expect(rows).toHaveLength(0);
   });
 
-  it('R2 に置けなければ 502 で、kintone にも LINE にも送らない', async () => {
+  it('KV に置けなければ 502 で、kintone にも LINE にも送らない', async () => {
     const calls = fakeServices();
     const { db, rows } = fakeNoticesDb();
     const { bucket } = fakeBucket({ putFails: true });

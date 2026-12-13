@@ -66,8 +66,8 @@ interface Env extends KohoCatalogEnv {
   LINE_TEST_USER_IDS?: string;
   /** LINE のリンクに使うホームページの URL（wrangler.koho.toml の vars） */
   LINE_SITE_URL?: string;
-  /** LINE に載せる画像の置き場所（R2 miyosino-line-images。段階 2） */
-  LINE_IMAGES?: R2Bucket;
+  /** LINE に載せる画像の置き場所（KV miyosino-line-images。段階 2） */
+  LINE_IMAGES?: KVNamespace;
 }
 
 function announcementsConfig(env: Env, request: Request): AnnouncementsConfig | null {

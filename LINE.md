@@ -132,7 +132,7 @@ LINE公式アカウントは、だれでも友だちになれます。組合員�
 | `LINE_CHANNEL_ACCESS_TOKEN` | Messaging API のチャネルアクセストークン |
 | `LINE_TEST_USER_IDS` | テスト送信の宛先（運営の LINE のユーザー ID。カンマ区切り） |
 | `LINE_SITE_URL`（vars） | LINE のリンクに使うホームページの URL（`wrangler.koho.toml`。今は GitHub Pages。本番のドメインに移ったら直す） |
-| R2 `miyosino-line-images`（binding `LINE_IMAGES`） | LINE に載せる画像の置き場所（7 章。段階 2）。1 年たったら消すルールを付ける（10-3） |
+| KV `miyosino-line-images`（binding `LINE_IMAGES`） | LINE に載せる画像の置き場所（7 章。段階 2）。置くときに 1 年の期限を付ける。R2 はアカウントで有効にするのに支払い方法の登録が要るため、無料のまま使える KV にした（2026-12） |
 
 - 運用ダッシュボードの秘密情報の一覧（`workers/api/_ops-catalog.ts`）に、上の 2 つのトークンと入れ替えの手順を足す
 
@@ -153,9 +153,9 @@ LINE公式アカウントは、だれでも友だちになれます。組合員�
 |---|---|---|
 | 画像を縮める | `src/components/member/koho/lineImage.ts` | チェックした JPG・PNG を、ブラウザで JPEG に作り直す（長い辺 2048px と 240px）。kintone の添付は元のファイルのまま |
 | 画面 | `KohoAnnouncementSection.tsx` | 「LINE でも知らせる」のとき、添付の JPG・PNG に「LINE にも載せる」のチェック（4 枚まで）。確認画面に届く画像を出す。テスト送信にも付く |
-| API | `_koho-announcements.ts`・`_koho-line.ts` | 画像を確かめ（JPEG か・枚数・大きさ）、R2 に置いてから kintone に登録する。文字のあとに画像の吹き出しを付けて送る。`GET /line/images/…` で画像を返す |
+| API | `_koho-announcements.ts`・`_koho-line.ts` | 画像を確かめ（JPEG か・枚数・大きさ）、KV に置いてから kintone に登録する。文字のあとに画像の吹き出しを付けて送る。`GET /line/images/…` で画像を返す |
 | 記録 | `workers/migrations/koho/0003_add_line_notice_images.sql` | `line_notices.image_ids`（画像の名前。送り直すときも同じ画像を付ける） |
-| テスト | `workers/test/koho-line.test.ts`・`lineImage.test.ts` ほか | R2 も偽物。チェックしていない画像や「LINE でも知らせる」を外したときの画像を R2 に置かないこと、JPEG 以外・5 枚以上を断ること、画像の URL は置いたものにしか答えないこと |
+| テスト | `workers/test/koho-line.test.ts`・`lineImage.test.ts` ほか | KV も偽物。チェックしていない画像や「LINE でも知らせる」を外したときの画像を KV に置かないこと、1 年の期限を付けること、JPEG 以外・5 枚以上を断ること、画像の URL は置いたものにしか答えないこと |
 
 ### 5-6. LINE公式アカウントを入れ替えられるようにする
 
@@ -183,14 +183,16 @@ LINE公式アカウントは、だれでも友だちになれます。組合員�
 
 ## 7. 画像の添付
 
-- LINE の画像メッセージは、LINE が HTTPS の URL から画像を読みに来る。そこで、**チェックを付けた画像だけ**を R2 にコピーし、`GET /line/images/{id}.jpg`（プレビューは `{id}-preview.jpg`）からログインなしで返す。kintone の添付は今のまま非公開
+- LINE の画像メッセージは、LINE が HTTPS の URL から画像を読みに来る。そこで、**チェックを付けた画像だけ**を KV（Cloudflare Workers KV）にコピーし、`GET /line/images/{id}.jpg`（プレビューは `{id}-preview.jpg`）からログインなしで返す。kintone の添付は今のまま非公開
 - `id` は推測できないランダムな値（128 ビット。16 進 32 文字）にする。一覧を返す API は作らない。形の違う名前・置いていない名前には 404
 - 画像はブラウザで縮めてから上げる（元の画像: 長い辺 2048px の JPEG、プレビュー: 240px）。LINE の上限（元 10 MB・プレビュー 1 MB）に収まり、作り直すときに写真の位置情報（Exif）も消える。Worker は JPEG だけを受け付ける
 - 選べるのは、「LINE でも知らせる」を付けたときの、添付のうち JPG・PNG だけ。4 枚まで（文字 1 つ ＋ 画像 4 枚 ＝ 吹き出し 5 つ）。何枚付けても、友だち 1 人につき 1 通と数える
-- 「LINE でも知らせる」を外して出したときは、画像を R2 に置かない。あとから一覧の「LINE で知らせる」で送るときは、文字だけになる
-- 送る順: 画像を R2 に置く → kintone に登録 → LINE。R2 に置けなければ、kintone にも登録しない。送り直すときは、登録のときに選んだ画像（`line_notices.image_ids`）を同じように付ける
-- テスト送信で付けた画像も R2 に置く（LINE が読みに来るため）。出さずにやめても、1 年で消える
-- R2 の画像は 1 年残して消す（R2 のライフサイクルのルール。10-3。古い LINE を開いたときに画像が出なくなるのはそのあと。期間は 9 章で決める）
+- 「LINE でも知らせる」を外して出したときは、画像を KV に置かない。あとから一覧の「LINE で知らせる」で送るときは、文字だけになる
+- 送る順: 画像を KV に置く → kintone に登録 → LINE。KV に置けなければ、kintone にも登録しない。送り直すときは、登録のときに選んだ画像（`line_notices.image_ids`）を同じように付ける
+- テスト送信で付けた画像も KV に置く（LINE が読みに来るため）。出さずにやめても、1 年で消える
+- KV の画像は 1 年残して消す（置くときに付ける期限 `IMAGE_TTL_SECONDS`。古い LINE を開いたときに画像が出なくなるのはそのあと。期間は 9 章で決める）
+- KV の無料枠（保存 1 GB・書き込み 1 日 1,000 回・読み込み 1 日 10 万回）に収まる。縮めた画像は 1 枚 1〜2 MB ほどで、お知らせ 1 件に 4 枚なら書き込みは 8 回
+- KV は、書いた場所から遠い場所では、読めるようになるまで最大 1 分ほどかかることがある。送った直後に画像が出ないときは、少しおいて開き直すと出る（テスト送信で確かめる）
 - 投稿画面で「名前・部屋番号・顔・車のナンバーが写っていないか」を確かめるよう添える
 
 ## 8. セキュリティ・確かめ方
@@ -198,11 +200,11 @@ LINE公式アカウントは、だれでも友だちになれます。組合員�
 - 投稿の API は広報委員（JWT の `koho`）にだけ答える。画像を返す `GET /line/images/:id` だけはログインなしで答えるが、チェックを付けた画像しか置かない
 - kintone の API トークンは閲覧・追加だけ。LINE のトークンと一緒に koho Worker のシークレットにだけ置く。フロントエンドのコードには書かない
 - 広報委員をやめた人は「広報」グループから外す（KOHO.md 7 章と同じ）
-- **テストで本物に届かせない**: Workers のテスト（`workers/test/`）では、kintone・LINE・R2 をすべて偽物に差し替える。テストの初めに「偽物が呼ばれ、`api.line.me` には 1 度も届いていない」ことを確かめる。LINE の配信は取り消せないため
+- **テストで本物に届かせない**: Workers のテスト（`workers/test/`）では、kintone・LINE・KV をすべて偽物に差し替える。テストの初めに「偽物が呼ばれ、`api.line.me` には 1 度も届いていない」ことを確かめる。LINE の配信は取り消せないため
 - 手元で試すときは、練習用のサーバー（`scripts/office-practice.mjs`）に偽の `/koho/announcements…` と `/koho/line/test` を足した。kintone にも LINE にも送らない（`npm run koho:practice`）
 - 本物で初めて試すときは、テスト送信（運営の LINE にだけ届く）で文面と画像を確かめてから、友だち全員に送る
 
-テストを足すもの: 文面の作り方（6 章）、「LINE でも知らせる」の初めの状態が重要度で決まり、自分で付け外ししたあとは変わらないこと（4 章）、チェックを外したら LINE を呼ばないこと、二重に送らないこと（5-3）、残りの通数が足りないときに送らないこと（5-2）、広報委員でなければ 403、チェックしていない画像を R2 に置かないこと。
+テストを足すもの: 文面の作り方（6 章）、「LINE でも知らせる」の初めの状態が重要度で決まり、自分で付け外ししたあとは変わらないこと（4 章）、チェックを外したら LINE を呼ばないこと、二重に送らないこと（5-3）、残りの通数が足りないときに送らないこと（5-2）、広報委員でなければ 403、チェックしていない画像を KV に置かないこと。
 
 ## 9. 決めてほしいこと・決まったこと
 
@@ -212,7 +214,7 @@ LINE公式アカウントは、だれでも友だちになれます。組合員�
 |---|---|
 | 正式な LINE公式アカウントの名義と管理する人 | 当面は今のアカウントで進める（決まったことの表）。組合で正式に決めたら、5-6 の手順で入れ替える |
 | 有料プランに上げる時期 | 無料プランは月 200 通（友だちの数 × 配信回数）。友だちが増えて月の配信が足りなくなったら、ライトプラン（月 5,000 円・税別、5,000 通）を考える。料金は申し込む前に公式の料金ページで確かめる |
-| R2 の画像を残す期間 | 1 年（10-3 のルールで、ひとまず 365 日にしている。変えるときはルールを入れ直す） |
+| 画像を残す期間 | 1 年（ひとまず 365 日。変えるときは `_koho-line.ts` の `IMAGE_TTL_SECONDS` を直す。すでに置いた画像の期限は変わらない） |
 
 ### 決まったこと
 
@@ -257,10 +259,8 @@ LINE のトークンを入れないうちは、「LINE でも知らせる」を�
 
 ### 10-3. 段階 2（画像）を本番で使う設定
 
-`workers/` で、次を順に行います。**1 は main にマージする前に**済ませてください。R2 のバケットがないと、koho Worker のデプロイが失敗します。
+KV の名前空間 `miyosino-line-images` は作ってあり、id は `wrangler.koho.toml` に書いた（2026-12）。`workers/` で、次を順に行います。
 
-1. R2 のバケットを作る: `npx wrangler r2 bucket create miyosino-line-images`
-2. 1 年たった画像を消すルールを付ける: `npx wrangler r2 bucket lifecycle add miyosino-line-images expire-1-year --expire-days 365 --config wrangler.koho.toml`（プレフィックスを聞かれたら空のまま）
-3. D1 に列を足す: `npx wrangler d1 migrations apply miyosino-koho --remote --config wrangler.koho.toml`（`0003_add_line_notice_images.sql`）。**main にマージする前に**済ませる（新しい Worker は `image_ids` の列を読むため、ないと「お知らせを出す」が動かない）
-4. develop → staging → main とマージする。staging で画面が先に新しくなり、main で Worker が新しくなる。その間に画像を付けて出すと、古い Worker は画像を無視して文字だけ送るので、main まで続けてマージする
-5. 広報ページで、写真を付けて「LINE にも載せる」にチェックし、確認画面で「運営の LINE にだけテスト送信」を押す。画像が LINE に出るか（タップして大きく開けるか）を確かめる
+1. D1 に列を足す: `npx wrangler d1 migrations apply miyosino-koho --remote --config wrangler.koho.toml`（`0003_add_line_notice_images.sql`）。**main にマージする前に**済ませる（新しい Worker は `image_ids` の列を読むため、ないと「お知らせを出す」が動かない）
+2. develop → staging → main とマージする。staging で画面が先に新しくなり、main で Worker が新しくなる。その間に画像を付けて出すと、古い Worker は画像を無視して文字だけ送るので、main まで続けてマージする
+3. 広報ページで、写真を付けて「LINE にも載せる」にチェックし、確認画面で「運営の LINE にだけテスト送信」を押す。画像が LINE に出るか（タップして大きく開けるか）を確かめる

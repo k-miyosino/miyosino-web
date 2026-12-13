@@ -10,7 +10,7 @@
  * - GET  /line/images/:id.jpg         LINE が画像を読みに来る先（ログインなし。koho.ts が認証の前に呼ぶ）
  *
  * LINE に載せる画像（段階 2）は、multipart の lineImages（元）と linePreviews（プレビュー）で、同じ順に受け取る。
- * ブラウザで縮めた JPEG だけを受け付け、R2（LINE_IMAGES）に置いてから kintone に登録する。
+ * ブラウザで縮めた JPEG だけを受け付け、KV（LINE_IMAGES）に 1 年の期限で置いてから kintone に登録する。
  *
  * kintone の登録が先。LINE だけ失敗したら、記録を残して画面から送り直せるようにする。
  */
@@ -20,6 +20,7 @@ import { JWTPayload } from './_jwt';
 import {
   ANNOUNCEMENTS_APP_ID,
   IMAGE_PATH,
+  IMAGE_TTL_SECONDS,
   LineImageUpload,
   NoticeRow,
   NoticeStatus,
@@ -52,8 +53,8 @@ export interface AnnouncementsConfig {
   lineToken?: string;
   lineTestUserIds?: string;
   siteUrl: string;
-  /** LINE に載せる画像の置き場所（R2 miyosino-line-images。なければ画像は載せられない） */
-  images?: R2Bucket;
+  /** LINE に載せる画像の置き場所（KV miyosino-line-images。なければ画像は載せられない） */
+  images?: KVNamespace;
   /** この Worker の URL（LINE が画像を読みに来る先。https://…workers.dev） */
   workerOrigin: string;
 }
@@ -118,15 +119,14 @@ async function readLineImages(form: FormData): Promise<{ images: LineImageUpload
   return { images, previewCount: previews.length };
 }
 
-/** 画像を R2 に置き、名前を返す */
-async function storeLineImages(bucket: R2Bucket, images: LineImageUpload[]): Promise<string[]> {
+/** 画像を KV に置き（1 年で消える）、名前を返す */
+async function storeLineImages(store: KVNamespace, images: LineImageUpload[]): Promise<string[]> {
   const ids: string[] = [];
   for (const image of images) {
     const id = newImageId();
     const keys = imageKeys(id);
-    const httpMetadata = { contentType: 'image/jpeg' };
-    await bucket.put(keys.original, image.original, { httpMetadata });
-    await bucket.put(keys.preview, image.preview, { httpMetadata });
+    await store.put(keys.original, image.original, { expirationTtl: IMAGE_TTL_SECONDS });
+    await store.put(keys.preview, image.preview, { expirationTtl: IMAGE_TTL_SECONDS });
     ids.push(id);
   }
   return ids;
@@ -264,7 +264,7 @@ export async function handleCreate(
     try {
       imageIds = await storeLineImages(config.images, lineImages);
     } catch (error) {
-      console.error('[Koho] R2 put failed:', error);
+      console.error('[Koho] KV put failed:', error);
       return jsonResponse({ error: 'images_failed', messages: [IMAGES_FAILED] }, 502, origin);
     }
   }
@@ -378,7 +378,7 @@ export async function handleTestSend(
     try {
       imageIds = await storeLineImages(config.images, images);
     } catch (error) {
-      console.error('[Koho] R2 put failed:', error);
+      console.error('[Koho] KV put failed:', error);
       return jsonResponse({ error: 'images_failed', messages: ['画像を LINE 用に置けませんでした'] }, 502, origin);
     }
   }
@@ -398,14 +398,14 @@ export async function handleTestSend(
  * LINE が画像を読みに来る先（GET /line/images/{id}.jpg・{id}-preview.jpg）。ログインなしで答える。
  * 置いてあるのは、投稿した人が「LINE にも載せる」とチェックした画像だけ。一覧を返す API はない
  */
-export async function handleLineImage(request: Request, bucket: R2Bucket | undefined, path: string): Promise<Response> {
+export async function handleLineImage(request: Request, store: KVNamespace | undefined, path: string): Promise<Response> {
   const match = IMAGE_PATH.exec(path);
-  if (!match || !bucket || (request.method !== 'GET' && request.method !== 'HEAD')) {
+  if (!match || !store || (request.method !== 'GET' && request.method !== 'HEAD')) {
     return new Response('Not found', { status: 404 });
   }
-  const object = await bucket.get(`${match[1]}.jpg`);
-  if (!object) return new Response('Not found', { status: 404 });
-  return new Response(request.method === 'HEAD' ? null : object.body, {
+  const image = await store.get(`${match[1]}.jpg`, 'arrayBuffer');
+  if (!image) return new Response('Not found', { status: 404 });
+  return new Response(request.method === 'HEAD' ? null : image, {
     headers: {
       'Content-Type': 'image/jpeg',
       'Cache-Control': 'public, max-age=86400',

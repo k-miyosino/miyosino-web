@@ -7,7 +7,7 @@
  * 同じ X-Line-Retry-Key で二重に送らないようにする（LINE.md 5-3）。
  *
  * 画像（段階 2。LINE.md 7 章）: 投稿した人がチェックした画像だけを、ブラウザで縮めた JPEG で受け取り、
- * R2 に推測できない名前で置く。LINE はその画像を GET /line/images/:id.jpg（ログインなし）から読みに来る。
+ * KV（miyosino-line-images）に推測できない名前で、1 年の期限を付けて置く。LINE はその画像を GET /line/images/:id.jpg（ログインなし）から読みに来る。
  */
 
 /** お知らせのアプリ（announcements.ts・_koho-catalog.ts と同じ） */
@@ -120,7 +120,10 @@ export function newImageId(): string {
 /** GET /line/images/:file の :file。元の画像は {id}.jpg、プレビューは {id}-preview.jpg */
 export const IMAGE_PATH = /^\/line\/images\/([0-9a-f]{32}(?:-preview)?)\.jpg$/;
 
-/** R2 に置くときの名前 */
+/** LINE に載せる画像を残す期間（KV の期限。LINE.md 7 章。1 年） */
+export const IMAGE_TTL_SECONDS = 365 * 24 * 60 * 60;
+
+/** KV に置くときの名前 */
 export function imageKeys(id: string): { original: string; preview: string } {
   return { original: `${id}.jpg`, preview: `${id}-preview.jpg` };
 }
