@@ -124,7 +124,7 @@ export default function KohoAnnouncementSection() {
       .catch((e: unknown) =>
         setLoadError(
           e instanceof KohoNotConfiguredError
-            ? 'お知らせを出すしくみは、まだ準備中です。いまは上の kintone のリンクから書いてください。'
+            ? 'お知らせを出すしくみは、まだ準備中です。いまはメニューの「kintone・microCMS を開く」から、kintone のお知らせに書いてください。'
             : 'お知らせの一覧を読み込めませんでした。時間をおいて、もう一度開いてください。'
         )
       );
