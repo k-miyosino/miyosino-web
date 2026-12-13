@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode, useCallback, useEffect, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   KohoNotConfiguredError,
   KohoRequestError,
@@ -22,6 +22,12 @@ export const MAX_TITLE = 80;
 export const MAX_BODY = 5000;
 export const MAX_FILES = 5;
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+/** ファイルの大きさを「1.2 MB」「340 KB」の形にする */
+export function formatSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
 
 /** 「LINE でも知らせる」の初めの状態（LINE.md 4 章。Worker の defaultNotifyLine と同じ） */
 export function defaultNotifyLine(importance: string): boolean {
@@ -90,6 +96,7 @@ export default function KohoAnnouncementSection() {
   // 投稿する人が自分で付け外ししたら、重要度を変えてもチェックを変えない（LINE.md 4 章）
   const [notifyTouched, setNotifyTouched] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<KohoAnnouncementPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -389,17 +396,73 @@ export default function KohoAnnouncementSection() {
                       ))}
                     </select>
                   </label>
-                  <label className="flex flex-col gap-2 text-lg font-medium">
-                    <span>添付（任意。1 つ 10 MB まで、5 つまで）</span>
+                  <div className="flex flex-col gap-2 text-lg font-medium">
+                    <span id="koho-attach-label">
+                      添付（任意。1 つ 10 MB まで、5 つまで）
+                    </span>
                     <input
+                      ref={fileInput}
                       type="file"
                       multiple
-                      onChange={(e) =>
-                        setFiles(Array.from(e.target.files ?? []))
-                      }
-                      className="text-base"
+                      aria-labelledby="koho-attach-label"
+                      onChange={(e) => {
+                        const picked = Array.from(e.target.files ?? []);
+                        // 選び直すたびに足していく（同じ名前のものは入れ替える）
+                        setFiles((prev) => [
+                          ...prev.filter(
+                            (f) => !picked.some((p) => p.name === f.name)
+                          ),
+                          ...picked,
+                        ]);
+                        // 同じファイルをもう一度選んでも onChange が起きるように空にする
+                        e.target.value = '';
+                      }}
+                      className="hidden"
                     />
-                  </label>
+                    {files.length > 0 && (
+                      <ul className="flex flex-col gap-2">
+                        {files.map((f) => (
+                          <li
+                            key={f.name}
+                            className="flex items-center justify-between gap-3 rounded-xl border-2 border-gray-300 bg-gray-50 px-3 py-2 text-base"
+                          >
+                            <span className="break-all">
+                              📎 {f.name}
+                              <span className="ml-2 text-gray-600">
+                                （{formatSize(f.size)}）
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFiles((prev) =>
+                                  prev.filter((x) => x.name !== f.name)
+                                )
+                              }
+                              className="shrink-0 min-h-10 rounded-lg border-2 border-gray-400 bg-white px-3 font-bold"
+                            >
+                              外す
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {files.length < MAX_FILES && (
+                      <button
+                        type="button"
+                        onClick={() => fileInput.current?.click()}
+                        className="self-start min-h-12 rounded-xl border-2 border-dashed border-green-700 bg-white px-4 font-bold text-green-800"
+                      >
+                        ＋{' '}
+                        {files.length > 0 ? 'ファイルを足す' : 'ファイルを選ぶ'}
+                      </button>
+                    )}
+                    <span className="text-base font-normal text-gray-600">
+                      PDF・Word・Excel・写真（JPG・PNG）など、どのファイルでも
+                      kintone のお知らせに付きます。LINE
+                      には添付を送らず、お知らせへのリンクだけを送ります。
+                    </span>
+                  </div>
                   <label className="flex items-center gap-3 text-lg font-medium">
                     <input
                       type="checkbox"

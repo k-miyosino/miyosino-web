@@ -42,6 +42,7 @@ vi.mock('@/repositories/koho/kohoRepository', () => {
 
 import KohoAnnouncementSection, {
   defaultNotifyLine,
+  formatSize,
   lineProblem,
   validateAnnouncement,
 } from './KohoAnnouncementSection';
@@ -207,6 +208,38 @@ describe('「LINE でも知らせる」のチェック', () => {
       target: { value: '推奨' },
     });
     expect(checkbox().checked).toBe(false);
+  });
+});
+
+describe('添付', () => {
+  const pick = (...names: string[]) =>
+    fireEvent.change(screen.getByLabelText(/^添付/), {
+      target: {
+        files: names.map((n) => new File(['x'.repeat(2048)], n)),
+      },
+    });
+
+  it('選んだファイルを一覧に出し、足したり外したりできる。5 つでボタンが消える', async () => {
+    await fillForm('任意');
+    expect(
+      screen.getByRole('button', { name: '＋ ファイルを選ぶ' })
+    ).toBeTruthy();
+    pick('a.pdf', 'b.jpg');
+    expect(screen.getByText(/a\.pdf/)).toBeTruthy();
+    expect(screen.getByText(/b\.jpg/)).toBeTruthy();
+    pick('c.pdf');
+    expect(screen.getAllByRole('button', { name: '外す' })).toHaveLength(3);
+    fireEvent.click(screen.getAllByRole('button', { name: '外す' })[0]);
+    expect(screen.queryByText(/a\.pdf/)).toBeNull();
+    pick('d.pdf', 'e.pdf', 'f.pdf');
+    expect(screen.getAllByRole('button', { name: '外す' })).toHaveLength(5);
+    expect(screen.queryByRole('button', { name: /ファイルを/ })).toBeNull();
+  });
+
+  it('大きさは KB・MB で出す', () => {
+    expect(formatSize(2048)).toBe('2 KB');
+    expect(formatSize(100)).toBe('1 KB');
+    expect(formatSize(3.5 * 1024 * 1024)).toBe('3.5 MB');
   });
 });
 
