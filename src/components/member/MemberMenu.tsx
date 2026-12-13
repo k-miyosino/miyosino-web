@@ -5,11 +5,27 @@
  * トップに「ログイン中」のカードと、やることのメニューのカードを並べ、押すとその画面だけを出す
  */
 
+/**
+ * 役割ごとの kintone ユーザーの表示名（例: 「[2026協力] (03-104)則村 篤」）を、区分・部屋・名前に分ける。
+ * 形が合わない表示名（ふだんの個人のアカウントなど）は null（そのまま出す）
+ */
+export function parseDisplayName(
+  displayName: string
+): { group: string; room: string; name: string } | null {
+  const match =
+    /^\s*[[［]\s*([^\]］]+?)\s*[\]］]\s*[(（]\s*([^)）]+?)\s*[)）]\s*(.+?)\s*$/.exec(
+      displayName
+    );
+  if (!match) return null;
+  return { group: match[1], room: match[2], name: match[3] };
+}
+
 /** だれがどの役割でログインしているか。本文の文章と見分けがつくよう、枠で囲んで項目名を付ける */
 export function MemberIdentityCard({
   name,
   role,
 }: Readonly<{ name: string; role: string }>) {
+  const parsed = parseDisplayName(name);
   return (
     <section
       aria-label="ログイン中のアカウント"
@@ -24,8 +40,22 @@ export function MemberIdentityCard({
       <dl className="flex flex-wrap items-center gap-x-6 gap-y-1">
         <div className="flex flex-col">
           <dt className="text-sm text-gray-600">ログイン中</dt>
-          <dd className="text-lg font-bold text-gray-900">{name} さん</dd>
+          <dd className="text-lg font-bold text-gray-900">
+            {parsed ? parsed.name : name} さん
+          </dd>
         </div>
+        {parsed && (
+          <>
+            <div className="flex flex-col">
+              <dt className="text-sm text-gray-600">区分</dt>
+              <dd className="text-lg text-gray-900">{parsed.group}</dd>
+            </div>
+            <div className="flex flex-col">
+              <dt className="text-sm text-gray-600">部屋</dt>
+              <dd className="text-lg text-gray-900">{parsed.room}</dd>
+            </div>
+          </>
+        )}
         <div className="flex flex-col">
           <dt className="text-sm text-gray-600">役割</dt>
           <dd>
