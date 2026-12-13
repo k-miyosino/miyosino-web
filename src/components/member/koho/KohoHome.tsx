@@ -4,11 +4,16 @@ import { useEffect, useState } from 'react';
 import { isKohoMember } from '@/shared/utils/auth';
 import {
   KohoForbiddenError,
+  fetchAnnouncementNotices,
   fetchKohoLinks,
+  fetchKohoRequests,
 } from '@/repositories/koho/kohoRepository';
-import { KohoGuideRow, KohoLinks } from '@/types/koho';
+import { KohoGuideRow, KohoLinks, KohoNotice } from '@/types/koho';
+import { MemberIdentityCard, MenuCard, MenuGroup } from '../MemberMenu';
 import KohoAnnouncementSection from './KohoAnnouncementSection';
 import KohoRequestSection from './KohoRequestSection';
+
+type View = 'home' | 'announce' | 'request' | 'guide' | 'links';
 
 const EDIT_IN_STYLE: Record<KohoGuideRow['editIn'], string> = {
   kintone: 'bg-blue-100 text-blue-900',
@@ -16,14 +21,27 @@ const EDIT_IN_STYLE: Record<KohoGuideRow['editIn'], string> = {
   ソース: 'bg-gray-200 text-gray-800',
 };
 
+/** お知らせのカードに出す状態（LINE で送れていないものがあれば、その数） */
+export function announceStatus(notices: KohoNotice[] | null): string | null {
+  if (!notices) return null;
+  const unsent = notices.filter(
+    (n) => n.status === 'failed' || n.status === 'sending'
+  ).length;
+  return unsent > 0 ? `LINE で送れていないものが ${unsent} 件` : null;
+}
+
 /**
- * 広報ページ（KOHO.md 4・5 章）。
- * kintone の各アプリ・microCMS へのリンクと、「この部分はここで直す」の早見表、ページの文章を言葉で頼む欄を並べる。
+ * 広報ページ（KOHO.md 4・5 章、LINE.md）。
+ * 事務員専用ページと同じく、トップに「ログイン中」のカードとメニューを並べ、押すとその画面だけを出す。
  * リンクの中身は koho Worker が広報委員にだけ返す
  */
 export default function KohoHome() {
   const [links, setLinks] = useState<KohoLinks | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<View>('home');
+  // メニューのカードに出す状態（読めなければ null のまま。トップの表示だけに使う）
+  const [requestStatus, setRequestStatus] = useState<string | null>(null);
+  const [noticeStatus, setNoticeStatus] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.resolve()
@@ -41,6 +59,30 @@ export default function KohoHome() {
       });
   }, []);
 
+  // トップを出すたびに読み直す（依頼やお知らせを出して戻ったときに、古い数を出さない）
+  useEffect(() => {
+    if (!links || view !== 'home') return;
+    let cancelled = false;
+    fetchKohoRequests()
+      .then((data) => {
+        if (!cancelled)
+          setRequestStatus(`今月 ${data.used} / ${data.limit} 件`);
+      })
+      .catch(() => {
+        if (!cancelled) setRequestStatus(null);
+      });
+    fetchAnnouncementNotices()
+      .then((notices) => {
+        if (!cancelled) setNoticeStatus(announceStatus(notices));
+      })
+      .catch(() => {
+        if (!cancelled) setNoticeStatus(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [links, view]);
+
   if (error) {
     return (
       <p className="bg-yellow-50 border border-yellow-300 text-yellow-900 rounded-lg p-6 text-lg">
@@ -52,52 +94,114 @@ export default function KohoHome() {
     return <p className="text-lg text-gray-600">読み込み中...</p>;
   }
 
+  const open = (next: View) => {
+    setView(next);
+    window.scrollTo({ top: 0 });
+  };
+
+  if (view !== 'home') {
+    return (
+      <div className="flex flex-col gap-6 text-gray-900">
+        <button
+          type="button"
+          onClick={() => open('home')}
+          className="self-start text-lg font-medium text-blue-700 hover:text-blue-900 min-h-11"
+        >
+          ← メニューに戻る
+        </button>
+        {view === 'announce' && <KohoAnnouncementSection />}
+        {view === 'request' && <KohoRequestSection />}
+        {view === 'guide' && <KohoGuide links={links} />}
+        {view === 'links' && <KohoLinkList links={links} />}
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col gap-10 text-gray-900">
-      <p className="text-lg text-gray-600">{links.me.name} さん（広報委員）</p>
+    <div className="flex flex-col gap-8 text-gray-900">
+      <MemberIdentityCard name={links.me.name} role="広報委員" />
 
-      <KohoAnnouncementSection />
+      <MenuGroup title="組合員に知らせる・頼む">
+        <MenuCard
+          title="お知らせを出す"
+          description="組合員専用ページの「お知らせ」に出し、組合員の kintone に通知します。LINE でも知らせられます"
+          status={noticeStatus}
+          onClick={() => open('announce')}
+        />
+        <MenuCard
+          title="ページの文章を直してと頼む"
+          description="アクセスの説明や団地の紹介など、ページの文章の直しを言葉で頼みます。システム管理者が確かめてから公開します"
+          status={requestStatus}
+          onClick={() => open('request')}
+        />
+      </MenuGroup>
 
-      <section className="flex flex-col gap-4" aria-labelledby="koho-guide">
-        <div className="flex flex-col gap-1">
-          <h2 id="koho-guide" className="text-2xl font-bold">
-            どこで直す？（早見表）
-          </h2>
-          <p className="text-base text-gray-600">
-            直したい場所を探して、右の「どこで直すか」を開いてください。
-          </p>
-        </div>
-        <div className="bg-white border border-gray-300 rounded-2xl overflow-x-auto">
-          <table className="w-full text-left text-base sm:text-lg">
-            <thead className="bg-gray-100 text-gray-700">
-              <tr>
-                <th scope="col" className="px-4 py-3 font-medium">
-                  ホームページの場所
-                </th>
-                <th scope="col" className="px-4 py-3 font-medium">
-                  どこで直すか
-                </th>
+      <MenuGroup title="自分で直す">
+        <MenuCard
+          title="どこで直す？（早見表）"
+          description="ホームページのこの部分は、kintone・microCMS のどこで直すかを調べます"
+          onClick={() => open('guide')}
+        />
+        <MenuCard
+          title="kintone・microCMS を開く"
+          description="お知らせ・回覧板・行事などの kintone のアプリと、写真や紹介の文章の microCMS を開きます"
+          onClick={() => open('links')}
+        />
+      </MenuGroup>
+    </div>
+  );
+}
+
+/** 「この部分はここで直す」の早見表 */
+function KohoGuide({ links }: Readonly<{ links: KohoLinks }>) {
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby="koho-guide">
+      <div className="flex flex-col gap-1">
+        <h2 id="koho-guide" className="text-2xl font-bold">
+          どこで直す？（早見表）
+        </h2>
+        <p className="text-base text-gray-600">
+          直したい場所を探して、右の「どこで直すか」を開いてください。kintone・microCMS
+          は、メニューの「kintone・microCMS を開く」から開けます。
+        </p>
+      </div>
+      <div className="bg-white border border-gray-300 rounded-2xl overflow-x-auto">
+        <table className="w-full text-left text-base sm:text-lg">
+          <thead className="bg-gray-100 text-gray-700">
+            <tr>
+              <th scope="col" className="px-4 py-3 font-medium">
+                ホームページの場所
+              </th>
+              <th scope="col" className="px-4 py-3 font-medium">
+                どこで直すか
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {links.guide.map((row) => (
+              <tr key={row.area} className="border-t border-gray-200">
+                <td className="px-4 py-3">{row.area}</td>
+                <td className="px-4 py-3">
+                  <span
+                    className={`inline-block rounded-md px-2 py-0.5 mr-2 text-sm font-bold ${EDIT_IN_STYLE[row.editIn]}`}
+                  >
+                    {row.editIn}
+                  </span>
+                  {row.target}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {links.guide.map((row) => (
-                <tr key={row.area} className="border-t border-gray-200">
-                  <td className="px-4 py-3">{row.area}</td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-block rounded-md px-2 py-0.5 mr-2 text-sm font-bold ${EDIT_IN_STYLE[row.editIn]}`}
-                    >
-                      {row.editIn}
-                    </span>
-                    {row.target}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
 
+/** kintone のアプリと microCMS へのリンク */
+function KohoLinkList({ links }: Readonly<{ links: KohoLinks }>) {
+  return (
+    <div className="flex flex-col gap-10">
       <section className="flex flex-col gap-4" aria-labelledby="koho-kintone">
         <div className="flex flex-col gap-1">
           <h2 id="koho-kintone" className="text-2xl font-bold">
@@ -173,8 +277,6 @@ export default function KohoHome() {
           </a>
         </div>
       </section>
-
-      <KohoRequestSection />
     </div>
   );
 }
