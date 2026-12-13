@@ -424,6 +424,113 @@ async function handleKohoRequests(req, res, path) {
   return true;
 }
 
+// ---- 広報ページの「お知らせを出す」（練習用。kintone にも LINE にも送らない。止めると消える。LINE.md） ----
+
+const PRACTICE_SITE = 'https://k-miyosino.github.io/miyosino-web';
+const practiceNotices = [];
+const practiceLine = { configured: true, recipients: 12, remaining: 176, blocked: false };
+
+function practiceLineText(title, importance) {
+  return [
+    `【お知らせ】${title}`,
+    ...(importance === '必須' ? ['※必ずお読みください'] : []),
+    '',
+    'くわしくは組合員専用ページで（ログインが必要です）',
+    `${PRACTICE_SITE}/member/announcements/?openExternalBrowser=1`,
+  ].join('\n');
+}
+
+function practiceAnnouncementErrors(input) {
+  const errors = [];
+  if (!String(input.title ?? '').trim()) errors.push('タイトルを書いてください');
+  if (!String(input.body ?? '').trim()) errors.push('本文を書いてください');
+  if (!['必須', '推奨', '任意'].includes(input.importance)) errors.push('重要度を選んでください');
+  return errors;
+}
+
+/** 練習用: 送ったことにする（LINE には送らない） */
+function practiceSend(notice) {
+  Object.assign(notice, {
+    status: 'sent',
+    recipients: practiceLine.recipients,
+    sentAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
+    sentBy: '練習 事務員',
+    error: null,
+  });
+  practiceLine.remaining -= practiceLine.recipients;
+  console.log(`[練習] LINE で送ったことにしました（「${notice.title}」。本物の LINE には送っていません）`);
+}
+
+/** お知らせを出す API（workers/api/_koho-announcements.ts と同じ形）。扱ったら true */
+async function handleKohoAnnouncements(req, res, path) {
+  if (path === '/koho/announcements' && req.method === 'GET') {
+    send(res, 200, { notices: [...practiceNotices].reverse() });
+    return true;
+  }
+  if (req.method !== 'POST') return false;
+  if (path === '/koho/announcements/preview' || path === '/koho/line/test') {
+    const input = (await readBody(req)) ?? {};
+    const errors = practiceAnnouncementErrors(input);
+    if (errors.length > 0) {
+      send(res, 400, { error: 'invalid', messages: errors });
+    } else if (path === '/koho/line/test') {
+      console.log('[練習] テスト送信したことにしました（本物の LINE には送っていません）');
+      send(res, 200, { sentTo: 1 });
+    } else {
+      send(res, 200, { lineText: practiceLineText(input.title.trim(), input.importance), line: practiceLine });
+    }
+    return true;
+  }
+  if (path === '/koho/announcements') {
+    // 添付があるので multipart。Node の Request に読ませる
+    const form = await new Request(MOCK_URL, {
+      method: 'POST',
+      headers: req.headers,
+      body: req,
+      duplex: 'half',
+    }).formData();
+    const input = Object.fromEntries(['title', 'body', 'importance', 'notifyLine'].map((k) => [k, form.get(k)]));
+    const errors = practiceAnnouncementErrors(input);
+    if (errors.length > 0) {
+      send(res, 400, { error: 'invalid', messages: errors });
+      return true;
+    }
+    const files = form.getAll('files').filter((f) => typeof f !== 'string');
+    const notice = {
+      id: practiceNotices.length + 1,
+      recordId: String(200 + practiceNotices.length),
+      title: String(input.title).trim(),
+      importance: input.importance,
+      status: input.notifyLine === 'true' ? 'pending' : 'skipped',
+      recipients: null,
+      error: null,
+      postedBy: '練習 事務員',
+      createdAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
+      sentAt: null,
+      sentBy: null,
+    };
+    practiceNotices.push(notice);
+    console.log(`[練習] お知らせ「${notice.title}」を登録したことにしました（添付 ${files.length} つ。kintone には送っていません）`);
+    if (notice.status === 'pending') practiceSend(notice);
+    send(res, 201, { recordId: notice.recordId, notice });
+    return true;
+  }
+  const match = /^\/koho\/announcements\/(\d+)\/line$/.exec(path);
+  if (match) {
+    const notice = practiceNotices.find((n) => n.id === Number(match[1]));
+    if (!notice) {
+      send(res, 404, { error: 'Not found' });
+    } else if (notice.status === 'sent') {
+      send(res, 409, { error: 'invalid', messages: ['このお知らせは、もう LINE で送りました'] });
+    } else {
+      practiceSend(notice);
+      send(res, 200, { notice });
+    }
+    return true;
+  }
+  return false;
+}
+
 function handleKoho(req, res, path) {
   if (path !== '/koho/links') return false;
   const app = (key, name, appId, where, note = '') => ({
@@ -726,6 +833,7 @@ const server = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, null);
   if (handleCommon(req, res, url, path) || handleKoho(req, res, path)) return;
   if (await handleKohoRequests(req, res, path)) return;
+  if (await handleKohoAnnouncements(req, res, path)) return;
   if (await handleOffice(req, res, url, path)) return;
   return send(res, 404, { error: 'Not found' });
 });

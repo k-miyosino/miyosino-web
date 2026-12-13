@@ -8,9 +8,11 @@
  * - GET  /koho/links     リンク集（kintone のアプリ・microCMS・「ここで直す」の早見表）
  * - GET  /koho/requests  「言葉で頼む」の依頼と状態、今月の件数（段階 2）
  * - POST /koho/requests  依頼する（月の上限まで。D1 に記録し、GitHub の repository_dispatch で Action に渡す）
+ * - /koho/announcements…・/koho/line/test  お知らせを出す（kintone に登録し、LINE でも知らせる。LINE.md。_koho-announcements.ts）
  *
- * kintone・microCMS には問い合わせない（リンクを作って返すだけ）。
+ * リンク集は kintone・microCMS には問い合わせない（リンクを作って返すだけ）。
  * D1: KOHO_DB（miyosino-koho）。GitHub: KOHO_GITHUB_TOKEN（このリポジトリだけの fine-grained トークン）
+ * お知らせ: KINTONE_ANNOUNCEMENTS_WRITE_TOKEN（アプリ 53 の閲覧・追加）、LINE_CHANNEL_ACCESS_TOKEN、LINE_TEST_USER_IDS
  */
 
 import { corsHeaders, jsonResponse } from './_cors';
@@ -34,6 +36,14 @@ import {
   buildKintoneApps,
   buildMicrocms,
 } from './_koho-catalog';
+import {
+  AnnouncementsConfig,
+  handleCreate,
+  handleList,
+  handlePreview,
+  handleSendLine,
+  handleTestSend,
+} from './_koho-announcements';
 
 interface Env extends KohoCatalogEnv {
   JWT_SECRET: string;
@@ -45,6 +55,56 @@ interface Env extends KohoCatalogEnv {
   KOHO_GITHUB_REPO?: string;
   /** 月の上限件数（wrangler.koho.toml の vars。既定 20） */
   KOHO_MONTHLY_LIMIT?: string;
+  /** お知らせアプリ（53）の API トークン（閲覧・追加。なければ「お知らせを出す」が使えない） */
+  KINTONE_ANNOUNCEMENTS_WRITE_TOKEN?: string;
+  /** LINE のチャネルアクセストークン（どのアカウントから送るかは、これだけで決まる。LINE.md 5-6） */
+  LINE_CHANNEL_ACCESS_TOKEN?: string;
+  /** テスト送信の宛先（運営の LINE のユーザー ID。カンマ区切り） */
+  LINE_TEST_USER_IDS?: string;
+  /** LINE のリンクに使うホームページの URL（wrangler.koho.toml の vars） */
+  LINE_SITE_URL?: string;
+}
+
+function announcementsConfig(env: Env): AnnouncementsConfig | null {
+  if (!env.KOHO_DB || !env.KINTONE_ANNOUNCEMENTS_WRITE_TOKEN || !env.LINE_SITE_URL?.startsWith('https://')) {
+    return null;
+  }
+  return {
+    db: env.KOHO_DB,
+    kintoneDomain: env.KINTONE_DOMAIN,
+    kintoneToken: env.KINTONE_ANNOUNCEMENTS_WRITE_TOKEN,
+    lineToken: env.LINE_CHANNEL_ACCESS_TOKEN || undefined,
+    lineTestUserIds: env.LINE_TEST_USER_IDS,
+    siteUrl: env.LINE_SITE_URL,
+  };
+}
+
+/** お知らせを出す（LINE.md）。扱わないパスなら null */
+function routeAnnouncements(
+  request: Request,
+  path: string,
+  env: Env,
+  auth: JWTPayload,
+  origin?: string
+): Promise<Response> | null {
+  const sendLine = /^\/koho\/announcements\/(\d+)\/line$/.exec(path);
+  const known =
+    path === '/koho/announcements' ||
+    path === '/koho/announcements/preview' ||
+    path === '/koho/line/test' ||
+    sendLine !== null;
+  if (!known) return null;
+  const config = announcementsConfig(env);
+  if (!config) {
+    console.error('[Koho] KOHO_DB, KINTONE_ANNOUNCEMENTS_WRITE_TOKEN or LINE_SITE_URL is not set');
+    return Promise.resolve(jsonResponse({ error: 'not_configured' }, 503, origin));
+  }
+  if (request.method === 'GET' && path === '/koho/announcements') return handleList(config, origin);
+  if (request.method !== 'POST') return Promise.resolve(jsonResponse({ error: 'Method not allowed' }, 405, origin));
+  if (path === '/koho/announcements') return handleCreate(request, config, auth, origin);
+  if (path === '/koho/announcements/preview') return handlePreview(request, config, origin);
+  if (path === '/koho/line/test') return handleTestSend(request, config, origin);
+  return handleSendLine(config, Number(sendLine?.[1]), auth, origin);
 }
 
 // 依頼（POST /koho/requests）があるので、プリフライトで POST を許す
@@ -248,6 +308,8 @@ export default {
         ? handleListRequests(config, env, origin)
         : handleCreateRequest(request, config, env, auth, origin);
     }
+    const announcements = routeAnnouncements(request, path, env, auth, origin);
+    if (announcements) return announcements;
     return jsonResponse({ error: 'Not found' }, 404, origin);
   },
 };
