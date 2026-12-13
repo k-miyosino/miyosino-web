@@ -233,7 +233,7 @@ export const OPS_SECRET_CATEGORIES: OpsSecretCategory[] = [
   {
     id: 'koho',
     label: '広報ページ',
-    description: '広報委員の依頼から、Claude が直して PR を作るのに使うもの',
+    description: '広報委員の依頼から、Claude が直して PR を作るのと、お知らせを出して LINE でも知らせるのに使うもの',
   },
   {
     id: 'chat',
@@ -385,6 +385,37 @@ export const OPS_SECRETS: OpsSecret[] = [
       'wrangler secret put KOHO_GITHUB_TOKEN --config wrangler.koho.toml で設定する',
       '広報ページで依頼の一覧が開くのを確かめてから、古いトークンを消す',
     ],
+  },
+  {
+    id: 'kintone-announcements-write-token',
+    category: 'koho',
+    name: 'KINTONE_ANNOUNCEMENTS_WRITE_TOKEN',
+    purpose: '広報ページの「お知らせを出す」で、お知らせアプリ（53）にレコードと添付を追加する（LINE.md）',
+    registeredIn: [worker('koho')],
+    issuer: { label: 'kintone のお知らせアプリ（53）の設定 → API トークン（閲覧・追加だけ。編集・削除は付けない）' },
+    rotate: [
+      'お知らせアプリ（53）の「アプリの設定 → API トークン」で、漏れたトークンを消して新しく作り（閲覧・追加だけ）、「アプリを更新」する',
+      'wrangler secret put KINTONE_ANNOUNCEMENTS_WRITE_TOKEN --config wrangler.koho.toml で設定する',
+    ],
+    after: 'ホームページの「お知らせ」を読む announcements の KINTONE_API_TOKEN（閲覧だけ）とは別のトークン',
+  },
+  {
+    id: 'line-channel-access-token',
+    category: 'koho',
+    name: 'LINE_CHANNEL_ACCESS_TOKEN',
+    purpose: '広報ページの「お知らせを出す」で、LINE公式アカウントの友だちに知らせる。どのアカウントから送るかは、このトークンだけで決まる（LINE.md 5-6）',
+    registeredIn: [worker('koho')],
+    issuer: {
+      label: 'LINE Developers → チャネル → Messaging API 設定 → チャネルアクセストークン（長期）',
+      url: 'https://developers.line.biz/console/',
+    },
+    rotate: [
+      'LINE Developers のチャネルの「Messaging API 設定」で、チャネルアクセストークン（長期）を再発行する（古いトークンはすぐ使えなくなる）',
+      'wrangler secret put LINE_CHANNEL_ACCESS_TOKEN --config wrangler.koho.toml で設定する',
+      '広報ページの「お知らせを出す」で「テスト送信」を押し、運営の LINE に届くのを確かめる',
+    ],
+    after:
+      '別の LINE公式アカウントに替えるときは、LINE_TEST_USER_IDS も入れ直す（ユーザー ID はプロバイダごとに違う）。友だちは引き継げない',
   },
   {
     id: 'koho-pr-token',
@@ -666,6 +697,13 @@ export const OPS_SETTINGS: OpsSetting[] = [
     name: 'KINTONE_KOHO_APP_ID',
     purpose: '広報委員判定アプリ。このアプリを読める人を広報委員とみなす（KOHO.md）',
     registeredIn: [worker('auth')],
+  },
+  {
+    id: 'line-test-user-ids',
+    name: 'LINE_TEST_USER_IDS',
+    purpose:
+      '広報ページの「テスト送信」の宛先。運営の LINE のユーザー ID（LINE Developers のチャネル基本設定の「あなたのユーザーID」）をカンマ区切りで',
+    registeredIn: [worker('koho')],
   },
   {
     id: 'kintone-app-id-property',

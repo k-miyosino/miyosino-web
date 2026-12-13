@@ -15,6 +15,10 @@ account_id = "e6544c934cee9bfb0cdfc5b155ce8aeb"
 # D1 は次のコマンドで作り、表示された database_id を下に書く。テーブルは migrations/koho
 #   npx wrangler d1 create miyosino-koho
 #   npx wrangler d1 migrations apply miyosino-koho --remote --config wrangler.koho.toml
+# --- お知らせを出す（kintone に登録し、LINE でも知らせる。LINE.md） ---
+# wrangler secret put KINTONE_ANNOUNCEMENTS_WRITE_TOKEN --config wrangler.koho.toml （お知らせアプリ 53 の API トークン。閲覧・追加だけ）
+# wrangler secret put LINE_CHANNEL_ACCESS_TOKEN --config wrangler.koho.toml         （LINE のチャネルアクセストークン。アカウントを替えるときは、これを入れ替える）
+# wrangler secret put LINE_TEST_USER_IDS --config wrangler.koho.toml                （テスト送信の宛先。運営の LINE のユーザー ID。カンマ区切り）
 
 [[d1_databases]]
 binding = "KOHO_DB"
@@ -25,3 +29,5 @@ migrations_dir = "migrations/koho"
 [vars]
 KOHO_GITHUB_REPO = "k-miyosino/miyosino-web"
 KOHO_MONTHLY_LIMIT = "20"
+# LINE のリンクに使うホームページの URL（本番のドメインに移ったら直す）
+LINE_SITE_URL = "https://k-miyosino.github.io/miyosino-web"

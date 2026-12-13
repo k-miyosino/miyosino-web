@@ -2,7 +2,7 @@
 
 お知らせを 1 つの画面から投稿すると、kintone のお知らせ（アプリ 53）に登録され、組合員の kintone アカウントに通知が届きます。
 同時に、LINE公式アカウントの友だちにも LINE で知らせます。その設計です。
-**まだ作っていません。** LINE公式アカウントもまだありません。
+**段階 1（投稿画面と、文字だけの LINE 配信）を作りました（2026-12）。** 本番で使うには 10-2 の設定が要ります。段階 2（画像）はまだです。
 
 - ページ: 広報ページ（`/member/koho`）の中に「お知らせを出す」を足す（決定済み）
 - API: Cloudflare Worker `miyosino-koho`（`workers/api/koho.ts`）に足す
@@ -55,7 +55,7 @@ LINE公式アカウントは、だれでも友だちになれます。組合員�
 | 段階 | 内容 | 状態 |
 |---|---|---|
 | 0 | LINE公式アカウントを作り、Messaging API を有効にする。リッチメニュー・応答の設定。アプリ 53 の条件通知（10 章。画面の設定だけ） | 未着手 |
-| 1 | 投稿画面と Worker。kintone への登録と、LINE への文字だけの配信 | 未着手 |
+| 1 | 投稿画面と Worker。kintone への登録（添付も）と、LINE への文字だけの配信 | 実装済み（本番の設定は 10-2。作ったものは 5-7） |
 | 2 | 画像の添付（チェックした画像だけ LINE にも載せる） | 未着手 |
 | 3 | （任意）お知らせ 1 件ずつのページ。LINE のリンクからそのお知らせに直接飛べるようにする | 未着手 |
 
@@ -99,7 +99,7 @@ LINE公式アカウントは、だれでも友だちになれます。組合員�
 
 | API | すること |
 |---|---|
-| `GET /koho/line/status` | LINE の友だちの数（前日の数）と、今月の残りの通数。確認画面で使う |
+| `POST /koho/announcements/preview` | 入力を確かめ、LINE に届く文面と、届く友だちの数（前日の数）・今月の残りの通数を返す。確認画面で使う（送らない） |
 | `POST /koho/announcements` | 添付を kintone に上げ、アプリ 53 にレコードを追加する。「LINE でも知らせる」なら、続けて LINE を送る |
 | `POST /koho/announcements/:id/line` | LINE だけ送る・送り直す（まだ送っていないものだけ。登録のときにチェックを外したものも、あとから送れる） |
 | `GET /koho/announcements/line-log` | 広報ページから出したお知らせと、LINE で送ったかどうかの一覧 |
@@ -131,10 +131,21 @@ LINE公式アカウントは、だれでも友だちになれます。組合員�
 | `KINTONE_ANNOUNCEMENTS_WRITE_TOKEN` | アプリ 53 の API トークン（**レコードの閲覧・追加**。編集・削除は付けない）。今の `miyosino-announcements` のトークン（閲覧だけ）とは別に作る |
 | `LINE_CHANNEL_ACCESS_TOKEN` | Messaging API のチャネルアクセストークン |
 | `LINE_TEST_USER_IDS` | テスト送信の宛先（運営の LINE のユーザー ID。カンマ区切り） |
-| `SITE_URL`（vars） | LINE のリンクに使うホームページの URL |
-| R2 `miyosino-line-images` | LINE に載せる画像の置き場所（7 章） |
+| `LINE_SITE_URL`（vars） | LINE のリンクに使うホームページの URL（`wrangler.koho.toml`。今は GitHub Pages。本番のドメインに移ったら直す） |
+| R2 `miyosino-line-images` | LINE に載せる画像の置き場所（7 章。段階 2） |
 
 - 運用ダッシュボードの秘密情報の一覧（`workers/api/_ops-catalog.ts`）に、上の 2 つのトークンと入れ替えの手順を足す
+
+### 5-7. 作ったもの（段階 1。2026-12）
+
+| 部品 | ファイル | すること |
+|---|---|---|
+| 入力・確認・送信の画面 | `src/components/member/koho/KohoAnnouncementSection.tsx` | 広報ページの「お知らせを出す」。タイトル・本文・重要度・添付・「LINE でも知らせる」→ 確認（LINE に届く文面・友だちの数・残りの通数・テスト送信）→ 出す |
+| 出したお知らせの一覧 | `src/components/member/koho/KohoNoticeList.tsx` | LINE で送ったかどうか。送っていない・送れなかったものは「LINE で知らせる／送り直す」（取り消せないことを確かめてから送る） |
+| API | `workers/api/_koho-announcements.ts`（`koho.ts` から呼ぶ） | 5-1 の API。kintone に先に登録し、LINE は二重に送らないよう D1 で状態を管理する |
+| 文面・LINE の API | `workers/api/_koho-line.ts` | 入力の確かめ、kintone に入れる形（本文は HTML に逃がす）、LINE の文面、LINE の返事の読み方 |
+| 記録 | `workers/migrations/koho/0002_create_line_notices.sql` | D1 `miyosino-koho` の `line_notices` |
+| テスト | `workers/test/koho-line.test.ts`・`src/components/member/koho/KohoAnnouncementSection.test.tsx` | kintone・LINE はすべて偽物。本物の `api.line.me` には届かない |
 
 ### 5-6. LINE公式アカウントを入れ替えられるようにする
 
@@ -154,7 +165,7 @@ LINE公式アカウントは、だれでも友だちになれます。組合員�
 {重要度が「必須」なら: ※必ずお読みください}
 
 くわしくは組合員専用ページで（ログインが必要です）
-{SITE_URL}/member/announcements/?openExternalBrowser=1
+{LINE_SITE_URL}/member/announcements/?openExternalBrowser=1
 ```
 
 - `?openExternalBrowser=1` を付けると、LINE の中のブラウザではなく、ふだん使っているブラウザで開く。ログインしたままになりやすい
@@ -174,7 +185,7 @@ LINE公式アカウントは、だれでも友だちになれます。組合員�
 - kintone の API トークンは閲覧・追加だけ。LINE のトークンと一緒に koho Worker のシークレットにだけ置く。フロントエンドのコードには書かない
 - 広報委員をやめた人は「広報」グループから外す（KOHO.md 7 章と同じ）
 - **テストで本物に届かせない**: Workers のテスト（`workers/test/`）では、kintone・LINE・R2 をすべて偽物に差し替える。テストの初めに「偽物が呼ばれ、`api.line.me` には 1 度も届いていない」ことを確かめる。LINE の配信は取り消せないため
-- 手元で試すときは、練習用のサーバー（`scripts/office-practice.mjs`）に偽の `/koho/announcements` と `/koho/line/status` を足し、LINE には送らない
+- 手元で試すときは、練習用のサーバー（`scripts/office-practice.mjs`）に偽の `/koho/announcements…` と `/koho/line/test` を足した。kintone にも LINE にも送らない（`npm run koho:practice`）
 - 本物で初めて試すときは、テスト送信（運営の LINE にだけ届く）で文面と画像を確かめてから、友だち全員に送る
 
 テストを足すもの: 文面の作り方（6 章）、「LINE でも知らせる」の初めの状態が重要度で決まり、自分で付け外ししたあとは変わらないこと（4 章）、チェックを外したら LINE を呼ばないこと、二重に送らないこと（5-3）、残りの通数が足りないときに送らないこと（5-2）、広報委員でなければ 403、チェックしていない画像を R2 に置かないこと。
@@ -215,4 +226,17 @@ LINE公式アカウントは、だれでも友だちになれます。組合員�
 **kintone（アプリ 53）**
 1. 「設定」→「通知」→「条件通知」で、`publish` が「公開」のレコードが追加・更新されたら、組合員全員のグループに通知する。公開したあとに誤字を直したときにも通知が出るかを、試しの 1 件で確かめる（出るなら、直すたびに組合員に届くことを広報委員に伝えておく）
 2. メールでも受け取りたい人は、kintone の個人設定でメール通知をオンにする（メールアドレスが登録されているアカウントだけ）。組合員に知らせる
-3. 段階 1 の前に、閲覧・追加だけの API トークンを作る（5-5）
+3. 閲覧・追加だけの API トークンを作る（5-5。10-2 で使う）
+
+### 10-2. 段階 1 を本番で使う設定
+
+`workers/` で、次を順に行います（値はチャットや PR に貼らない）。
+
+1. D1 にテーブルを作る: `npx wrangler d1 migrations apply miyosino-koho --remote --config wrangler.koho.toml`
+2. kintone のお知らせアプリ（53）で、閲覧・追加だけの API トークンを作り、「アプリを更新」する。続けて `npx wrangler secret put KINTONE_ANNOUNCEMENTS_WRITE_TOKEN --config wrangler.koho.toml`
+3. LINE Developers のチャネルの「Messaging API 設定」で、チャネルアクセストークン（長期）を発行し、`npx wrangler secret put LINE_CHANNEL_ACCESS_TOKEN --config wrangler.koho.toml`
+4. 「チャネル基本設定」の「あなたのユーザーID」を、`npx wrangler secret put LINE_TEST_USER_IDS --config wrangler.koho.toml`（運営の人が複数なら、カンマ区切り）
+5. main にマージされると koho Worker が自動でデプロイされる（シークレットは 2〜4 のとおり手で入れる）
+6. 広報ページの「お知らせを出す」で試しの 1 件を書き、確認画面で「運営の LINE にだけテスト送信」を押して、文面とリンクを確かめる。そのあと「LINE でも知らせる」を外して出し、kintone の通知と組合員専用ページの「お知らせ」を確かめる
+
+LINE のトークンを入れないうちは、「LINE でも知らせる」を付けると確認画面で「準備中」と出て、送るボタンが押せません（kintone への登録だけは使えます）。
