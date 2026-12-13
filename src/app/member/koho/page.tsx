@@ -10,7 +10,7 @@ export default function KohoPage() {
       <div className="min-h-screen bg-gray-50">
         <MemberPageHeader
           title="広報ページ"
-          description="ホームページで発信する情報を、どこで直すかをまとめています（広報委員だけ）"
+          description="お知らせを出す・ページの直しを頼む・どこで直すかを調べる（広報委員だけ）"
           gradientFrom="from-emerald-700"
           gradientTo="to-emerald-900"
           textColor="text-emerald-100"

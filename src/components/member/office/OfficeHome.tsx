@@ -15,6 +15,7 @@ import OfficeLedgerLogList from './OfficeLedgerLogList';
 import OfficeParkingSection from './OfficeParkingSection';
 import OfficeUnitDetailView from './OfficeUnitDetailView';
 import OfficeUnitsSection from './OfficeUnitsSection';
+import { MemberIdentityCard, MenuCard, MenuGroup } from '../MemberMenu';
 
 type View = 'home' | 'units' | 'unit' | 'parking' | 'logs' | 'ledger';
 
@@ -156,7 +157,7 @@ export default function OfficeHome() {
 
   return (
     <div className="flex flex-col gap-8 text-gray-900">
-      <p className="text-lg text-gray-600">{me.name} さん（事務員）</p>
+      <MemberIdentityCard name={me.name} role="事務員" />
 
       <MenuGroup title="届を受け取ったら">
         <MenuCard
@@ -202,57 +203,5 @@ export default function OfficeHome() {
         />
       </MenuGroup>
     </div>
-  );
-}
-
-function MenuGroup({
-  title,
-  children,
-}: Readonly<{ title: string; children: React.ReactNode }>) {
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-xl font-bold text-gray-700">{title}</h2>
-      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
-    </section>
-  );
-}
-
-function MenuCard({
-  title,
-  description,
-  onClick,
-  disabledReason = null,
-}: Readonly<{
-  title: string;
-  description: string;
-  onClick: () => void;
-  /** 押せないときの理由（押せないカードは灰色にして、理由を出す） */
-  disabledReason?: string | null;
-}>) {
-  const disabled = disabledReason !== null;
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`text-left border-2 rounded-2xl p-6 flex flex-col gap-2 min-h-36 transition-colors ${
-        disabled
-          ? 'bg-gray-50 border-gray-300 cursor-not-allowed'
-          : 'bg-white border-blue-700 hover:bg-blue-50'
-      }`}
-    >
-      <span
-        className={`text-xl font-bold ${disabled ? 'text-gray-500' : 'text-blue-800'}`}
-      >
-        {title}
-        {disabled ? '' : ' →'}
-      </span>
-      <span className="text-base text-gray-600">{description}</span>
-      {disabled && (
-        <span className="text-base text-gray-700 bg-gray-100 rounded-lg px-3 py-2">
-          {disabledReason}
-        </span>
-      )}
-    </button>
   );
 }
