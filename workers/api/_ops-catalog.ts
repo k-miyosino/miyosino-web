@@ -100,6 +100,7 @@ export const OPS_TASKS: OpsTask[] = [
       'Anthropic コンソールでチャットの利用額を見る（目安は月 1,500 円前後）。spend limit が設定されているかも確かめる',
       'Google Cloud の請求で Places API（Sync Places が毎週使う）と Maps の利用額を見る',
       'Cloudflare で Workers と D1 の利用量が無料枠に収まっているかを見る',
+      'Cloudflare の Workers KV で、LINE に載せる写真の置き場所（miyosino-line-images）が無料枠（保存 1 GB・書き込み 1 日 1,000 回）に収まっているかを見る（LINE.md 7 章）',
     ],
     links: [
       { label: 'Anthropic コンソール', url: 'https://console.anthropic.com/' },
@@ -120,6 +121,21 @@ export const OPS_TASKS: OpsTask[] = [
     links: [
       { label: 'GitHub Actions', url: `${REPO_URL}/actions` },
       { label: 'Cloudflare Workers', url: 'https://dash.cloudflare.com/?to=/:account/workers-and-pages' },
+    ],
+  },
+  {
+    id: 'line-quota',
+    title: 'LINE の通数と友だちの数を見る',
+    cadence: { type: 'monthly' },
+    steps: [
+      'LINE Official Account Manager の「分析」で、先月に送った通数と友だちの数を見る',
+      '無料プランは月 200 通まで（友だちの数 × 送った回数。例: 友だち 50 人なら月 4 回）。超えるとその月は送れず、広報ページの「お知らせを出す」も「今月はもう送れません」と止める',
+      '足りなくなりそうなら、有料プラン（ライトプラン）に上げるかを理事会で決める。料金は申し込む前に公式の料金ページで確かめる（LINE.md 9 章）',
+      'ブロックが増えていたら、LINE で送るお知らせを絞るよう広報委員に伝える',
+    ],
+    links: [
+      { label: 'LINE Official Account Manager', url: 'https://manager.line.biz/' },
+      { label: 'LINE公式アカウントの料金プラン', url: 'https://www.lycbiz.com/jp/service/line-official-account/plan/' },
     ],
   },
   {
@@ -212,6 +228,7 @@ export const OPS_TASKS: OpsTask[] = [
     steps: [
       'このページの「秘密情報」を上から順に入れ替える',
       'GitHub・Cloudflare・Google Cloud・Anthropic・さくら・microCMS・ドメインの管理者を新しい担当に替える',
+      'LINE公式アカウント（LINE Official Account Manager の「権限」）と LINE Developers のプロバイダの管理者に新しい担当を足し、前の担当を外す。テスト送信の宛先（LINE_TEST_USER_IDS）も新しい担当の LINE にする',
       'kintone の「システム管理」グループ（Administrators）のメンバーを替える（ダッシュボードを見られる人が替わる）',
     ],
   },
@@ -805,6 +822,8 @@ export function buildLinkGroups(kintoneDomain?: string): OpsLinkGroup[] {
         { label: 'Google Cloud', url: 'https://console.cloud.google.com/' },
         { label: 'さくらのコントロールパネル', url: 'https://secure.sakura.ad.jp/rs/cp/' },
         { label: 'microCMS', url: 'https://app.microcms.io/' },
+        { label: 'LINE Official Account Manager', url: 'https://manager.line.biz/' },
+        { label: 'LINE Developers', url: 'https://developers.line.biz/console/' },
         ...(kintoneDomain
           ? [{ label: 'kintone', url: `https://${kintoneDomain}/k/` }]
           : []),
