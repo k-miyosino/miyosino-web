@@ -596,6 +596,8 @@ describe('LINE に載せる画像（段階 2。LINE.md 7 章）', () => {
       makeEnv(db, { LINE_IMAGES: bucket })
     );
     expect(response.status).toBe(502);
+    // KV の 1 日の書き込みの上限を超えたときにも、どうすればよいかが分かる
+    expect(((await response.json()) as { messages: string[] }).messages[0]).toContain('1 日に置ける写真の数');
     expect(calls.some((c) => c.url.hostname === 'example.cybozu.com')).toBe(false);
     expect(sentTo(calls, '/v2/bot/message/broadcast')).toHaveLength(0);
     expect(rows).toHaveLength(0);

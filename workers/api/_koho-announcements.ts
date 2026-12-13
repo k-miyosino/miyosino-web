@@ -133,7 +133,11 @@ async function storeLineImages(store: KVNamespace, images: LineImageUpload[]): P
 }
 
 const IMAGES_NOT_READY = '画像を LINE に載せるしくみが、まだ準備中です。画像のチェックを外して送ってください';
-const IMAGES_FAILED = '画像を LINE 用に置けませんでした。時間をおいて、もう一度送ってください（kintone にも LINE にも、まだ送っていません）';
+/** 画像を置けなかったときの理由。KV の無料枠（書き込み 1 日 1,000 回。写真 1 枚で 2 回）を超えたこともありうる */
+const IMAGES_LIMIT_HINT =
+  '1 日に置ける写真の数を超えた可能性があります。翌日にもう一度送るか、写真の「LINE にも載せる」のチェックを外して送ってください';
+const IMAGES_FAILED = `画像を LINE 用に置けませんでした（kintone にも LINE にも、まだ送っていません）。時間をおいて、もう一度送ってください。${IMAGES_LIMIT_HINT}`;
+const IMAGES_FAILED_TEST = `画像を LINE 用に置けなかったので、テスト送信できませんでした。${IMAGES_LIMIT_HINT}`;
 
 /** 送る前に、残りの通数が足りるかを確かめる。足りなければ画面に出す一文 */
 async function quotaProblem(config: AnnouncementsConfig, now: Date): Promise<string | null> {
@@ -379,7 +383,7 @@ export async function handleTestSend(
       imageIds = await storeLineImages(config.images, images);
     } catch (error) {
       console.error('[Koho] KV put failed:', error);
-      return jsonResponse({ error: 'images_failed', messages: ['画像を LINE 用に置けませんでした'] }, 502, origin);
+      return jsonResponse({ error: 'images_failed', messages: [IMAGES_FAILED_TEST] }, 502, origin);
     }
   }
   const outcome = await lineTestSend(
