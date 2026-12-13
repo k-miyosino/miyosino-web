@@ -24,6 +24,9 @@ const MOCK_PORT = 8787;
 const SITE_PORT = 3000;
 const MOCK_URL = `http://localhost:${MOCK_PORT}`;
 
+/** 練習用のユーザーの表示名（役割ごとの kintone ユーザーと同じ「[区分] (部屋)名前」の形） */
+const PRACTICE_NAME = '[2026練習] (01-101)練習 事務員';
+
 // ---- 練習用のログイン（署名のない JWT。画面は署名を確かめないので、中身だけあればよい） ----
 
 function base64Url(value) {
@@ -35,7 +38,7 @@ function practiceToken() {
   const now = Math.floor(Date.now() / 1000);
   return `${base64Url({ alg: 'none', typ: 'JWT' })}.${base64Url({
     sub: 'practice-clerk',
-    name: '練習 事務員',
+    name: PRACTICE_NAME,
     email: 'member@example.com',
     clerk: true,
     koho: true,
@@ -350,7 +353,7 @@ function handleCommon(req, res, url, path) {
     return true;
   }
   const fixed = {
-    '/verify': { authenticated: true, user: { id: 'practice-clerk', name: '練習 事務員', email: 'member@example.com' } },
+    '/verify': { authenticated: true, user: { id: 'practice-clerk', name: PRACTICE_NAME, email: 'member@example.com' } },
     '/logout': { ok: true },
     // 組合員専用ページのほかの部分（お知らせ）は空で返す
     '/announcements/years': { yearMonths: [] },
@@ -412,7 +415,7 @@ async function handleKohoRequests(req, res, path) {
     id,
     page: page.name,
     body,
-    requestedBy: '練習 事務員',
+    requestedBy: PRACTICE_NAME,
     createdAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
     // 練習用: 送るとすぐ「PR ができた」ことにする
     status: 'pr_open',
@@ -454,7 +457,7 @@ function practiceSend(notice) {
     status: 'sent',
     recipients: practiceLine.recipients,
     sentAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
-    sentBy: '練習 事務員',
+    sentBy: PRACTICE_NAME,
     error: null,
   });
   practiceLine.remaining -= practiceLine.recipients;
@@ -516,7 +519,7 @@ async function handleKohoAnnouncements(req, res, path) {
       recipients: null,
       error: null,
       imageCount,
-      postedBy: '練習 事務員',
+      postedBy: PRACTICE_NAME,
       createdAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
       sentAt: null,
       sentBy: null,
@@ -551,7 +554,7 @@ function handleKoho(req, res, path) {
     addUrl: `https://example.cybozu.com/k/${appId}/edit`,
   });
   send(res, 200, {
-    me: { code: 'practice-clerk', name: '練習 事務員' },
+    me: { code: 'practice-clerk', name: PRACTICE_NAME },
     kintone: [
       app('announcements', 'お知らせ', '53', '組合員専用ページのトップと「お知らせ」に、日付の新しい順に出ます', '「公開」にしたものだけが出ます（「準備中」のあいだは出ません）'),
       app('circulars', '回覧板・配布資料', '54', '組合員専用ページの「回覧板・配布資料」に出ます'),
@@ -599,7 +602,7 @@ async function handleLedger(req, res, apply) {
     newLogin: input.newLogin ?? '',
     switchDate: input.switchDate ?? '',
     transferDate: input.transferDate ?? '',
-    enteredBy: '練習 事務員（practice-clerk）',
+    enteredBy: `${PRACTICE_NAME}（practice-clerk）`,
     enteredAt: new Date().toISOString(),
     canceledBy: '',
     canceledAt: '',
@@ -753,7 +756,7 @@ async function handleRecords(req, res, apply) {
     newLogin: '',
     switchDate: '',
     transferDate: '',
-    enteredBy: '練習 事務員（practice-clerk）',
+    enteredBy: `${PRACTICE_NAME}（practice-clerk）`,
     enteredAt: new Date().toISOString(),
     canceledBy: '',
     canceledAt: '',
@@ -783,7 +786,7 @@ function handleCancel(res, id) {
     if (log.type === '名義変更') PAST_OWNERS[unit.name]?.pop();
   }
   log.status = '取り消し';
-  log.canceledBy = '練習 事務員（practice-clerk）';
+  log.canceledBy = `${PRACTICE_NAME}（practice-clerk）`;
   log.canceledAt = new Date().toISOString();
   console.log(`[練習] 記録番号 ${id} を取り消しました`);
   return send(res, 200, { ok: true });
@@ -792,7 +795,7 @@ function handleCancel(res, id) {
 /** 事務員専用ページの API（workers/api/office.ts と同じ形）。扱ったら true */
 async function handleOffice(req, res, url, path) {
   if (path === '/office/me') {
-    send(res, 200, { code: 'practice-clerk', name: '練習 事務員' });
+    send(res, 200, { code: 'practice-clerk', name: PRACTICE_NAME });
     return true;
   }
   if (path === '/office/units') {
