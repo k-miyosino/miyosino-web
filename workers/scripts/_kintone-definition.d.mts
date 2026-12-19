@@ -2,8 +2,10 @@
 
 export function toKintoneProperties(
   properties: Record<string, unknown>,
-  lookupApp: string | undefined
+  lookupApps: string | Record<string, string> | undefined
 ): Record<string, Record<string, unknown>>;
+
+export function parseLookupApps(value: string | undefined): Record<string, string> | undefined;
 
 export function planFieldChanges(
   current: Record<string, { type: string; code: string; label: string; expression?: string }> | undefined,

@@ -6,12 +6,13 @@
 /**
  * 定義の properties を、kintone に送る形にする。
  * - 「_」で始まるキー（説明や「_既存」の印）は外す（kintone は知らないキーを受け付けない）
- * - ルックアップの関連アプリ（relatedApp.app）が空のものに、lookupApp を入れる（開発用と本番でアプリ ID が違うため、定義には書かない）
+ * - ルックアップの関連アプリ（relatedApp.app）が空のものに、参照先のアプリ ID を入れる（開発用と本番でアプリ ID が違うため、定義には書かない）。
+ *   lookupApps が文字列ならすべてのルックアップに、{ フィールドコード: アプリ ID } ならそのフィールドに入れる
  *
  * @param {Record<string, any>} properties
- * @param {string | undefined} lookupApp
+ * @param {string | Record<string, string> | undefined} lookupApps
  */
-export function toKintoneProperties(properties, lookupApp) {
+export function toKintoneProperties(properties, lookupApps) {
   const strip = (value) => {
     if (Array.isArray(value)) return value.map(strip);
     if (value && typeof value === 'object') {
@@ -24,13 +25,34 @@ export function toKintoneProperties(properties, lookupApp) {
     return value;
   };
   const result = strip(properties);
-  for (const field of Object.values(result)) {
+  for (const [code, field] of Object.entries(result)) {
     if (field.lookup && !field.lookup.relatedApp?.app) {
-      if (!lookupApp) {
-        throw new Error(`「${field.label}」はルックアップです。--lookup-app で参照するアプリの ID を指定してください`);
+      const app = typeof lookupApps === 'string' ? lookupApps : lookupApps?.[code];
+      if (!app) {
+        throw new Error(
+          `「${field.label}」（${code}）はルックアップです。--lookup-app（ルックアップが 1 つのとき）か --lookup-apps ${code}=<アプリ ID> で参照するアプリの ID を指定してください`
+        );
       }
-      field.lookup.relatedApp = { app: lookupApp };
+      field.lookup.relatedApp = { app };
     }
+  }
+  return result;
+}
+
+/**
+ * --lookup-apps の値（「parking=118,property=40」）を { フィールドコード: アプリ ID } にする。
+ * アプリ ID は数字だけを受け付ける（kintone に送る JSON に入れるため）
+ *
+ * @param {string | undefined} value
+ * @returns {Record<string, string> | undefined}
+ */
+export function parseLookupApps(value) {
+  if (value === undefined) return undefined;
+  const result = {};
+  for (const pair of value.split(',')) {
+    const match = /^([a-z_][a-z0-9_]*)=(\d{1,10})$/.exec(pair.trim());
+    if (!match) throw new Error('--lookup-apps は「parking=118,property=40」の形で指定してください');
+    result[match[1]] = String(Number(match[2]));
   }
   return result;
 }
