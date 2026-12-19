@@ -14,6 +14,7 @@ import {
   countNights,
   expiredGuestQuery,
   findConflicts,
+  nightlyFee,
   guestClearBatches,
   isListedSpace,
   jstToKintone,
@@ -35,7 +36,7 @@ silenceConsole();
 function space(
   code: string,
   usage: string,
-  options: { availability?: string; price?: string; periods?: [string, string, string][]; section?: string; number?: string } = {}
+  options: { availability?: string; periods?: [string, string, string][]; section?: string; number?: string } = {}
 ): ParkingSpaceRecord {
   return {
     $id: { value: code.length.toString() },
@@ -43,7 +44,6 @@ function space(
     number: { value: options.number ?? code.split('-')[1] ?? '' },
     section: { value: options.section ?? code.split('-')[0] },
     name: { value: '' },
-    price: { value: options.price ?? '300' },
     usage: { value: usage },
     availability: { value: options.availability ?? '使用可' },
     periods: {
@@ -160,7 +160,7 @@ describe('料金（午後 6 時〜翌午前 9 時に 1 時間でもかかれば 
 
 describe('予約できる駐車場か', () => {
   const visitor = toSpaceView(space('来客-1', '来客用'));
-  const plaza = toSpaceView(space('広場-1', '臨時', { price: '0', periods: [['2026 年末年始', '2026-12-29', '2027-01-03']] }));
+  const plaza = toSpaceView(space('広場-1', '臨時', { periods: [['2026 年末年始', '2026-12-29', '2027-01-03']] }));
   const office = toSpaceView(space('A-A', '事務所用', { periods: [['2026 年末年始', '2026-12-29', '2027-01-03']] }));
 
   it('来客用で期間がなければ、いつでも予約できる', () => {
@@ -489,7 +489,7 @@ describe('office Worker の予約の API', () => {
   });
 
   it('期間の外の臨時駐車場・M_駐車場にない駐車場は予約できない', async () => {
-    stubKintone({ spaces: [space('広場-1', '臨時', { price: '0' })] });
+    stubKintone({ spaces: [space('広場-1', '臨時')] });
     const plaza = await call('/office/parking-reservations', { method: 'POST', body: JSON.stringify(futureInput({ parking: '広場-1' })) });
     expect(plaza.status).toBe(400);
     const missing = await call('/office/parking-reservations', { method: 'POST', body: JSON.stringify(futureInput({ parking: '来客-99' })) });
@@ -749,5 +749,27 @@ describe('アプリごとのトークン（KINTONE_API_TOKEN_OFFICE が「アプ
     const response = await call('/office/parking-spaces', {}, { ...rest, KINTONE_API_TOKEN_OFFICE: '150:t150' });
     expect(response.status).toBe(500);
     expect(calls.filter((c) => c.url.host === KINTONE_DOMAIN && c.url.searchParams.get('app') === '118')).toHaveLength(0);
+  });
+});
+
+describe('用途ごとの 1 晩の料金（M_駐車場には持たない）', () => {
+  it('来客用・事務所用は 300 円、広場の臨時は無料。契約や知らない用途は 0', () => {
+    expect(nightlyFee('来客用')).toBe(300);
+    expect(nightlyFee('事務所用')).toBe(300);
+    expect(nightlyFee('臨時')).toBe(0);
+    expect(nightlyFee('契約')).toBe(0);
+    expect(nightlyFee('toString')).toBe(0);
+  });
+
+  it('駐車場の一覧の 1 晩の料金は用途から出し、kintone の料金は読まない', async () => {
+    const calls = stubKintone({ spaces: [space('来客-1', '来客用'), space('A-A', '事務所用', { periods: [['年末年始', '2026-12-29', '2027-01-03']] })] });
+    const response = await call('/office/parking-spaces');
+    const body = (await response.json()) as { spaces: { code: string; pricePerNight: number }[] };
+    expect(body.spaces.map((s) => [s.code, s.pricePerNight])).toEqual(
+      expect.arrayContaining([['来客-1', 300], ['A-A', 300]])
+    );
+    const read = calls.find((c) => c.url.searchParams.get('app') === '118');
+    const fields = [...(read?.url.searchParams.entries() ?? [])].filter(([k]) => k.startsWith('fields')).map(([, v]) => v);
+    expect(fields).not.toContain('price');
   });
 });

@@ -32,7 +32,6 @@ export interface ParkingSpaceRecord {
   number: Field<string>;
   section: Field<string>;
   name: Field<string>;
-  price: Field<string>;
   usage: Field<string>;
   availability: Field<string>;
   periods: Field<{ value: { period_label: Field<string>; period_start: Field<string | null>; period_end: Field<string | null> } }[]>;
@@ -63,7 +62,7 @@ export interface ReservationRecord {
 }
 
 export const SECTION_FIELDS = ['section', 'sort_order', 'map_x', 'map_y', 'map_w', 'map_h', 'note'];
-export const SPACE_FIELDS = ['$id', 'code', 'number', 'section', 'name', 'price', 'usage', 'availability', 'periods'];
+export const SPACE_FIELDS = ['$id', 'code', 'number', 'section', 'name', 'usage', 'availability', 'periods'];
 export const RESERVATION_FIELDS = [
   '$id',
   '$revision',
@@ -88,6 +87,22 @@ export const RESERVATION_FIELDS = [
 
 /** 予約できる用途（契約駐車場は予約しない） */
 export const RESERVABLE_USAGES = ['来客用', '臨時', '事務所用'];
+
+/**
+ * 用途ごとの 1 晩の料金（円。OFFICE.md 0-9-2-1）。料金は駐車場ごとではなく用途で決まるので、M_駐車場には持たない。
+ * 変えるときは、ここを直して PR → main へのマージでデプロイする（理事会・総会で決めたとき）。
+ * 予約には受けたときの料金（amount）が残るので、変えても過去の予約の金額は変わらない
+ */
+export const NIGHTLY_FEE_BY_USAGE: Readonly<Record<string, number>> = {
+  来客用: 300,
+  事務所用: 300,
+  臨時: 0, // 広場の臨時駐車場は無料
+};
+
+/** 用途の 1 晩の料金。表にない用途（契約など）は 0 */
+export function nightlyFee(usage: string): number {
+  return Object.hasOwn(NIGHTLY_FEE_BY_USAGE, usage) ? NIGHTLY_FEE_BY_USAGE[usage] : 0;
+}
 export const PAYMENTS = ['未収', '受領済み'] as const;
 export const ACTIVE = '予約中';
 export const CANCELLED = '取り消し';
@@ -230,7 +245,7 @@ export function toSpaceView(record: ParkingSpaceRecord): ParkingSpaceView {
     name: record.name?.value || record.code.value,
     usage: record.usage?.value ?? '',
     availability: record.availability?.value ?? '',
-    pricePerNight: toNumber(record.price?.value) ?? 0,
+    pricePerNight: nightlyFee(record.usage?.value ?? ''),
     periods,
   };
 }

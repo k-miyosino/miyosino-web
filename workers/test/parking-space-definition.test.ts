@@ -91,9 +91,10 @@ describe('M_駐車場の定義', () => {
     expect(optionsOf('availability')).toEqual(['使用可', '使用停止', '廃止']);
   });
 
-  it('前からあるのは番号・料金・名前', () => {
+  it('前からあるのは番号・名前（料金は用途で決まるので持たない。Worker のコードの表）', () => {
     const existing = Object.values(properties).filter((field) => field._既存).map((field) => field.code);
-    expect(existing.sort()).toEqual(['name', 'number', 'price']);
+    expect(existing.sort()).toEqual(['name', 'number']);
+    expect(Object.keys(properties)).not.toContain('price');
   });
 });
 
@@ -122,7 +123,8 @@ describe('開発用の 118 を直す計画（planFieldChanges）', () => {
       remove: ['区分'],
       replace: [],
       clearExpression: ['name'],
-      extra: [],
+      // 118 に前からある「料金」は定義にないが、消さずに残す（要らなければ kintone の画面で消す）
+      extra: ['price'],
       errors: [],
     });
   });
@@ -148,8 +150,8 @@ describe('開発用の 118 を直す計画（planFieldChanges）', () => {
   });
 
   it('同じコードで種類が違えば止める', () => {
-    const current = { ...before, price: { type: 'SINGLE_LINE_TEXT', code: 'price', label: '料金' } };
-    expect(planFieldChanges(current, definition).errors).toEqual([expect.stringContaining('price')]);
+    const current = { ...before, number: { type: 'NUMBER', code: 'number', label: '番号' } };
+    expect(planFieldChanges(current, definition).errors).toEqual([expect.stringContaining('number')]);
   });
 
   it('名前が同じでも種類の違う「区分」や、定義にないフィールドは消さずに残す', () => {
@@ -160,7 +162,7 @@ describe('開発用の 118 を直す計画（planFieldChanges）', () => {
     };
     const plan = planFieldChanges(current, definition);
     expect(plan.remove).toEqual([]);
-    expect(plan.extra).toEqual(['区分', 'memo']);
+    expect(plan.extra).toEqual(['区分', 'price', 'memo']);
     // 区分を消さないので、名前の式もそのまま
     expect(plan.clearExpression).toEqual([]);
   });
@@ -210,18 +212,16 @@ describe('M_駐車場に読み込む駐車場の CSV（kintone/parking-spaces.cs
     expect(rows).toHaveLength(444);
   });
 
-  it('予約する駐車場（事務所用・臨時）には料金と有効期間があり、契約は月額 5,500 円で有効期間がない', () => {
+  it('予約する駐車場（事務所用・臨時）には有効期間があり、契約にはない。料金の列はない', () => {
     for (const row of rows) {
       const usage = row[column('用途')];
       const period = [row[column('期間の名前')], row[column('開始日')], row[column('終了日')]];
       if (usage === '契約') {
-        // 契約の駐車場は月額 5,500 円（2026-12 に確かめた）
-        expect(row[column('料金')]).toBe('5500');
         expect(period).toEqual(['', '', '']);
       } else {
-        expect(row[column('料金')]).toBe(usage === '臨時' ? '0' : '300');
         expect(period[1] <= period[2] && /^\d{4}-\d{2}-\d{2}$/.test(period[1])).toBe(true);
       }
     }
+    expect(header).not.toContain('料金');
   });
 });
