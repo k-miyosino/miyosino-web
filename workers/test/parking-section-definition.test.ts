@@ -77,7 +77,67 @@ describe('M_駐車区画の定義', () => {
     expect(sections).toEqual([...'ABCDEFGHIJKLMN', '広場']);
   });
 
+  it('区画の四角が、号棟の配置図（src/components/member/office/buildingLayout.ts）の棟に重ならない', () => {
+    const layout = readFileSync(
+      join(__dirname, '..', '..', 'src', 'components', 'member', 'office', 'buildingLayout.ts'),
+      'utf8'
+    );
+    const buildings: { name: string; corners: Point[] }[] = [];
+    for (const m of layout.matchAll(/building: '(\w+)', x: (\d+), y: (\d+), width: (\d+), height: (\d+)/g)) {
+      buildings.push({ name: m[1], corners: box(+m[2], +m[3], +m[4], +m[5], 0) });
+    }
+    // 斜めの棟（diagonal(号棟, 中心の横, 中心の縦, 長さ)。太さ 34 で 45 度回す）
+    for (const m of layout.matchAll(/diagonal\('(\w+)', (\d+), (\d+), (\d+)\)/g)) {
+      const [cx, cy, length] = [+m[2], +m[3], +m[4]];
+      buildings.push({ name: m[1], corners: box(cx - length / 2, cy - 17, length, 34, 45) });
+    }
+    expect(buildings.length).toBeGreaterThan(40);
+
+    const csv = readFileSync(join(__dirname, '..', 'kintone', 'parking-sections.csv'), 'utf8').replace(/^\uFEFF/, '');
+    const overlaps: string[] = [];
+    for (const row of csv.trim().split(/\r?\n/).slice(1).map((line) => line.split(','))) {
+      const section = box(+row[2], +row[3], +row[4], +row[5], 0);
+      for (const building of buildings) {
+        if (intersects(section, building.corners)) overlaps.push(`${row[0]} と ${building.name} 号棟`);
+      }
+    }
+    expect(overlaps).toEqual([]);
+  });
+
   it('作ったあとに設定するシークレットの名前を持つ', () => {
     expect(definition.secret).toBe('KINTONE_APP_ID_PARKING_SECTION');
   });
 });
+
+type Point = [number, number];
+
+/** 四角の 4 つの角（中心を軸に angle 度回す） */
+function box(x: number, y: number, width: number, height: number, angle: number): Point[] {
+  const [cx, cy] = [x + width / 2, y + height / 2];
+  const rad = (angle * Math.PI) / 180;
+  return [
+    [x, y],
+    [x + width, y],
+    [x + width, y + height],
+    [x, y + height],
+  ].map(([px, py]) => [
+    cx + (px - cx) * Math.cos(rad) - (py - cy) * Math.sin(rad),
+    cy + (px - cx) * Math.sin(rad) + (py - cy) * Math.cos(rad),
+  ]);
+}
+
+/** 2 つの四角が重なるか（分離軸で確かめる。辺が触れるだけなら重ならないとする） */
+function intersects(a: Point[], b: Point[]): boolean {
+  for (const shape of [a, b]) {
+    for (let i = 0; i < 4; i++) {
+      const [x1, y1] = shape[i];
+      const [x2, y2] = shape[(i + 1) % 4];
+      const axis: Point = [y1 - y2, x2 - x1];
+      const project = (points: Point[]) => points.map(([px, py]) => px * axis[0] + py * axis[1]);
+      const pa = project(a);
+      const pb = project(b);
+      if (Math.max(...pa) <= Math.min(...pb) + 1e-9 || Math.max(...pb) <= Math.min(...pa) + 1e-9) return false;
+    }
+  }
+  return true;
+}
