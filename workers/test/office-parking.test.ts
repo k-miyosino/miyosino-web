@@ -622,9 +622,21 @@ describe('組合員が見る自分の予約', () => {
     const calls = stubKintone({ reservations: [] });
     for (const sub of ['kintone-user', 'a" or "1"="1']) {
       const response = await callAsMember(sub);
-      expect(await response.json()).toEqual({ reservations: [] });
+      expect(await response.json()).toEqual({ available: true, reservations: [] });
     }
     expect(calls.filter((c) => c.url.host === KINTONE_DOMAIN)).toHaveLength(0);
+  });
+
+  it('予約のアプリをまだ設定していなければ、エラーにせず available: false を返す（画面に欄を出さない）', async () => {
+    stubFetch();
+    const { KINTONE_APP_ID_PARKING_RESERVATION: _omit, ...partial } = env;
+    const token = await makeToken({ sub: 'user-a' });
+    const response = await office.fetch(
+      new Request(`${WORKER}/office/my-parking-reservations`, { headers: { Authorization: `Bearer ${token}` } }),
+      partial as typeof env
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ available: false, reservations: [] });
   });
 
   it('ログインしていなければ 401', async () => {

@@ -93,12 +93,19 @@ export default function MyParkingReservations() {
     MemberParkingReservation[] | null
   >(null);
   const [error, setError] = useState(false);
+  // 予約のアプリをまだ設定していない（Worker が available: false を返した）なら、欄ごと出さない
+  const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
     fetchMyParkingReservations()
-      .then(setReservations)
+      .then((list) => {
+        if (list === null) setUnavailable(true);
+        else setReservations(list);
+      })
       .catch(() => setError(true));
   }, []);
+
+  if (unavailable) return null;
 
   const upcoming = (reservations ?? []).filter((r) => !isFinished(r));
   const finished = (reservations ?? []).filter((r) => isFinished(r));

@@ -3,7 +3,13 @@
  * 組合員が見る自分の駐車場の予約（MyParkingReservations）: これからの予約と終わった予約、状態の札、読み込めないとき
  */
 
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemberParkingReservation } from '@/types/office';
 
@@ -95,6 +101,13 @@ describe('自分の駐車場の予約', () => {
     expect(
       await screen.findByText('この 1 年の予約はありません。')
     ).toBeTruthy();
+  });
+
+  it('予約のアプリをまだ設定していなければ、欄ごと出さない', async () => {
+    fetchMock.mockResolvedValue(null);
+    const { container } = render(<MyParkingReservations />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await waitFor(() => expect(container.innerHTML).toBe(''));
   });
 
   it('読み込めなければ知らせる', async () => {

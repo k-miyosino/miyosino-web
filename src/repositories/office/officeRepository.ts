@@ -196,13 +196,14 @@ export async function cancelParkingReservation(id: string): Promise<void> {
 
 /**
  * 組合員が見る、自分が予約者の来客用・臨時駐車場の予約（事務員でなくても使える。OFFICE.md 0-9-4-1）。
- * 駐車の終了が 1 年前より後のもの、新しい順
+ * 駐車の終了が 1 年前より後のもの、新しい順。予約のアプリをまだ設定していなければ null（画面に欄を出さない）
  */
 export async function fetchMyParkingReservations(): Promise<
-  MemberParkingReservation[]
+  MemberParkingReservation[] | null
 > {
   const data = await requestOfficeApi<{
+    available?: boolean;
     reservations: MemberParkingReservation[];
   }>('/office/my-parking-reservations');
-  return data.reservations;
+  return data.available === false ? null : data.reservations;
 }

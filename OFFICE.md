@@ -334,6 +334,7 @@ Remove-Item Env:KINTONE_PASSWORD
 - 出すもの: 日時・駐車場（用途）・料金・状態（未払い・お支払い済み・無料・取り消し）。これからの予約を上に、駐車の終了が 1 年前より後の終わった予約はたたんで出す
 - 出さないもの: 来客の氏名・車のナンバー・受付した事務員・備考（9 章。Worker は kintone からも読まない）
 - API: office Worker の `GET /office/my-parking-reservations`。**office Worker でただ 1 つ、事務員でなくても使える経路**（ほかの経路は今までどおり事務員だけ）。予約者を JWT の `sub`（kintone のログイン名）だけで決め、`reserver in ("<sub>")` で問い合わせ、さらに予約者のログイン名が `sub` と同じものだけに絞る。`sub` が `kintone-user`（ログイン名が分からない）やクエリに入れられない形なら、問い合わせずに空を返す
+- 予約のアプリ（secrets）をまだ設定していなければ、エラーにせず `available: false` を返し、画面は欄ごと出さない（本番に secrets を入れる前にデプロイしても、組合員にエラーを見せない）
 - 新しい Worker を作らずに office Worker に置いたのは、駐車場予約のアプリ ID と API トークンを office Worker だけが持つため（secrets を 2 か所に置かない）
 - 外部の人の代理予約は、予約者の事務局長のアカウントで見ると出る（来客の氏名は出ない）
 

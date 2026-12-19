@@ -150,14 +150,12 @@ async function handleMemberReservations(request: Request, env: Env, origin?: str
   if (!authHeader?.startsWith('Bearer ')) return jsonResponse({ error: 'Unauthorized' }, 401, origin);
   const payload = await verifyJWT(authHeader.substring(7), env.JWT_SECRET);
   if (!payload) return jsonResponse({ error: 'Invalid token' }, 401, origin);
+  // 予約のアプリをまだ設定していなければ、画面に欄を出さないよう available: false を返す（組合員にエラーを見せない）
+  const apps = parkingApps(env);
+  if (!apps) return jsonResponse({ available: false, reservations: [] }, 200, origin);
   // ログイン名が分からない（kintone-user）・クエリに入れられない形なら、だれの予約も返さない
   if (payload.sub === UNIDENTIFIED_USER_ID || !MEMBER_LOGIN_PATTERN.test(payload.sub)) {
-    return jsonResponse({ reservations: [] }, 200, origin);
-  }
-  const apps = parkingApps(env);
-  if (!apps) {
-    console.error('[Office] KINTONE_APP_ID_PARKING_SECTION, _SPACE or _RESERVATION is not set');
-    return jsonResponse({ error: 'Server configuration error' }, 500, origin);
+    return jsonResponse({ available: true, reservations: [] }, 200, origin);
   }
   const since = jstToKintone(`${addDays(todayJst(), -MEMBER_HISTORY_DAYS)}T00:00`);
   const records = await fetchAllRecords<ReservationRecord>(
@@ -168,7 +166,7 @@ async function handleMemberReservations(request: Request, env: Env, origin?: str
   );
   // 念のため、予約者のログイン名が sub と同じ予約だけに絞る（ほかの人の予約を返さないことを、kintone の検索だけに頼らない）
   const mine = records.filter((r) => r.reserver?.value?.some((u) => u.code === payload.sub));
-  return jsonResponse({ reservations: sortMemberReservations(mine.map(toMemberReservationView)) }, 200, origin);
+  return jsonResponse({ available: true, reservations: sortMemberReservations(mine.map(toMemberReservationView)) }, 200, origin);
 }
 
 /** 事務員の JWT か確かめる。だめなら返す Response */
