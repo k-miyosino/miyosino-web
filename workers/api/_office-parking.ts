@@ -49,7 +49,8 @@ export interface ReservationRecord {
   start_at: Field<string>;
   end_at: Field<string>;
   property: Field<string>;
-  reserver: Field<string>;
+  /** 予約者（組合員の kintone ユーザー。外部の人の予約では事務局長） */
+  reserver: Field<{ code: string; name: string }[]>;
   proxy: Field<string[]>;
   guest_name: Field<string>;
   car_number: Field<string>;
@@ -285,7 +286,10 @@ export interface ReservationView {
   start: string;
   end: string;
   property: string;
+  /** 予約者の kintone のログイン名 */
   reserver: string;
+  /** 予約者の表示名 */
+  reserverName: string;
   proxy: boolean;
   guestName: string;
   carNumber: string;
@@ -308,7 +312,8 @@ export function toReservationView(record: ReservationRecord): ReservationView {
     start: kintoneToJst(record.start_at.value),
     end: kintoneToJst(record.end_at.value),
     property: record.property?.value ?? '',
-    reserver: record.reserver?.value ?? '',
+    reserver: record.reserver?.value?.[0]?.code ?? '',
+    reserverName: record.reserver?.value?.[0]?.name ?? '',
     proxy: (record.proxy?.value ?? []).includes('代理'),
     guestName: record.guest_name?.value ?? '',
     carNumber: record.car_number?.value ?? '',
@@ -345,6 +350,7 @@ export interface ReservationInput {
   start: string;
   end: string;
   property: string;
+  /** 予約者の kintone のログイン名 */
   reserver: string;
   proxy: boolean;
   guestName: string;
@@ -362,6 +368,8 @@ export interface ReservationInput {
 const PARKING_CODE_PATTERN = /^[^"\\\s\u0000-\u001f\u007f]{1,30}$/;
 const PROPERTY_PATTERN = /^\d{2}-\d{3,4}$/;
 const REVISION_PATTERN = /^\d{1,10}$/;
+// kintone のログイン名（office.ts の台帳と同じ形。メールアドレスの形も受ける）
+const LOGIN_PATTERN = /^[A-Za-z0-9._@-]{1,64}$/;
 const MAX_AMOUNT = 1_000_000;
 
 /** 文字列にし、改行以外の制御文字を消して前後の空白を取る（長さを超えたら null） */
@@ -378,6 +386,7 @@ function cleanText(value: unknown, max: number, multiline = false): string | nul
  * - 開始・終了は正時。終了は開始より後。長さは MAX_RESERVATION_DAYS 日まで
  * - 開始は今日の 0 時より後（過ぎた時間の予約は受けない。今日の分は窓口で後から入れられるように受ける）で、1 年先まで。
  *   変更で開始が元のまま（existingStart と同じ）なら、過ぎていてもよい（駐車のあとに受領済みにする・終了を延ばすため）
+ * - 予約者は組合員の kintone のログイン名（外部の人はユーザーがないので、その代わりに事務局長）
  * - 代理（外部の人の予約）なら、来客の氏名が要る
  * - 受領済みなら受領日（なければ今日）
  * - 変更（requireRevision）では、kintone のレコードの版が要る
@@ -410,8 +419,8 @@ export function parseReservationInput(
   const property = typeof b.property === 'string' ? b.property.trim() : '';
   if (property && !PROPERTY_PATTERN.test(property)) errors.push('物件は「01-101」の形で入れてください');
 
-  const reserver = cleanText(b.reserver, 50);
-  if (!reserver) errors.push('予約者を入れてください（50 文字まで。外部の人の予約では事務局長）');
+  const reserver = typeof b.reserver === 'string' ? b.reserver.trim() : '';
+  if (!LOGIN_PATTERN.test(reserver)) errors.push('予約者（組合員の kintone ユーザー）を選んでください。外部の人の予約では事務局長です');
   const proxy = b.proxy === true;
   const guestName = cleanText(b.guestName, 50);
   if (guestName === null) errors.push('来客の氏名は 50 文字までです');
@@ -448,7 +457,7 @@ export function parseReservationInput(
       start,
       end,
       property,
-      reserver: reserver as string,
+      reserver,
       proxy,
       guestName: guestName as string,
       carNumber: carNumber as string,
@@ -468,7 +477,7 @@ export function toReservationRecord(input: ReservationInput, amount: number, cle
     start_at: { value: jstToKintone(input.start) },
     end_at: { value: jstToKintone(input.end) },
     property: { value: input.property },
-    reserver: { value: input.reserver },
+    reserver: { value: [{ code: input.reserver }] },
     proxy: { value: input.proxy ? ['代理'] : [] },
     guest_name: { value: input.guestName },
     car_number: { value: input.carNumber },

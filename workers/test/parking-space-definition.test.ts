@@ -120,6 +120,7 @@ describe('開発用の 118 を直す計画（planFieldChanges）', () => {
     expect(planFieldChanges(before, definition)).toEqual({
       add: ['section', 'code', 'usage', 'availability', 'periods', 'note'],
       remove: ['区分'],
+      replace: [],
       clearExpression: ['name'],
       extra: [],
       errors: [],
@@ -130,7 +131,7 @@ describe('開発用の 118 を直す計画（planFieldChanges）', () => {
     const after = Object.fromEntries(
       Object.entries(properties).map(([code, field]) => [code, { type: field.type, code, label: field.label }])
     );
-    expect(planFieldChanges(after, definition)).toEqual({ add: [], remove: [], clearExpression: [], extra: [], errors: [] });
+    expect(planFieldChanges(after, definition)).toEqual({ add: [], remove: [], replace: [], clearExpression: [], extra: [], errors: [] });
   });
 
   it('前からあるフィールドのコードが違えば、足さずに止めて今のコードを知らせる', () => {

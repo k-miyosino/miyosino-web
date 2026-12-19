@@ -1,5 +1,5 @@
 {
-  "_説明": "M_駐車場アプリの定義（OFFICE.md 0-9-1-1）。開発用の既存アプリ（118）は workers/scripts/update-parking-space-app.mjs がこの定義に合わせて直す。本番は create-kintone-apps.mjs --definition parking-space.json --lookup-app <M_駐車区画の ID> で作る。workers/test/parking-space-definition.test.ts が OFFICE.md の表に合っているかを確かめる。「_既存」は開発用の 118 に前からあるフィールド（直さず、あることだけ確かめる）",
+  "_説明": "M_駐車場アプリの定義（OFFICE.md 0-9-1-1）。開発用の既存アプリ（118）は workers/scripts/update-kintone-app.mjs がこの定義に合わせて直す。本番は create-kintone-apps.mjs --definition parking-space.json --lookup-app <M_駐車区画の ID> で作る。workers/test/parking-space-definition.test.ts が OFFICE.md の表に合っているかを確かめる。「_既存」は開発用の 118 に前からあるフィールド（直さず、あることだけ確かめる）",
   "name": "M_駐車場",
   "description": "駐車場（1 台分）のマスタ。来客用・臨時・事務所用・契約のすべての駐車場を入れる。区画は M_駐車区画をルックアップする。予約できる期間は「有効期間」のテーブルに行で持つ（来客用で行がなければいつでも）。過去の予約が参照するので、使わなくなった駐車場は消さずに「廃止」にする",
   "properties": {

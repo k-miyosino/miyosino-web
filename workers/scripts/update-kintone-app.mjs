@@ -1,14 +1,19 @@
 #!/usr/bin/env node
 /**
- * 開発用の既存の M_駐車場アプリ（118）を、定義（workers/kintone/parking-space.json）に合わせて直す（OFFICE.md 0-9-1-1）。
- * 管理者の PC で実行する。Worker からは使わない。本番の M_駐車場は、このスクリプトではなく create-kintone-apps.mjs で作る。
+ * 開発用の既存のアプリを、定義（workers/kintone/*.json）に合わせて直す。管理者の PC で実行する。Worker からは使わない。
+ * 本番のアプリは、このスクリプトではなく create-kintone-apps.mjs で定義のとおりに作る。
  *
- * - 定義にあって今ないフィールド（区画のルックアップ・駐車場コード・用途・利用・有効期間・備考）を足す
- * - 定義の remove に当てはまるフィールド（ドロップダウンの「区分」）を消す。そのフィールドに入っている値もなくなる
- * - 前からあるフィールド（番号・料金・名前）は直さない。フィールドコードが定義と違えば、足さずに止める
+ * - M_駐車場（118）: 区画のルックアップ・駐車場コード・用途などを足し、ドロップダウンの「区分」を消した（OFFICE.md 0-9-1-1）
+ * - 駐車場予約（151）: 予約者を文字列から kintone ユーザー（ユーザー選択）に作り直す（OFFICE.md 0-9-2）
+ *
+ * 直し方:
+ * - 定義にあって今ないフィールドを足す
+ * - 定義の remove（名前と種類）に当てはまるフィールドを消す。そのフィールドに入っている値もなくなる
+ * - 同じコードで種類が違うフィールドは、定義に「_置き換える」の印があれば消して作り直す（kintone は種類を変えられないため。値はなくなる）。
+ *   印がなければ止める
+ * - 「_既存」の印のあるフィールドが今なければ、足さずに止める（フィールドコードが違うまま足すと、同じ名前のフィールドが 2 つできるため）
  * - 定義にないほかのフィールドは残して知らせる
- * - 残すフィールドの自動計算の式が「区分」を使っていれば（118 の「名前」がそうだった）、その自動計算をやめる。
- *   名前は手で入れるものにする（OFFICE.md 0-9-1-1）。今入っている値はそのまま残る
+ * - 残すフィールドの自動計算の式が、消すフィールドを使っていれば（118 の「名前」がそうだった）、その自動計算をやめる。今入っている値は残る
  * - 途中で失敗したら、テスト環境の変更を取り消して元に戻す（運用環境には反映しない）
  * - アプリの設定を変える操作は API トークンではできないので、cybozu.com のログイン名とパスワードで認証する。
  *   パスワードは環境変数で渡し、ファイルには書かない・画面にも出さない
@@ -19,35 +24,43 @@
  *
  *   PowerShell:
  *     $env:KINTONE_USERNAME = "admin"; $env:KINTONE_PASSWORD = "..."
- *     node scripts/update-parking-space-app.mjs --domain example.cybozu.com --app 118 --lookup-app 150 --dry-run
- *     node scripts/update-parking-space-app.mjs --domain example.cybozu.com --app 118 --lookup-app 150
+ *     node scripts/update-kintone-app.mjs --domain example.cybozu.com --definition parking-reservation.json --app 151 --lookup-apps parking=118,property=40 --dry-run
+ *     node scripts/update-kintone-app.mjs --domain example.cybozu.com --definition parking-reservation.json --app 151 --lookup-apps parking=118,property=40
  *     Remove-Item Env:KINTONE_PASSWORD
  *
  * 引数:
- *   --domain      cybozu.com のドメイン（例: example.cybozu.com）。環境変数 KINTONE_DOMAIN でもよい
- *   --app         M_駐車場アプリの ID（開発用 118）
- *   --lookup-app  「区画」のルックアップが参照する M_駐車区画アプリの ID（開発用 150）
- *   --dry-run     kintone の今の設定を読んで、足す・消すフィールドを表示するだけ（書き換えない・反映しない。読むのにパスワードは要る）
+ *   --domain       cybozu.com のドメイン（例: example.cybozu.com）。環境変数 KINTONE_DOMAIN でもよい
+ *   --definition   workers/kintone/ の定義のファイル名（parking-space.json・parking-reservation.json など）
+ *   --app          直すアプリの ID
+ *   --lookup-app   足すフィールドにルックアップが 1 つあるとき、参照するアプリの ID（M_駐車場なら M_駐車区画の ID）
+ *   --lookup-apps  ルックアップが複数あるとき、フィールドごとの参照先（駐車場予約なら parking=<M_駐車場の ID>,property=<M_物件の ID>）。
+ *                  足すフィールドにルックアップがなければ、どちらも要らない
+ *   --dry-run      kintone の今の設定を読んで、足す・消すフィールドを表示するだけ（書き換えない・反映しない。読むのにパスワードは要る）
  */
 
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeClient, oneLine, parseArgs, toDomain, toId, waitForDeploy } from './_kintone-cli.mjs';
-import { planFieldChanges, toKintoneProperties } from './_kintone-definition.mjs';
+import { parseLookupApps, planFieldChanges, toKintoneProperties } from './_kintone-definition.mjs';
 import { sameFields } from './_ledger-log-options.mjs';
 
-const DEFINITION = join(dirname(fileURLToPath(import.meta.url)), '..', 'kintone', 'parking-space.json');
+const KINTONE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'kintone');
 
 /** 引数を読む */
 function readOptions(argv) {
   const args = parseArgs(argv);
   const domain = toDomain(args.domain ?? process.env.KINTONE_DOMAIN);
+  const definition = args.definition;
+  if (typeof definition !== 'string' || !/^[a-z0-9-]+\.json$/.test(definition)) {
+    throw new Error('--definition（workers/kintone/ の定義のファイル名。parking-reservation.json など）を指定してください');
+  }
   const app = toId(args.app, '--app');
-  if (!app) throw new Error('--app（M_駐車場アプリの ID。開発用 118）を指定してください');
+  if (!app) throw new Error('--app（直すアプリの ID）を指定してください');
   const lookupApp = toId(args['lookup-app'], '--lookup-app');
-  if (!lookupApp) throw new Error('--lookup-app（M_駐車区画アプリの ID。開発用 150）を指定してください');
-  return { domain, app, lookupApp, dryRun: Boolean(args['dry-run']) };
+  if (lookupApp && args['lookup-apps']) throw new Error('--lookup-app と --lookup-apps は、どちらか一方だけを指定してください');
+  const lookupApps = lookupApp ?? parseLookupApps(args['lookup-apps']);
+  return { domain, definition, app, lookupApps, dryRun: Boolean(args['dry-run']) };
 }
 
 /**
@@ -61,8 +74,9 @@ function printPlan(app, current, plan, labelOf) {
   console.log(`アプリ ${app} の今のフィールド: ${fields.join('、')}`);
   const lines = [
     [plan.extra, '定義にないフィールドがあります（消さずに残します）'],
-    [plan.add, '足すフィールド'],
-    [plan.remove, '消すフィールド（入っている値もなくなります）'],
+    [plan.add.filter((code) => !plan.replace.includes(code)), '足すフィールド'],
+    [plan.remove.filter((code) => !plan.replace.includes(code)), '消すフィールド（入っている値もなくなります）'],
+    [plan.replace, '種類を変えるために、消して作り直すフィールド（入っている値はなくなります）'],
   ];
   for (const [codes, title] of lines) {
     if (codes.length > 0) console.log(`${title}: ${codes.map(labelOf).join('、')}`);
@@ -108,11 +122,11 @@ async function applyChanges(request, app, current, plan, properties, labelOf) {
 }
 
 async function main() {
-  const { domain, app, lookupApp, dryRun } = readOptions(process.argv.slice(2));
+  const { domain, definition: file, app, lookupApps, dryRun } = readOptions(process.argv.slice(2));
 
   // ドライランでも今の設定は読む（読むのは本物に送り、書き換え・反映だけを止める）
   const request = makeClient({ domain });
-  const definition = JSON.parse(readFileSync(DEFINITION, 'utf8'));
+  const definition = JSON.parse(readFileSync(join(KINTONE_DIR, file), 'utf8'));
 
   const [preview, live] = await Promise.all([
     request('GET', '/k/v1/preview/app/form/fields.json', { app }),
@@ -138,7 +152,7 @@ async function main() {
   }
   const properties = toKintoneProperties(
     Object.fromEntries(plan.add.map((code) => [code, definition.properties[code]])),
-    lookupApp
+    lookupApps
   );
   if (dryRun) {
     console.log('\n[dry-run] 足すフィールドの定義（kintone に送る形）:');
@@ -152,8 +166,10 @@ async function main() {
   await waitForDeploy(request, app);
   console.log(`アプリ ${app} を運用環境に反映しました`);
   console.log('\n次に行うこと:');
-  console.log('- kintone の画面で、フォームの並びを整える（足したフィールドは下に並ぶ）');
-  console.log('- 試しのレコード（5・６号棟前-01）に、区画・駐車場コード・用途を入れ直すか、消す');
+  console.log('- kintone の画面で、フォームの並びを整える（足したフィールド・作り直したフィールドは下に並ぶ）');
+  if (plan.replace.length > 0) {
+    console.log(`- 作り直したフィールド（${plan.replace.map(labelOf).join('、')}）は空になったので、今あるレコードに入れ直す`);
+  }
 }
 
 try {

@@ -70,7 +70,7 @@ function reservation(
     start_at: { value: jstToKintone(start) },
     end_at: { value: jstToKintone(end) },
     property: { value: '01-101' },
-    reserver: { value: '山田 太郎' },
+    reserver: { value: [{ code: '01101yamada', name: '山田 太郎' }] },
     proxy: { value: [] },
     guest_name: { value: '山田 花子' },
     car_number: { value: '所沢 500 あ 12-34' },
@@ -96,6 +96,7 @@ function view(id: string, parking: string, start: string, end: string, status = 
     end,
     property: '',
     reserver: '',
+    reserverName: '',
     proxy: false,
     guestName: '',
     carNumber: '',
@@ -247,7 +248,7 @@ describe('予約の入力', () => {
     start: '2026-12-20T17:00',
     end: '2026-12-20T19:00',
     property: '01-101',
-    reserver: '山田 太郎',
+    reserver: '01101yamada',
     guestName: '山田 花子',
     carNumber: '所沢 500 あ 12-34',
   };
@@ -314,7 +315,13 @@ describe('予約の入力', () => {
     const parsed = parseReservationInput({ ...base, guestName: '山田\n花子', note: '1 行目\n2 行目\u0007' }, NOW);
     expect(parsed.ok && parsed.value.guestName).toBe('山田花子');
     expect(parsed.ok && parsed.value.note).toBe('1 行目\n2 行目');
-    expect(parseReservationInput({ ...base, reserver: 'あ'.repeat(51) }, NOW).ok).toBe(false);
+  });
+
+  it('予約者は kintone のログイン名（氏名や引用符の入ったものは断る）', () => {
+    expect(parseReservationInput({ ...base, reserver: '山田 太郎' }, NOW).ok).toBe(false);
+    expect(parseReservationInput({ ...base, reserver: '' }, NOW).ok).toBe(false);
+    expect(parseReservationInput({ ...base, reserver: 'a"b' }, NOW).ok).toBe(false);
+    expect(parseReservationInput({ ...base, reserver: 'jimukyokucho@example.jp' }, NOW).ok).toBe(true);
   });
 
   it('一覧の期間は日付で、62 日まで', () => {
@@ -386,7 +393,7 @@ function futureInput(patch: object = {}) {
     start: `${tomorrow}T17:00`,
     end: `${tomorrow}T19:00`,
     property: '01-101',
-    reserver: '山田 太郎',
+    reserver: '01101yamada',
     guestName: '山田 花子',
     carNumber: '所沢 500 あ 12-34',
     ...patch,
@@ -424,7 +431,14 @@ describe('office Worker の予約の API', () => {
     const response = await call('/office/parking-reservations?from=2026-12-20&to=2026-12-21');
     expect(response.status).toBe(200);
     const body = (await response.json()) as { reservations: ReservationView[] };
-    expect(body.reservations[0]).toMatchObject({ id: '5', start: '2026-12-20T17:00', end: '2026-12-20T19:00', guestName: '山田 花子' });
+    expect(body.reservations[0]).toMatchObject({
+      id: '5',
+      start: '2026-12-20T17:00',
+      end: '2026-12-20T19:00',
+      reserver: '01101yamada',
+      reserverName: '山田 太郎',
+      guestName: '山田 花子',
+    });
     // 期間は日本時間の 0 時を UTC にして問い合わせる（12/20 0 時〜12/22 0 時）
     const query = calls.find((c) => c.url.searchParams.get('app') === '151')?.url.searchParams.get('query');
     expect(query).toContain('start_at < "2026-12-21T15:00:00Z" and end_at > "2026-12-19T15:00:00Z"');
@@ -449,6 +463,7 @@ describe('office Worker の予約の API', () => {
       clerk: { value: 'clerk-a' },
       payment: { value: '未収' },
       proxy: { value: [] },
+      reserver: { value: [{ code: '01101yamada' }] },
     });
     expect(sent.record.start_at.value).toMatch(/T08:00:00Z$/);
   });
@@ -490,6 +505,18 @@ describe('office Worker の予約の API', () => {
     const text = JSON.stringify(await response.json());
     expect(text).toContain('物件が M_物件にありません');
     expect(text).not.toContain('01-999 は');
+  });
+
+  it('予約者のユーザーが kintone になければ、ログイン名を確かめるよう知らせる', async () => {
+    stubKintone({
+      spaces: [space('来客-1', '来客用')],
+      writeStatus: 400,
+      writeBody: { code: 'CB_VA01', errors: { 'record.reserver.value': { messages: ['ユーザー…'] } } },
+    });
+    const response = await call('/office/parking-reservations', { method: 'POST', body: JSON.stringify(futureInput({ reserver: 'nobody' })) });
+    const text = JSON.stringify(await response.json());
+    expect(text).toContain('予約者の kintone ユーザーが見つかりません');
+    expect(text).not.toContain('ユーザー…');
   });
 
   it('変えるときは版を付けて書き、自分自身とは重ならない。受け付けた事務員は元のまま', async () => {
