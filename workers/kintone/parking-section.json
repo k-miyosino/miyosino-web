@@ -16,9 +16,9 @@
       "hideExpression": false,
       "defaultValue": ""
     },
-    "order": {
+    "sort_order": {
       "type": "NUMBER",
-      "code": "order",
+      "code": "sort_order",
       "label": "並び順",
       "noLabel": false,
       "required": false,

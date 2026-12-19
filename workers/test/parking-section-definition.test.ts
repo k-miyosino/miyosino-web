@@ -50,9 +50,14 @@ describe('M_駐車区画の定義', () => {
   });
 
   it('地図の位置と並び順は数値', () => {
-    for (const code of ['order', 'map_x', 'map_y', 'map_w', 'map_h']) {
+    for (const code of ['sort_order', 'map_x', 'map_y', 'map_w', 'map_h']) {
       expect(properties[code].type).toBe('NUMBER');
     }
+  });
+
+  it('並び順のコードに、kintone の検索の言葉（order）を使わない', () => {
+    // kintone はルックアップの並び「order asc」を Invalid sort format で受け付けなかった。Worker の「order by」でも同じになる
+    expect(Object.keys(properties)).not.toContain('order');
   });
 
   it('事務員は閲覧だけ。削除はだれにもさせない', () => {

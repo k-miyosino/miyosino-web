@@ -81,7 +81,7 @@ describe('M_駐車場の定義', () => {
   });
 
   it('ルックアップの並び順に、kintone の検索の言葉（order など）と同じフィールドコードを使わない', () => {
-    // M_駐車区画の並び順のコードは order。kintone は「order asc」を Invalid sort format で受け付けなかった
+    // M_駐車区画の並び順のコードが order だったとき、kintone は「order asc」を Invalid sort format で受け付けなかった
     const sort = (properties.section.lookup as { sort?: string } | undefined)?.sort ?? '';
     expect(sort).toBe('section asc');
   });
