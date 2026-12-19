@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * 事務員専用ページで使う kintone の「台帳の更新記録」アプリを、定義の JSON（workers/kintone/ledger-log.json）から作る。
- * 管理者の PC で一度だけ実行する。Worker からは使わない（OFFICE.md 0-3）。
+ * 事務員専用ページで使う kintone のアプリを、定義の JSON（workers/kintone/*.json）から作る。
+ * 既定は「台帳の更新記録」（ledger-log.json。OFFICE.md 0-3）。--definition で M_駐車区画（parking-section.json。0-9-1）なども作れる。
+ * 管理者の PC で、アプリごとに一度だけ実行する。Worker からは使わない。
  * （事務員の判定に使う空の「事務員判定」アプリは、手で作る。OFFICE.md 3-2）
  *
  * アプリを作る操作は API トークンではできないので、cybozu.com のログイン名とパスワードで認証する。
@@ -12,6 +13,8 @@
  *   PowerShell:
  *     $env:KINTONE_USERNAME = "admin"; $env:KINTONE_PASSWORD = "..."
  *     node scripts/create-kintone-apps.mjs --domain example.cybozu.com --space 20 --clerk-group clerks
+ *     node scripts/create-kintone-apps.mjs --domain example.cybozu.com --space 6 --clerk-group clerks --definition parking-section.json
+ *     node scripts/create-kintone-apps.mjs --domain example.cybozu.com --space 6 --clerk-group clerks --definition parking-reservation.json --lookup-apps parking=118,property=40
  *     Remove-Item Env:KINTONE_PASSWORD
  *
  * 引数:
@@ -21,10 +24,13 @@
  *   --space         アプリを作るスペースの ID（任意。無ければスペースに入れず、ポータルの「アプリ」の一覧に作る）。
  *                   スペースの ID は、スペースを開いたときの URL の /k/#/space/ のあとの数字（「事務処理」は 20）
  *   --thread        スペースの中のスレッドの ID（任意。無ければそのスペースの既定のスレッド）
+ *   --definition    workers/kintone/ の定義のファイル名（既定: ledger-log.json）
+ *   --lookup-app    定義にルックアップが 1 つあるとき、参照するアプリの ID（M_駐車場なら M_駐車区画の ID）
+ *   --lookup-apps   ルックアップが複数あるとき、フィールドごとの参照先（駐車場予約なら parking=<M_駐車場の ID>,property=<M_物件の ID>）
  *   --dry-run       kintone に送らず、送る内容（パスワードを除く）を表示する
  *
  * できあがったら、kintone の画面で次を行う（API ではできない）:
- *   - 台帳の更新記録アプリの API トークンを作る（レコード閲覧・追加・編集）
+ *   - アプリの API トークンを作る（定義の nextSteps に書いた権限で）
  *   - 表示されたアプリ ID を、Worker のシークレットに設定する（最後に表示するコマンド）
  */
 
@@ -32,11 +38,16 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeClient, parseArgs, toDomain, toId, waitForDeploy } from './_kintone-cli.mjs';
+import { parseLookupApps, toKintoneProperties } from './_kintone-definition.mjs';
 
 const DEFINITIONS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'kintone');
-const DEFINITION_FILE = 'ledger-log.json';
+const DEFAULT_DEFINITION = 'ledger-log.json';
 
 function loadDefinition(file) {
+  // workers/kintone/ の中のファイル名だけを受け付ける（パスを渡して、ほかの場所の JSON を読まないように）
+  if (!/^[a-z0-9-]+\.json$/.test(file)) {
+    throw new Error(`--definition には workers/kintone/ の定義のファイル名を指定してください（例: parking-section.json）: ${file}`);
+  }
   return JSON.parse(readFileSync(join(DEFINITIONS_DIR, file), 'utf8'));
 }
 
@@ -70,6 +81,11 @@ async function resolvePlace(request, args) {
   return { space: args.space, thread };
 }
 
+/** ルックアップの参照先（--lookup-app ならすべてに、--lookup-apps ならフィールドごとに） */
+function lookupAppsOf(args) {
+  return args['lookup-apps'] ?? args['lookup-app'];
+}
+
 async function createApp(request, definition, args) {
   const place = await resolvePlace(request, args);
   const created = await request('POST', '/k/v1/preview/app.json', {
@@ -91,7 +107,7 @@ async function createApp(request, definition, args) {
   if (Object.keys(definition.properties).length > 0) {
     await request('POST', '/k/v1/preview/app/form/fields.json', {
       app: appId,
-      properties: definition.properties,
+      properties: toKintoneProperties(definition.properties, lookupAppsOf(args)),
     });
     console.log(`  フィールドを ${Object.keys(definition.properties).length} 個足しました`);
   }
@@ -107,10 +123,13 @@ async function createApp(request, definition, args) {
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2), { 'admin-group': 'Administrators' });
+  const args = parseArgs(process.argv.slice(2), { 'admin-group': 'Administrators', definition: DEFAULT_DEFINITION });
   args.domain = toDomain(args.domain ?? process.env.KINTONE_DOMAIN);
   args.space = toId(args.space, '--space');
   args.thread = toId(args.thread, '--thread');
+  args['lookup-app'] = toId(args['lookup-app'], '--lookup-app');
+  if (args['lookup-app'] && args['lookup-apps']) throw new Error('--lookup-app と --lookup-apps は、どちらか一方だけを指定してください');
+  args['lookup-apps'] = parseLookupApps(args['lookup-apps']);
   if (!args['clerk-group']) throw new Error('--clerk-group（「事務員」グループのグループコード）を指定してください');
 
   // ドライランでは、仮の ID（0）を返す
@@ -119,13 +138,18 @@ async function main() {
     if (path === '/k/v1/space.json') return { defaultThread: '0' };
     return { apps: [{ status: 'SUCCESS' }] };
   });
-  const definition = loadDefinition(DEFINITION_FILE);
+  const definition = loadDefinition(args.definition);
+  // ルックアップの参照先が足りなければ、アプリを作る前に止める（作ってから失敗すると、空のアプリが残るため）
+  toKintoneProperties(definition.properties, lookupAppsOf(args));
   const appId = await createApp(request, definition, args);
 
   console.log('\n次に行うこと:');
-  console.log('- kintone の画面で、台帳の更新記録アプリの API トークンを作る（アプリの設定 → API トークン。レコード閲覧・追加・編集。削除は付けない）');
-  console.log('- office Worker の KINTONE_API_TOKEN_OFFICE に、そのトークンをカンマでつないで設定し直す');
-  console.log(`- office Worker に台帳の更新記録アプリの ID を設定する: npx wrangler secret put KINTONE_APP_ID_LEDGER_LOG --config wrangler.office.toml   （値: ${appId}）`);
+  for (const step of definition.nextSteps ?? []) console.log(`- ${step}`);
+  if (definition.secret) {
+    console.log(
+      `- office Worker に「${definition.name}」アプリの ID を設定する: npx wrangler secret put ${definition.secret} --config wrangler.office.toml   （値: ${appId}）`
+    );
+  }
 }
 
 main().catch((error) => {

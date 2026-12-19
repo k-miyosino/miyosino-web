@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "office-practice",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "office:practice"],
+      "port": 3000
+    }
+  ]
+}
