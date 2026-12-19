@@ -165,3 +165,61 @@ describe('開発用の 118 を直す計画（planFieldChanges）', () => {
     expect(plan.clearExpression).toEqual([]);
   });
 });
+
+describe('M_駐車場に読み込む駐車場の CSV（kintone/parking-spaces.csv）', () => {
+  const read = (file: string) =>
+    readFileSync(join(__dirname, '..', 'kintone', file), 'utf8')
+      .replace(/^\uFEFF/, '')
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => line.split(','));
+  const [header, ...rows] = read('parking-spaces.csv');
+  const column = (label: string) => header.indexOf(label);
+
+  it('見出しは「レコードの開始行」と、フィールド・有効期間のテーブルの名前', () => {
+    const labels = new Set<string>(['レコードの開始行']);
+    for (const field of Object.values(properties)) {
+      labels.add(field.label);
+      for (const inner of Object.values(field.fields ?? {})) labels.add(inner.label);
+    }
+    for (const label of header) expect(labels).toContain(label);
+    // テーブルの行が 1 つずつなので、どの行もレコードの開始
+    expect(rows.every((row) => row.length === header.length && row[0] === '*')).toBe(true);
+  });
+
+  it('駐車場コードは「区画-番号」で重ならず、用途と利用は選択肢にあるもの', () => {
+    const codes = rows.map((row) => row[column('駐車場コード')]);
+    expect(new Set(codes).size).toBe(codes.length);
+    for (const row of rows) {
+      expect(row[column('駐車場コード')]).toBe(`${row[column('区画')]}-${row[column('番号')]}`);
+      expect(optionsOf('usage')).toContain(row[column('用途')]);
+      expect(optionsOf('availability')).toContain(row[column('利用')]);
+    }
+  });
+
+  it('区画ごとの番号は、区画の CSV の備考の範囲（1〜N）と同じ。A 区画には事務所用の A・B がある', () => {
+    const sections = read('parking-sections.csv').slice(1);
+    for (const [section, , , , , , note] of sections) {
+      const max = Number(/(\d+)〜(\d+)/.exec(note)?.[2]);
+      const numbers = rows.filter((row) => row[column('区画')] === section).map((row) => row[column('番号')]);
+      const expected = Array.from({ length: max }, (_, i) => String(i + 1));
+      expect(numbers.filter((n) => /^\d+$/.test(n)), section).toEqual(expected);
+    }
+    const office = rows.filter((row) => row[column('用途')] === '事務所用').map((row) => row[column('駐車場コード')]);
+    expect(office).toEqual(['A-A', 'A-B']);
+    expect(rows).toHaveLength(444);
+  });
+
+  it('予約する駐車場（事務所用・臨時）には料金と有効期間があり、契約には有効期間がない', () => {
+    for (const row of rows) {
+      const usage = row[column('用途')];
+      const period = [row[column('期間の名前')], row[column('開始日')], row[column('終了日')]];
+      if (usage === '契約') {
+        expect(period).toEqual(['', '', '']);
+      } else {
+        expect(row[column('料金')]).toBe(usage === '臨時' ? '0' : '300');
+        expect(period[1] <= period[2] && /^\d{4}-\d{2}-\d{2}$/.test(period[1])).toBe(true);
+      }
+    }
+  });
+});
