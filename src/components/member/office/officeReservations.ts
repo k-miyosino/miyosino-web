@@ -55,7 +55,8 @@ export function todayJst(now: Date = new Date()): string {
 export function countNights(start: string, end: string): number {
   const startMs = localMs(start);
   const endMs = localMs(end);
-  if (!(startMs < endMs)) return 0;
+  if (Number.isNaN(startMs) || Number.isNaN(endMs) || startMs >= endMs)
+    return 0;
   let nights = 0;
   for (
     let day = localMs(start.slice(0, 10)) - DAY;
