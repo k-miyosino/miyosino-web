@@ -33,23 +33,85 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeClient, parseArgs, toDomain, toId, waitForDeploy } from './_kintone-cli.mjs';
+import { makeClient, oneLine, parseArgs, toDomain, toId, waitForDeploy } from './_kintone-cli.mjs';
 import { planFieldChanges, toKintoneProperties } from './_kintone-definition.mjs';
 import { sameFields } from './_ledger-log-options.mjs';
 
 const DEFINITION = join(dirname(fileURLToPath(import.meta.url)), '..', 'kintone', 'parking-space.json');
 
-async function main() {
-  const args = parseArgs(process.argv.slice(2));
-  args.domain = toDomain(args.domain ?? process.env.KINTONE_DOMAIN);
+/** 引数を読む */
+function readOptions(argv) {
+  const args = parseArgs(argv);
+  const domain = toDomain(args.domain ?? process.env.KINTONE_DOMAIN);
   const app = toId(args.app, '--app');
   if (!app) throw new Error('--app（M_駐車場アプリの ID。開発用 118）を指定してください');
   const lookupApp = toId(args['lookup-app'], '--lookup-app');
   if (!lookupApp) throw new Error('--lookup-app（M_駐車区画アプリの ID。開発用 150）を指定してください');
-  const dryRun = Boolean(args['dry-run']);
+  return { domain, app, lookupApp, dryRun: Boolean(args['dry-run']) };
+}
+
+/**
+ * 直す計画を表示する。kintone から読んだフィールドの名前・コード・式は、oneLine で 1 行にしてから出す
+ * （改行などの制御文字で、画面の表示を偽れないように）
+ */
+function printPlan(app, current, plan, labelOf) {
+  const fields = Object.values(current).map(
+    (field) => `${oneLine(field.label)}（${oneLine(field.code)}・${oneLine(field.type)}）`
+  );
+  console.log(`アプリ ${app} の今のフィールド: ${fields.join('、')}`);
+  const lines = [
+    [plan.extra, '定義にないフィールドがあります（消さずに残します）'],
+    [plan.add, '足すフィールド'],
+    [plan.remove, '消すフィールド（入っている値もなくなります）'],
+  ];
+  for (const [codes, title] of lines) {
+    if (codes.length > 0) console.log(`${title}: ${codes.map(labelOf).join('、')}`);
+  }
+  for (const code of plan.clearExpression) {
+    console.log(
+      `自動計算をやめるフィールド: ${labelOf(code)}（今の式: ${oneLine(current[code].expression)}。今入っている値は残る）`
+    );
+  }
+}
+
+/**
+ * テスト環境で、式をやめてから消し、消してから足す（式が使うフィールドは消せない。消すフィールドと足すフィールドのコードがぶつからないように）。
+ * 途中で失敗したら、テスト環境の変更を取り消して元に戻す（途中までの変更が残ると、次の実行が「反映していない変更がある」で止まるため）
+ */
+async function applyChanges(request, app, current, plan, properties, labelOf) {
+  const steps = [
+    [
+      plan.clearExpression,
+      'PUT',
+      {
+        app,
+        properties: Object.fromEntries(
+          plan.clearExpression.map((code) => [code, { type: current[code].type, expression: '', hideExpression: false }])
+        ),
+      },
+      '自動計算をやめました',
+    ],
+    [plan.remove, 'DELETE', { app, fields: plan.remove }, '消しました'],
+    [plan.add, 'POST', { app, properties }, '足しました'],
+  ];
+  try {
+    for (const [codes, method, body, done] of steps) {
+      if (codes.length === 0) continue;
+      await request(method, '/k/v1/preview/app/form/fields.json', body);
+      console.log(`${done}: ${codes.map(labelOf).join('、')}`);
+    }
+  } catch (error) {
+    await request('POST', '/k/v1/preview/app/deploy.json', { apps: [{ app }], revert: true });
+    await waitForDeploy(request, app);
+    throw new Error(`${error.message}\nテスト環境の変更は取り消しました（アプリは元のままです）`);
+  }
+}
+
+async function main() {
+  const { domain, app, lookupApp, dryRun } = readOptions(process.argv.slice(2));
 
   // ドライランでも今の設定は読む（読むのは本物に送り、書き換え・反映だけを止める）
-  const request = makeClient({ domain: args.domain });
+  const request = makeClient({ domain });
   const definition = JSON.parse(readFileSync(DEFINITION, 'utf8'));
 
   const [preview, live] = await Promise.all([
@@ -57,30 +119,17 @@ async function main() {
     request('GET', '/k/v1/app/form/fields.json', { app }),
   ]);
   const current = preview.properties ?? {};
-  const labelOf = (code) => `${current[code]?.label ?? definition.properties[code]?.label}（${code}）`;
+  const labelOf = (code) => `${oneLine(current[code]?.label ?? definition.properties[code]?.label)}（${oneLine(code)}）`;
 
-  const { add, remove, clearExpression, extra, errors } = planFieldChanges(current, definition);
-  console.log(
-    `アプリ ${app} の今のフィールド: ${Object.values(current)
-      .map((field) => `${field.label}（${field.code}・${field.type}）`)
-      .join('、')}`
-  );
-  if (errors.length > 0) {
-    throw new Error(`定義と合わないところがあるので、何も変えずに止めます:\n- ${errors.join('\n- ')}`);
+  const plan = planFieldChanges(current, definition);
+  printPlan(app, current, plan, labelOf);
+  if (plan.errors.length > 0) {
+    throw new Error(`定義と合わないところがあるので、何も変えずに止めます:\n- ${plan.errors.map(oneLine).join('\n- ')}`);
   }
-  if (extra.length > 0) console.log(`定義にないフィールドがあります（消さずに残します）: ${extra.map(labelOf).join('、')}`);
-  if (add.length === 0 && remove.length === 0) {
+  if (plan.add.length === 0 && plan.remove.length === 0) {
     console.log('直すものはありません。定義のとおりです');
     return;
   }
-  if (add.length > 0) console.log(`足すフィールド: ${add.map(labelOf).join('、')}`);
-  if (remove.length > 0) console.log(`消すフィールド（入っている値もなくなります）: ${remove.map(labelOf).join('、')}`);
-  if (clearExpression.length > 0) {
-    for (const code of clearExpression) {
-      console.log(`自動計算をやめるフィールド: ${labelOf(code)}（今の式: ${current[code].expression}。今入っている値は残る）`);
-    }
-  }
-
   if (!sameFields(preview.properties, live.properties)) {
     throw new Error(
       'このアプリには、運用環境に反映していないフィールドの変更があります（ほかの人が設定を変えている途中かもしれません）。' +
@@ -88,7 +137,7 @@ async function main() {
     );
   }
   const properties = toKintoneProperties(
-    Object.fromEntries(add.map((code) => [code, definition.properties[code]])),
+    Object.fromEntries(plan.add.map((code) => [code, definition.properties[code]])),
     lookupApp
   );
   if (dryRun) {
@@ -98,31 +147,7 @@ async function main() {
     return;
   }
 
-  try {
-    // 式をやめてから消し、消してから足す（式が使うフィールドは消せない。消すフィールドと足すフィールドのコードがぶつからないように）
-    if (clearExpression.length > 0) {
-      await request('PUT', '/k/v1/preview/app/form/fields.json', {
-        app,
-        properties: Object.fromEntries(
-          clearExpression.map((code) => [code, { type: current[code].type, expression: '', hideExpression: false }])
-        ),
-      });
-      console.log(`自動計算をやめました: ${clearExpression.map(labelOf).join('、')}`);
-    }
-    if (remove.length > 0) {
-      await request('DELETE', '/k/v1/preview/app/form/fields.json', { app, fields: remove });
-      console.log(`消しました: ${remove.map(labelOf).join('、')}`);
-    }
-    if (add.length > 0) {
-      await request('POST', '/k/v1/preview/app/form/fields.json', { app, properties });
-      console.log(`足しました: ${add.map(labelOf).join('、')}`);
-    }
-  } catch (error) {
-    // テスト環境に途中までの変更が残ると、次の実行が「反映していない変更がある」で止まるので、取り消して元に戻す
-    await request('POST', '/k/v1/preview/app/deploy.json', { apps: [{ app }], revert: true });
-    await waitForDeploy(request, app);
-    throw new Error(`${error.message}\nテスト環境の変更は取り消しました（アプリは元のままです）`);
-  }
+  await applyChanges(request, app, current, plan, properties, labelOf);
   await request('POST', '/k/v1/preview/app/deploy.json', { apps: [{ app }] });
   await waitForDeploy(request, app);
   console.log(`アプリ ${app} を運用環境に反映しました`);

@@ -71,37 +71,9 @@ export function parseLookupApps(value) {
  * @returns {{ add: string[]; remove: string[]; clearExpression: string[]; extra: string[]; errors: string[] }}
  */
 export function planFieldChanges(current, definition) {
-  const add = [];
-  const remove = [];
-  const extra = [];
-  const errors = [];
   const currentFields = Object.values(current ?? {}).filter((field) => !SYSTEM_TYPES.has(field.type));
-
-  for (const [code, field] of Object.entries(definition.properties)) {
-    const now = current?.[code];
-    if (now) {
-      if (now.type !== field.type) {
-        errors.push(`「${now.label}」（${code}）の種類が ${now.type} です（定義は ${field.type}）`);
-      }
-      continue;
-    }
-    if (field._既存) {
-      const sameLabel = currentFields.find((other) => other.label === field.label);
-      errors.push(
-        sameLabel
-          ? `「${field.label}」のフィールドコードが ${sameLabel.code} です（定義は ${code}）。kintone の画面でコードを ${code} に直すか、定義を直してください`
-          : `前からあるはずの「${field.label}」（${code}）がありません。M_駐車場のアプリ ID か確かめてください`
-      );
-      continue;
-    }
-    add.push(code);
-  }
-
-  for (const field of currentFields) {
-    if (definition.properties[field.code]) continue;
-    const removable = (definition.remove ?? []).some((r) => r.label === field.label && r.type === field.type);
-    (removable ? remove : extra).push(field.code);
-  }
+  const { add, errors } = checkDefinedFields(current ?? {}, currentFields, definition.properties);
+  const { remove, extra } = classifyCurrentFields(currentFields, definition);
 
   // 自動計算の式は、ほかのフィールドをフィールドコードで書く。消すフィールドのコードが式に出てくれば、その式をやめる
   const clearExpression = currentFields
@@ -109,6 +81,43 @@ export function planFieldChanges(current, definition) {
     .filter((field) => remove.some((code) => field.expression.includes(code)))
     .map((field) => field.code);
   return { add, remove, clearExpression, extra, errors };
+}
+
+/** 定義のフィールドごとに、今あるか・種類が同じかを確かめ、足すものと止める理由を集める */
+function checkDefinedFields(current, currentFields, properties) {
+  const add = [];
+  const errors = [];
+  for (const [code, field] of Object.entries(properties)) {
+    const now = current[code];
+    if (now) {
+      if (now.type !== field.type) errors.push(`「${now.label}」（${code}）の種類が ${now.type} です（定義は ${field.type}）`);
+    } else if (field._既存) {
+      errors.push(missingExistingField(currentFields, code, field));
+    } else {
+      add.push(code);
+    }
+  }
+  return { add, errors };
+}
+
+/** 前からあるはずのフィールドがないときの知らせ（同じ名前のものがあれば、そのコードを知らせる） */
+function missingExistingField(currentFields, code, field) {
+  const sameLabel = currentFields.find((other) => other.label === field.label);
+  return sameLabel
+    ? `「${field.label}」のフィールドコードが ${sameLabel.code} です（定義は ${code}）。kintone の画面でコードを ${code} に直すか、定義を直してください`
+    : `前からあるはずの「${field.label}」（${code}）がありません。M_駐車場のアプリ ID か確かめてください`;
+}
+
+/** 定義にない今のフィールドを、消すもの（定義の remove に当てはまる）と残すものに分ける */
+function classifyCurrentFields(currentFields, definition) {
+  const remove = [];
+  const extra = [];
+  for (const field of currentFields) {
+    if (definition.properties[field.code]) continue;
+    const removable = (definition.remove ?? []).some((r) => r.label === field.label && r.type === field.type);
+    (removable ? remove : extra).push(field.code);
+  }
+  return { remove, extra };
 }
 
 /** kintone がどのアプリにも自動で持たせるフィールド（比べない） */

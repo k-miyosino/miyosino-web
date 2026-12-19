@@ -27,7 +27,7 @@
  *   --dry-run   kintone の今の設定を読んで、変える内容を表示するだけ（書き換えない・反映しない。読むのにパスワードは要る）
  */
 
-import { makeClient, parseArgs, toDomain, toId, waitForDeploy } from './_kintone-cli.mjs';
+import { makeClient, oneLine, parseArgs, toDomain, toId, waitForDeploy } from './_kintone-cli.mjs';
 import { sameFields } from './_ledger-log-options.mjs';
 
 const CODE = /^[a-z_][a-z0-9_]{0,63}$/;
@@ -53,13 +53,14 @@ async function main() {
   ]);
   const current = preview.properties ?? {};
   if (!current[from] && current[to]) {
-    console.log(`アプリ ${app} の「${current[to].label}」は、すでに ${to} です。何もしません`);
+    console.log(`アプリ ${app} の「${oneLine(current[to].label)}」は、すでに ${to} です。何もしません`);
     return;
   }
   if (!current[from]) throw new Error(`アプリ ${app} に、フィールドコード ${from} のフィールドがありません`);
   if (current[to]) throw new Error(`アプリ ${app} には、すでにフィールドコード ${to} のフィールドがあります`);
   const field = current[from];
-  console.log(`アプリ ${app} の「${field.label}」（${field.type}）のフィールドコードを ${from} から ${to} に変えます`);
+  // kintone から読んだ名前・種類は、1 行にしてから出す（改行などで画面の表示を偽れないように）
+  console.log(`アプリ ${app} の「${oneLine(field.label)}」（${oneLine(field.type)}）のフィールドコードを ${from} から ${to} に変えます`);
 
   if (!sameFields(preview.properties, live.properties)) {
     throw new Error(
