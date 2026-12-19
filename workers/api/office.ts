@@ -15,6 +15,11 @@
  * - POST /office/records                  所有状況・駐車場の契約の登録・更新を台帳に反映する（更新記録も残す）
  * - GET  /office/ledger/logs?date=        その日（既定は今日）の台帳の更新記録
  * - POST /office/ledger/logs/:id/cancel   その日の更新を取り消す
+ * - GET  /office/parking-spaces           予約できる駐車場（来客用・臨時・事務所用）と区画（OFFICE.md 0-9）
+ * - GET  /office/parking-reservations?from=&to=   その期間（日付。to を含む。既定は今日）にかかる駐車場の予約
+ * - POST /office/parking-reservations     駐車場を予約する（予約できる期間か・ほかの予約と重ならないかを確かめる）
+ * - PATCH /office/parking-reservations/:id        予約を変える（時間・駐車場・予約者・料金・受け取りなど）
+ * - POST /office/parking-reservations/:id/cancel  予約を取り消す（レコードは消さず、状態を「取り消し」にする）
  *
  * kintone へは API トークン（KINTONE_API_TOKEN_OFFICE。アプリごとのトークンをカンマでつないだもの）で読み書きする。
  * 個人情報を含むので、応答はキャッシュしない。kintone のエラーの本文はログにも画面にも出さない。
@@ -61,6 +66,31 @@ import {
   toLogView,
 } from './_office-ledger';
 import {
+  ACTIVE,
+  CANCELLED,
+  ParkingSectionRecord,
+  ParkingSpaceRecord,
+  RESERVATION_FIELDS,
+  ReservationRecord,
+  SECTION_FIELDS,
+  SPACE_FIELDS,
+  addDays,
+  calculateFee,
+  findConflicts,
+  isListedSpace,
+  jstToKintone,
+  nowJst,
+  parseRange,
+  parseReservationInput,
+  reservableError,
+  sortSections,
+  sortSpaces,
+  toReservationRecord,
+  toReservationView,
+  toSectionView,
+  toSpaceView,
+} from './_office-parking';
+import {
   RecordContext,
   RecordInput,
   RecordParking,
@@ -81,13 +111,17 @@ interface Env {
   KINTONE_APP_ID_MEMBER?: string; // M_組合員
   KINTONE_APP_ID_LEDGER_LOG?: string; // 台帳の更新記録
   KINTONE_APP_ID_PARKING?: string; // M_組合員駐車場契約（任意。無ければ駐車場の契約を見ない・写し直さない）
+  // 来客用・臨時駐車場の予約（OFFICE.md 0-9）。どれかが未設定なら、予約の API は 500 を返す
+  KINTONE_APP_ID_PARKING_SECTION?: string; // M_駐車区画
+  KINTONE_APP_ID_PARKING_SPACE?: string; // M_駐車場
+  KINTONE_APP_ID_PARKING_RESERVATION?: string; // 駐車場予約
 }
 
 // 利用者を識別できなかったときの sub（auth.ts と同じ）。だれが操作したかを残せないので受けない
 const UNIDENTIFIED_USER_ID = 'kintone-user';
 const PAGE_SIZE = 500;
 const MAX_BODY_BYTES = 16 * 1024;
-const METHODS = 'GET, POST, OPTIONS';
+const METHODS = 'GET, POST, PATCH, OPTIONS';
 
 function corsHeaders(origin?: string): Record<string, string> {
   return sharedCorsHeaders(origin, METHODS);
@@ -658,6 +692,227 @@ async function handleRecordApply(request: Request, env: Env, apps: LedgerApps, p
   return jsonResponse({ logId, duplicate: false, summary: planned.summary, notices: planned.notices }, 201, origin);
 }
 
+// ---- 来客用・臨時駐車場の予約（OFFICE.md 0-9） ----
+
+interface ParkingApps {
+  section: string;
+  space: string;
+  reservation: string;
+}
+
+function parkingApps(env: Env): ParkingApps | null {
+  if (!env.KINTONE_APP_ID_PARKING_SECTION || !env.KINTONE_APP_ID_PARKING_SPACE || !env.KINTONE_APP_ID_PARKING_RESERVATION) {
+    return null;
+  }
+  return {
+    section: env.KINTONE_APP_ID_PARKING_SECTION,
+    space: env.KINTONE_APP_ID_PARKING_SPACE,
+    reservation: env.KINTONE_APP_ID_PARKING_RESERVATION,
+  };
+}
+
+/** 予約できる駐車場と区画 */
+async function handleParkingSpaces(env: Env, apps: ParkingApps, origin?: string): Promise<Response> {
+  const [sectionRecords, spaceRecords] = await Promise.all([
+    fetchAllRecords<ParkingSectionRecord>(env, apps.section, SECTION_FIELDS),
+    fetchAllRecords<ParkingSpaceRecord>(env, apps.space, SPACE_FIELDS),
+  ]);
+  const sections = sortSections(sectionRecords.map(toSectionView));
+  const spaces = sortSpaces(spaceRecords.map(toSpaceView).filter(isListedSpace), sections);
+  return jsonResponse({ date: todayJst(), sections, spaces }, 200, origin);
+}
+
+/** その期間にかかる予約（取り消したものも含む。画面で分けて出す） */
+async function handleReservations(url: URL, env: Env, apps: ParkingApps, origin?: string): Promise<Response> {
+  const range = parseRange(url.searchParams.get('from'), url.searchParams.get('to'), todayJst());
+  if (!range) return jsonResponse({ error: 'invalid range' }, 400, origin);
+  const from = jstToKintone(`${range.from}T00:00`);
+  const until = jstToKintone(`${addDays(range.to, 1)}T00:00`);
+  const records = await fetchAllRecords<ReservationRecord>(
+    env,
+    apps.reservation,
+    RESERVATION_FIELDS,
+    `start_at < "${until}" and end_at > "${from}"`
+  );
+  return jsonResponse({ ...range, reservations: records.map(toReservationView) }, 200, origin);
+}
+
+/** 駐車場コードの M_駐車場を読む（コードは parseReservationInput が形を確かめたもの） */
+async function loadSpace(env: Env, apps: ParkingApps, code: string) {
+  const records = await fetchAllRecords<ParkingSpaceRecord>(env, apps.space, SPACE_FIELDS, `code = "${code}"`);
+  const record = records.find((r) => r.code.value === code);
+  return record ? toSpaceView(record) : null;
+}
+
+/** 同じ駐車場の、その時間にかかる「予約中」の予約を、書き込みの直前に読み直す（kintone は重なりを防げないため） */
+async function loadConflicts(env: Env, apps: ParkingApps, code: string, start: string, end: string, excludeId?: string) {
+  const records = await fetchAllRecords<ReservationRecord>(
+    env,
+    apps.reservation,
+    RESERVATION_FIELDS,
+    `parking = "${code}" and status in ("${ACTIVE}") and start_at < "${jstToKintone(end)}" and end_at > "${jstToKintone(start)}"`
+  );
+  return findConflicts(records.map(toReservationView), code, start, end, excludeId);
+}
+
+/** 予約できるか（駐車場があるか・期間の中か・ほかの予約と重ならないか）。できなければ断る理由 */
+async function checkReservation(
+  env: Env,
+  apps: ParkingApps,
+  input: { parking: string; start: string; end: string },
+  excludeId?: string
+): Promise<{ ok: true; pricePerNight: number } | { ok: false; errors: string[] }> {
+  const space = await loadSpace(env, apps, input.parking);
+  if (!space) return { ok: false, errors: [`駐車場 ${input.parking} が M_駐車場にありません`] };
+  const notReservable = reservableError(space, input.start, input.end);
+  if (notReservable) return { ok: false, errors: [notReservable] };
+  const conflicts = await loadConflicts(env, apps, input.parking, input.start, input.end, excludeId);
+  if (conflicts.length > 0) {
+    const list = conflicts.map((c) => `${c.start.replace('T', ' ')}〜${c.end.replace('T', ' ')}（予約番号 ${c.id}）`);
+    return { ok: false, errors: [`${space.name} は、その時間にほかの予約があります: ${list.join('、')}`] };
+  }
+  return { ok: true, pricePerNight: space.pricePerNight };
+}
+
+/** 予約の書き込みを kintone が断ったときに、画面に出すことば */
+function reservationRejectedMessage(error: KintoneError): string {
+  if (error.code === 'GAIA_CO02' || error.code === 'GAIA_CO04') {
+    return 'ほかの人が先にこの予約を変えました。画面を開き直して、もう一度入力してください';
+  }
+  if (error.code.startsWith('GAIA_LO')) {
+    return error.fields.some((f) => f.startsWith('record.property'))
+      ? '物件が M_物件にありません。物件名（01-101 の形）を確かめてください'
+      : '駐車場が M_駐車場にありません。管理者に M_駐車場の確認を頼んでください';
+  }
+  return '予約を保存できませんでした。管理者に相談してください';
+}
+
+async function sendReservation(
+  env: Env,
+  apps: ParkingApps,
+  method: 'POST' | 'PUT',
+  body: Record<string, unknown>,
+  action: string,
+  origin?: string
+): Promise<{ ok: true; data: { id?: string; revision?: string } } | { ok: false; response: Response }> {
+  try {
+    const data = await kintoneSend<{ id?: string; revision?: string }>(env, method, '/k/v1/record.json', apps.reservation, {
+      app: apps.reservation,
+      ...body,
+    });
+    return { ok: true, data };
+  } catch (error) {
+    if (error instanceof KintoneError && (error.status === 400 || error.status === 409)) {
+      logRejected(action, error);
+      return {
+        ok: false,
+        response: jsonResponse({ error: 'kintone_rejected', messages: [reservationRejectedMessage(error)] }, 409, origin),
+      };
+    }
+    throw error;
+  }
+}
+
+async function handleReservationCreate(request: Request, env: Env, apps: ParkingApps, payload: JWTPayload, origin?: string) {
+  const parsed = parseReservationInput(await readJsonBody(request), nowJst());
+  if (!parsed.ok) return invalid(parsed.errors, origin);
+  const input = parsed.value;
+  const checked = await checkReservation(env, apps, input);
+  if (!checked.ok) return invalid(checked.errors, origin);
+  const amount = input.amount ?? calculateFee(input.start, input.end, String(checked.pricePerNight));
+  const record = { ...toReservationRecord(input, amount, payload.sub), status: { value: ACTIVE } };
+  const sent = await sendReservation(env, apps, 'POST', { record }, '駐車場の予約', origin);
+  if (!sent.ok) return sent.response;
+  return jsonResponse({ id: String(sent.data.id ?? ''), amount }, 201, origin);
+}
+
+/** 予約を 1 件読む。なければ null */
+async function loadReservation(env: Env, apps: ParkingApps, id: string): Promise<ReservationRecord | null> {
+  try {
+    const data = await kintoneSend<{ record: ReservationRecord }>(env, 'GET', '/k/v1/record.json', apps.reservation, undefined, {
+      app: apps.reservation,
+      id,
+    });
+    return data.record;
+  } catch (error) {
+    if (error instanceof KintoneError && (error.status === 404 || error.status === 400)) return null;
+    throw error;
+  }
+}
+
+async function handleReservationUpdate(
+  id: string,
+  request: Request,
+  env: Env,
+  apps: ParkingApps,
+  payload: JWTPayload,
+  origin?: string
+) {
+  const current = await loadReservation(env, apps, id);
+  if (!current) return jsonResponse({ error: 'Not found' }, 404, origin);
+  const existing = toReservationView(current);
+  if (existing.status !== ACTIVE) return invalid(['取り消した予約は変えられません。新しく予約してください'], origin);
+  const parsed = parseReservationInput(await readJsonBody(request), nowJst(), {
+    requireRevision: true,
+    existingStart: existing.start,
+  });
+  if (!parsed.ok) return invalid(parsed.errors, origin);
+  const input = parsed.value;
+  const checked = await checkReservation(env, apps, input, id);
+  if (!checked.ok) return invalid(checked.errors, origin);
+  const amount = input.amount ?? calculateFee(input.start, input.end, String(checked.pricePerNight));
+  // 受け付けた事務員は、最初に受けた人のまま残す
+  const record = toReservationRecord(input, amount, existing.clerk || payload.sub);
+  const sent = await sendReservation(env, apps, 'PUT', { id, revision: input.revision, record }, '駐車場の予約の変更', origin);
+  if (!sent.ok) return sent.response;
+  return jsonResponse({ id, revision: String(sent.data.revision ?? ''), amount }, 200, origin);
+}
+
+async function handleReservationCancel(id: string, env: Env, apps: ParkingApps, origin?: string) {
+  const current = await loadReservation(env, apps, id);
+  if (!current) return jsonResponse({ error: 'Not found' }, 404, origin);
+  if (current.status.value === CANCELLED) return jsonResponse({ ok: true, alreadyCancelled: true }, 200, origin);
+  const sent = await sendReservation(
+    env,
+    apps,
+    'PUT',
+    { id, revision: current.$revision.value, record: { status: { value: CANCELLED } } },
+    '駐車場の予約の取り消し',
+    origin
+  );
+  if (!sent.ok) return sent.response;
+  return jsonResponse({ ok: true, alreadyCancelled: false }, 200, origin);
+}
+
+/** 予約の API の経路。予約の API でなければ null */
+async function routeParking(
+  request: Request,
+  env: Env,
+  payload: JWTPayload,
+  path: string,
+  origin?: string
+): Promise<Response | null> {
+  if (!path.startsWith('/office/parking-')) return null;
+  const apps = parkingApps(env);
+  if (!apps) {
+    console.error('[Office] KINTONE_APP_ID_PARKING_SECTION, _SPACE or _RESERVATION is not set');
+    return jsonResponse({ error: 'Server configuration error' }, 500, origin);
+  }
+  if (request.method === 'GET' && path === '/office/parking-spaces') return handleParkingSpaces(env, apps, origin);
+  if (request.method === 'GET' && path === '/office/parking-reservations') {
+    return handleReservations(new URL(request.url), env, apps, origin);
+  }
+  if (request.method === 'POST' && path === '/office/parking-reservations') {
+    return handleReservationCreate(request, env, apps, payload, origin);
+  }
+  const match = /^\/office\/parking-reservations\/(\d{1,10})(\/cancel)?$/.exec(path);
+  if (match && request.method === 'PATCH' && !match[2]) {
+    return handleReservationUpdate(match[1], request, env, apps, payload, origin);
+  }
+  if (match && request.method === 'POST' && match[2]) return handleReservationCancel(match[1], env, apps, origin);
+  return jsonResponse({ error: 'Not found' }, 404, origin);
+}
+
 function ledgerApps(env: Env): LedgerApps | null {
   if (!env.KINTONE_APP_ID_MEMBER || !env.KINTONE_APP_ID_LEDGER_LOG) return null;
   return {
@@ -690,6 +945,8 @@ async function route(
   if (request.method === 'GET' && path === '/office/parking') {
     return handleParking(env, origin);
   }
+  const parking = await routeParking(request, env, payload, path, origin);
+  if (parking) return parking;
   if (!path.startsWith('/office/ledger') && !path.startsWith('/office/records')) {
     return jsonResponse({ error: 'Not found' }, 404, origin);
   }

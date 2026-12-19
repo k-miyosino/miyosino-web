@@ -14,3 +14,6 @@ account_id = "e6544c934cee9bfb0cdfc5b155ce8aeb"
 # wrangler secret put KINTONE_APP_ID_MEMBER --config wrangler.office.toml      （M_組合員。台帳の更新に使う）
 # wrangler secret put KINTONE_APP_ID_LEDGER_LOG --config wrangler.office.toml  （台帳の更新記録。OFFICE.md 0-3）
 # wrangler secret put KINTONE_APP_ID_PARKING --config wrangler.office.toml     （任意。M_組合員駐車場契約）
+# wrangler secret put KINTONE_APP_ID_PARKING_SECTION --config wrangler.office.toml      （任意。M_駐車区画。OFFICE.md 0-9）
+# wrangler secret put KINTONE_APP_ID_PARKING_SPACE --config wrangler.office.toml        （任意。M_駐車場）
+# wrangler secret put KINTONE_APP_ID_PARKING_RESERVATION --config wrangler.office.toml  （任意。駐車場予約）
