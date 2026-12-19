@@ -406,15 +406,7 @@ export function parseReservationInput(
 
   const start = typeof b.start === 'string' ? b.start : '';
   const end = typeof b.end === 'string' ? b.end : '';
-  if (!isLocalHour(start) || !isLocalHour(end)) {
-    errors.push('開始と終了の日時を、1 時間単位（正時）で入れてください');
-  } else if (localMs(end) <= localMs(start)) {
-    errors.push('終了は開始より後にしてください');
-  } else {
-    if (localMs(start) < localMs(today) && start !== options.existingStart) errors.push('過ぎた日の予約は入れられません');
-    if (localMs(start) >= localMs(addDays(today, MAX_DAYS_AHEAD + 1))) errors.push(`予約は ${MAX_DAYS_AHEAD} 日先までです`);
-    if (localMs(end) - localMs(start) > MAX_RESERVATION_DAYS * DAY) errors.push(`1 件の予約は ${MAX_RESERVATION_DAYS} 日までです`);
-  }
+  errors.push(...checkTimes(start, end, today, options.existingStart));
 
   const property = typeof b.property === 'string' ? b.property.trim() : '';
   if (property && !PROPERTY_PATTERN.test(property)) errors.push('物件は「01-101」の形で入れてください');
@@ -422,6 +414,37 @@ export function parseReservationInput(
   const reserver = typeof b.reserver === 'string' ? b.reserver.trim() : '';
   if (!LOGIN_PATTERN.test(reserver)) errors.push('予約者（組合員の kintone ユーザー）を選んでください。外部の人の予約では事務局長です');
   const proxy = b.proxy === true;
+  const texts = parseTexts(b, proxy, errors);
+  const amount = parseAmount(b.amount, errors);
+  const { payment, paidOn } = parsePayment(b, today, errors);
+
+  const revision = typeof b.revision === 'string' || typeof b.revision === 'number' ? String(b.revision) : '';
+  if (options.requireRevision && !REVISION_PATTERN.test(revision)) errors.push('画面を開き直してから、もう一度変えてください（版がありません）');
+
+  if (errors.length > 0 || !texts) return { ok: false, errors };
+  return {
+    ok: true,
+    value: { parking, start, end, property, reserver, proxy, ...texts, amount, payment, paidOn, revision },
+  };
+}
+
+/** 開始・終了の日時を確かめる（正時・順番・過ぎた日・1 年先まで・長さ） */
+function checkTimes(start: string, end: string, today: string, existingStart?: string): string[] {
+  if (!isLocalHour(start) || !isLocalHour(end)) return ['開始と終了の日時を、1 時間単位（正時）で入れてください'];
+  if (localMs(end) <= localMs(start)) return ['終了は開始より後にしてください'];
+  const errors: string[] = [];
+  if (localMs(start) < localMs(today) && start !== existingStart) errors.push('過ぎた日の予約は入れられません');
+  if (localMs(start) >= localMs(addDays(today, MAX_DAYS_AHEAD + 1))) errors.push(`予約は ${MAX_DAYS_AHEAD} 日先までです`);
+  if (localMs(end) - localMs(start) > MAX_RESERVATION_DAYS * DAY) errors.push(`1 件の予約は ${MAX_RESERVATION_DAYS} 日までです`);
+  return errors;
+}
+
+/** 来客の氏名・車のナンバー・備考。どれかが読めなければ null（理由は errors に足す） */
+function parseTexts(
+  b: Record<string, unknown>,
+  proxy: boolean,
+  errors: string[]
+): { guestName: string; carNumber: string; note: string } | null {
   const guestName = cleanText(b.guestName, 50);
   if (guestName === null) errors.push('来客の氏名は 50 文字までです');
   else if (proxy && !guestName) errors.push('代理の予約では、来客の氏名（外部の人の氏名）を入れてください');
@@ -429,45 +452,35 @@ export function parseReservationInput(
   if (carNumber === null) errors.push('車のナンバーは 30 文字までです');
   const note = cleanText(b.note, 500, true);
   if (note === null) errors.push('備考は 500 文字までです');
+  if (guestName === null || carNumber === null || note === null) return null;
+  return { guestName, carNumber, note };
+}
 
-  let amount: number | null = null;
-  if (b.amount !== undefined && b.amount !== null && b.amount !== '') {
-    if (typeof b.amount !== 'number' || !Number.isInteger(b.amount) || b.amount < 0 || b.amount > MAX_AMOUNT) {
-      errors.push('料金は 0 以上の整数（円）で入れてください');
-    } else {
-      amount = b.amount;
-    }
+/** 料金。送られなければ null（ルールで出す）。0 以上の整数（円）だけを受ける */
+function parseAmount(value: unknown, errors: string[]): number | null {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > MAX_AMOUNT) {
+    errors.push('料金は 0 以上の整数（円）で入れてください');
+    return null;
   }
+  return value;
+}
 
+/** 受け取りと受領日。受領済みで受領日がなければ今日、未収なら受領日を空にする */
+function parsePayment(
+  b: Record<string, unknown>,
+  today: string,
+  errors: string[]
+): { payment: (typeof PAYMENTS)[number]; paidOn: string } {
   const payment = b.payment === undefined ? '未収' : b.payment;
-  if (payment !== '未収' && payment !== '受領済み') errors.push('受け取りは「未収」か「受領済み」です');
-  let paidOn = typeof b.paidOn === 'string' ? b.paidOn : '';
+  if (payment !== '未収' && payment !== '受領済み') {
+    errors.push('受け取りは「未収」か「受領済み」です');
+    return { payment: '未収', paidOn: '' };
+  }
+  const paidOn = typeof b.paidOn === 'string' ? b.paidOn : '';
   if (paidOn && !isValidDate(paidOn)) errors.push('受領日の形が正しくありません');
-  if (payment === '受領済み' && !paidOn) paidOn = today;
-  if (payment === '未収') paidOn = '';
-
-  const revision = typeof b.revision === 'string' || typeof b.revision === 'number' ? String(b.revision) : '';
-  if (options.requireRevision && !REVISION_PATTERN.test(revision)) errors.push('画面を開き直してから、もう一度変えてください（版がありません）');
-
-  if (errors.length > 0) return { ok: false, errors };
-  return {
-    ok: true,
-    value: {
-      parking,
-      start,
-      end,
-      property,
-      reserver,
-      proxy,
-      guestName: guestName as string,
-      carNumber: carNumber as string,
-      amount,
-      payment: payment as (typeof PAYMENTS)[number],
-      paidOn,
-      note: note as string,
-      revision,
-    },
-  };
+  if (payment === '未収') return { payment, paidOn: '' };
+  return { payment, paidOn: paidOn || today };
 }
 
 /** kintone に書く予約のレコード（登録と変更で同じ。状態は登録のときだけ「予約中」にする） */
