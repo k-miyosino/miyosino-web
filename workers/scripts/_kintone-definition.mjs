@@ -42,10 +42,11 @@ export function toKintoneProperties(properties, lookupApp) {
  * - 今あって定義の remove（名前と種類）に当てはまるフィールドは消す
  * - 同じコードで種類が違えば止める
  * - それ以外の、定義にない今のフィールドは残して知らせる（kintone が自動で持つレコード番号などは数えない）
+ * - 残すフィールドの自動計算の式が、消すフィールドを使っていれば、その自動計算をやめる（式があるとフィールドを消せないため）
  *
- * @param {Record<string, { type: string; code: string; label: string }>} current 今のフィールド（/k/v1/preview/app/form/fields.json の properties）
+ * @param {Record<string, { type: string; code: string; label: string; expression?: string }>} current 今のフィールド（/k/v1/preview/app/form/fields.json の properties）
  * @param {{ properties: Record<string, any>; remove?: { label: string; type: string }[] }} definition
- * @returns {{ add: string[]; remove: string[]; extra: string[]; errors: string[] }}
+ * @returns {{ add: string[]; remove: string[]; clearExpression: string[]; extra: string[]; errors: string[] }}
  */
 export function planFieldChanges(current, definition) {
   const add = [];
@@ -79,7 +80,13 @@ export function planFieldChanges(current, definition) {
     const removable = (definition.remove ?? []).some((r) => r.label === field.label && r.type === field.type);
     (removable ? remove : extra).push(field.code);
   }
-  return { add, remove, extra, errors };
+
+  // 自動計算の式は、ほかのフィールドをフィールドコードで書く。消すフィールドのコードが式に出てくれば、その式をやめる
+  const clearExpression = currentFields
+    .filter((field) => !remove.includes(field.code) && field.expression)
+    .filter((field) => remove.some((code) => field.expression.includes(code)))
+    .map((field) => field.code);
+  return { add, remove, clearExpression, extra, errors };
 }
 
 /** kintone がどのアプリにも自動で持たせるフィールド（比べない） */

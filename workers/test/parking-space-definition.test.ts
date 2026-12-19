@@ -50,7 +50,8 @@ const before = {
   number: { type: 'SINGLE_LINE_TEXT', code: 'number', label: '番号' },
   区分: { type: 'DROP_DOWN', code: '区分', label: '区分' },
   price: { type: 'NUMBER', code: 'price', label: '料金' },
-  name: { type: 'SINGLE_LINE_TEXT', code: 'name', label: '名前' },
+  // 118 の名前は、区分と番号をつなぐ自動計算だった（式は例）
+  name: { type: 'SINGLE_LINE_TEXT', code: 'name', label: '名前', expression: '区分&"-"&number' },
 };
 
 describe('M_駐車場の定義', () => {
@@ -113,6 +114,7 @@ describe('開発用の 118 を直す計画（planFieldChanges）', () => {
     expect(planFieldChanges(before, definition)).toEqual({
       add: ['section', 'code', 'usage', 'availability', 'periods', 'note'],
       remove: ['区分'],
+      clearExpression: ['name'],
       extra: [],
       errors: [],
     });
@@ -122,7 +124,7 @@ describe('開発用の 118 を直す計画（planFieldChanges）', () => {
     const after = Object.fromEntries(
       Object.entries(properties).map(([code, field]) => [code, { type: field.type, code, label: field.label }])
     );
-    expect(planFieldChanges(after, definition)).toEqual({ add: [], remove: [], extra: [], errors: [] });
+    expect(planFieldChanges(after, definition)).toEqual({ add: [], remove: [], clearExpression: [], extra: [], errors: [] });
   });
 
   it('前からあるフィールドのコードが違えば、足さずに止めて今のコードを知らせる', () => {
@@ -131,6 +133,11 @@ describe('開発用の 118 を直す計画（planFieldChanges）', () => {
     const plan = planFieldChanges(current, definition);
     expect(plan.errors).toEqual([expect.stringContaining('文字列__1行_')]);
     expect(plan.add).not.toContain('number');
+  });
+
+  it('消すフィールドを使わない式は、そのまま残す', () => {
+    const current = { ...before, name: { ...before.name, expression: 'number&"号"' } };
+    expect(planFieldChanges(current, definition).clearExpression).toEqual([]);
   });
 
   it('同じコードで種類が違えば止める', () => {
@@ -147,5 +154,7 @@ describe('開発用の 118 を直す計画（planFieldChanges）', () => {
     const plan = planFieldChanges(current, definition);
     expect(plan.remove).toEqual([]);
     expect(plan.extra).toEqual(['区分', 'memo']);
+    // 区分を消さないので、名前の式もそのまま
+    expect(plan.clearExpression).toEqual([]);
   });
 });

@@ -7,6 +7,9 @@
  * - 定義の remove に当てはまるフィールド（ドロップダウンの「区分」）を消す。そのフィールドに入っている値もなくなる
  * - 前からあるフィールド（番号・料金・名前）は直さない。フィールドコードが定義と違えば、足さずに止める
  * - 定義にないほかのフィールドは残して知らせる
+ * - 残すフィールドの自動計算の式が「区分」を使っていれば（118 の「名前」がそうだった）、その自動計算をやめる。
+ *   名前は手で入れるものにする（OFFICE.md 0-9-1-1）。今入っている値はそのまま残る
+ * - 途中で失敗したら、テスト環境の変更を取り消して元に戻す（運用環境には反映しない）
  * - アプリの設定を変える操作は API トークンではできないので、cybozu.com のログイン名とパスワードで認証する。
  *   パスワードは環境変数で渡し、ファイルには書かない・画面にも出さない
  * - ほかの人がアプリの設定を変えている途中（テスト環境のフィールドが運用環境と違う）なら、一緒に反映しないよう止める
@@ -56,7 +59,7 @@ async function main() {
   const current = preview.properties ?? {};
   const labelOf = (code) => `${current[code]?.label ?? definition.properties[code]?.label}（${code}）`;
 
-  const { add, remove, extra, errors } = planFieldChanges(current, definition);
+  const { add, remove, clearExpression, extra, errors } = planFieldChanges(current, definition);
   console.log(
     `アプリ ${app} の今のフィールド: ${Object.values(current)
       .map((field) => `${field.label}（${field.code}・${field.type}）`)
@@ -72,6 +75,11 @@ async function main() {
   }
   if (add.length > 0) console.log(`足すフィールド: ${add.map(labelOf).join('、')}`);
   if (remove.length > 0) console.log(`消すフィールド（入っている値もなくなります）: ${remove.map(labelOf).join('、')}`);
+  if (clearExpression.length > 0) {
+    for (const code of clearExpression) {
+      console.log(`自動計算をやめるフィールド: ${labelOf(code)}（今の式: ${current[code].expression}。今入っている値は残る）`);
+    }
+  }
 
   if (!sameFields(preview.properties, live.properties)) {
     throw new Error(
@@ -90,14 +98,30 @@ async function main() {
     return;
   }
 
-  // 消してから足す（消すフィールドと足すフィールドで、コードがぶつからないように）
-  if (remove.length > 0) {
-    await request('DELETE', '/k/v1/preview/app/form/fields.json', { app, fields: remove });
-    console.log(`消しました: ${remove.map(labelOf).join('、')}`);
-  }
-  if (add.length > 0) {
-    await request('POST', '/k/v1/preview/app/form/fields.json', { app, properties });
-    console.log(`足しました: ${add.map(labelOf).join('、')}`);
+  try {
+    // 式をやめてから消し、消してから足す（式が使うフィールドは消せない。消すフィールドと足すフィールドのコードがぶつからないように）
+    if (clearExpression.length > 0) {
+      await request('PUT', '/k/v1/preview/app/form/fields.json', {
+        app,
+        properties: Object.fromEntries(
+          clearExpression.map((code) => [code, { type: current[code].type, expression: '', hideExpression: false }])
+        ),
+      });
+      console.log(`自動計算をやめました: ${clearExpression.map(labelOf).join('、')}`);
+    }
+    if (remove.length > 0) {
+      await request('DELETE', '/k/v1/preview/app/form/fields.json', { app, fields: remove });
+      console.log(`消しました: ${remove.map(labelOf).join('、')}`);
+    }
+    if (add.length > 0) {
+      await request('POST', '/k/v1/preview/app/form/fields.json', { app, properties });
+      console.log(`足しました: ${add.map(labelOf).join('、')}`);
+    }
+  } catch (error) {
+    // テスト環境に途中までの変更が残ると、次の実行が「反映していない変更がある」で止まるので、取り消して元に戻す
+    await request('POST', '/k/v1/preview/app/deploy.json', { apps: [{ app }], revert: true });
+    await waitForDeploy(request, app);
+    throw new Error(`${error.message}\nテスト環境の変更は取り消しました（アプリは元のままです）`);
   }
   await request('POST', '/k/v1/preview/app/deploy.json', { apps: [{ app }] });
   await waitForDeploy(request, app);
