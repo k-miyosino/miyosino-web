@@ -68,6 +68,8 @@ import {
 import {
   ACTIVE,
   CANCELLED,
+  MEMBER_HISTORY_DAYS,
+  MEMBER_RESERVATION_FIELDS,
   ParkingSectionRecord,
   ParkingSpaceRecord,
   RESERVATION_FIELDS,
@@ -83,8 +85,10 @@ import {
   parseRange,
   parseReservationInput,
   reservableError,
+  sortMemberReservations,
   sortSections,
   sortSpaces,
+  toMemberReservationView,
   toReservationRecord,
   toReservationView,
   toSectionView,
@@ -129,6 +133,42 @@ function corsHeaders(origin?: string): Record<string, string> {
 
 function jsonResponse(body: unknown, status: number, origin?: string): Response {
   return sharedJsonResponse(body, status, origin, METHODS);
+}
+
+/** 組合員が自分の予約を見る経路（事務員でなくても使える。ほかの経路はすべて事務員だけ） */
+const MEMBER_RESERVATIONS_PATH = '/office/my-parking-reservations';
+/** 予約者（kintone のログイン名）としてクエリに入れられる形 */
+const MEMBER_LOGIN_PATTERN = /^[A-Za-z0-9._@-]{1,64}$/;
+
+/**
+ * 組合員が見る、自分が予約者の予約（OFFICE.md 0-9-4-1）。駐車の終了が 1 年前より後のもの。
+ * 予約者は JWT の sub（kintone のログイン名）だけで決め、ほかの人の予約は問い合わせない。
+ * 来客の氏名・車のナンバー・受付した事務員・備考は kintone からも読まない
+ */
+async function handleMemberReservations(request: Request, env: Env, origin?: string): Promise<Response> {
+  const authHeader = request.headers.get('Authorization');
+  if (!authHeader?.startsWith('Bearer ')) return jsonResponse({ error: 'Unauthorized' }, 401, origin);
+  const payload = await verifyJWT(authHeader.substring(7), env.JWT_SECRET);
+  if (!payload) return jsonResponse({ error: 'Invalid token' }, 401, origin);
+  // ログイン名が分からない（kintone-user）・クエリに入れられない形なら、だれの予約も返さない
+  if (payload.sub === UNIDENTIFIED_USER_ID || !MEMBER_LOGIN_PATTERN.test(payload.sub)) {
+    return jsonResponse({ reservations: [] }, 200, origin);
+  }
+  const apps = parkingApps(env);
+  if (!apps) {
+    console.error('[Office] KINTONE_APP_ID_PARKING_SECTION, _SPACE or _RESERVATION is not set');
+    return jsonResponse({ error: 'Server configuration error' }, 500, origin);
+  }
+  const since = jstToKintone(`${addDays(todayJst(), -MEMBER_HISTORY_DAYS)}T00:00`);
+  const records = await fetchAllRecords<ReservationRecord>(
+    env,
+    apps.reservation,
+    MEMBER_RESERVATION_FIELDS,
+    `reserver in ("${payload.sub}") and end_at > "${since}"`
+  );
+  // 念のため、予約者のログイン名が sub と同じ予約だけに絞る（ほかの人の予約を返さないことを、kintone の検索だけに頼らない）
+  const mine = records.filter((r) => r.reserver?.value?.some((u) => u.code === payload.sub));
+  return jsonResponse({ reservations: sortMemberReservations(mine.map(toMemberReservationView)) }, 200, origin);
 }
 
 /** 事務員の JWT か確かめる。だめなら返す Response */
@@ -997,6 +1037,15 @@ export default {
     ) {
       console.error('[Office] Required environment variables are not set');
       return jsonResponse({ error: 'Server configuration error' }, 500, origin);
+    }
+
+    if (request.method === 'GET' && path === MEMBER_RESERVATIONS_PATH) {
+      try {
+        return await handleMemberReservations(request, env, origin);
+      } catch (error) {
+        console.error('[Office] Error:', error instanceof Error ? error.message : error);
+        return jsonResponse({ error: 'Internal server error' }, 500, origin);
+      }
     }
 
     const auth = await authenticateClerk(request, env, origin);

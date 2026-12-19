@@ -502,6 +502,66 @@ export function toReservationRecord(input: ReservationInput, amount: number, cle
   };
 }
 
+// ---- 組合員が見る自分の予約（OFFICE.md 0-9-4-1） ----
+
+/** 組合員に見せる予約。来客の氏名・車のナンバー・受付した事務員・備考は出さない（9 章。事務員と管理者だけが見る） */
+export interface MemberReservationView {
+  id: string;
+  parkingName: string;
+  section: string;
+  usage: string;
+  start: string;
+  end: string;
+  property: string;
+  reserverName: string;
+  amount: number;
+  payment: string;
+  paidOn: string;
+  status: string;
+}
+
+/** 組合員の画面に読むフィールド（来客の氏名・ナンバーなどは kintone からも読まない） */
+export const MEMBER_RESERVATION_FIELDS = [
+  '$id',
+  'parking',
+  'parking_section',
+  'parking_name',
+  'parking_usage',
+  'start_at',
+  'end_at',
+  'property',
+  'reserver',
+  'amount',
+  'payment',
+  'paid_on',
+  'status',
+];
+
+/** 組合員が見る自分の予約は、駐車の終了から何日前までか（来客の氏名などを残す期間と同じ 1 年） */
+export const MEMBER_HISTORY_DAYS = 365;
+
+export function toMemberReservationView(record: Pick<ReservationRecord, '$id' | 'parking' | 'parking_section' | 'parking_name' | 'parking_usage' | 'start_at' | 'end_at' | 'property' | 'reserver' | 'amount' | 'payment' | 'paid_on' | 'status'>): MemberReservationView {
+  return {
+    id: record.$id.value,
+    parkingName: record.parking_name?.value || record.parking.value,
+    section: record.parking_section?.value ?? '',
+    usage: record.parking_usage?.value ?? '',
+    start: kintoneToJst(record.start_at.value),
+    end: kintoneToJst(record.end_at.value),
+    property: record.property?.value ?? '',
+    reserverName: record.reserver?.value?.[0]?.name ?? '',
+    amount: toNumber(record.amount?.value) ?? 0,
+    payment: record.payment?.value ?? '',
+    paidOn: record.paid_on?.value ?? '',
+    status: record.status?.value ?? '',
+  };
+}
+
+/** 新しい予約（開始が遅いもの）から並べる */
+export function sortMemberReservations(list: MemberReservationView[]): MemberReservationView[] {
+  return [...list].sort((a, b) => b.start.localeCompare(a.start) || Number(b.id) - Number(a.id));
+}
+
 /** 予約の一覧の期間（from・to は日付。to を含む）。おかしければ null */
 export function parseRange(from: string | null, to: string | null, today: string): { from: string; to: string } | null {
   const f = from ?? today;
