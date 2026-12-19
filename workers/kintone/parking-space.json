@@ -56,22 +56,6 @@
       "hideExpression": false,
       "defaultValue": ""
     },
-    "price": {
-      "type": "NUMBER",
-      "code": "price",
-      "label": "料金",
-      "noLabel": false,
-      "required": false,
-      "unique": false,
-      "minValue": "0",
-      "maxValue": "",
-      "digit": true,
-      "displayScale": "",
-      "unit": "円",
-      "unitPosition": "AFTER",
-      "defaultValue": "",
-      "_既存": true
-    },
     "name": {
       "type": "SINGLE_LINE_TEXT",
       "code": "name",

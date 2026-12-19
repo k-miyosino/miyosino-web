@@ -21,7 +21,8 @@
  * - PATCH /office/parking-reservations/:id        予約を変える（時間・駐車場・予約者・料金・受け取りなど）
  * - POST /office/parking-reservations/:id/cancel  予約を取り消す（レコードは消さず、状態を「取り消し」にする）
  *
- * kintone へは API トークン（KINTONE_API_TOKEN_OFFICE。アプリごとのトークンをカンマでつないだもの）で読み書きする。
+ * kintone へは API トークン（KINTONE_API_TOKEN_OFFICE。「アプリ ID:トークン」をカンマでつないだもの）で読み書きする。
+ * 通信ごとに要るアプリのトークンだけを送る（kintone は 10 個以上つなぐと断るため。_office-tokens.ts）。
  * 個人情報を含むので、応答はキャッシュしない。kintone のエラーの本文はログにも画面にも出さない。
  */
 
@@ -30,6 +31,7 @@ import {
   jsonResponse as sharedJsonResponse,
 } from './_cors';
 import { JWTPayload, verifyJWT } from './_jwt';
+import { parseApiTokens, selectApiToken } from './_office-tokens';
 import {
   OwnershipDetailRecord,
   OwnershipRecord,
@@ -110,7 +112,7 @@ import {
 interface Env {
   JWT_SECRET: string;
   KINTONE_DOMAIN: string;
-  // アプリごとの API トークンをカンマでつないだもの（OFFICE.md 0-4）
+  // 「アプリ ID:トークン」をカンマでつないだもの（OFFICE.md 0-6。前の形のトークンだけをつないだものも読む）
   KINTONE_API_TOKEN_OFFICE: string;
   KINTONE_APP_ID_PROPERTY: string; // M_物件
   KINTONE_APP_ID_OWNERSHIP: string; // M_組合員物件所有状況
@@ -263,6 +265,34 @@ async function kintoneFailure(response: Response, appId: string): Promise<Kinton
   );
 }
 
+/**
+ * 書き込みで送るトークンのアプリ。ルックアップの参照先を正確に書き分けず、その仕事のアプリのまとまりを全部送る
+ * （参照先を見落として断られないように。まとまりは 9 個より十分少ない）。
+ * - 駐車場の予約: M_駐車区画・M_駐車場・駐車場予約と M_物件（予約の物件のルックアップ）
+ * - 台帳: M_物件・所有状況・M_組合員・台帳の更新記録・駐車場契約（bulkRequest でまとめて書くため）
+ */
+function writeAppIds(env: Env, appId: string): string[] {
+  const parking = [
+    env.KINTONE_APP_ID_PARKING_SECTION,
+    env.KINTONE_APP_ID_PARKING_SPACE,
+    env.KINTONE_APP_ID_PARKING_RESERVATION,
+  ];
+  if (parking.includes(appId)) return [...parking, env.KINTONE_APP_ID_PROPERTY].filter((id): id is string => !!id);
+  return [
+    appId,
+    env.KINTONE_APP_ID_PROPERTY,
+    env.KINTONE_APP_ID_OWNERSHIP,
+    env.KINTONE_APP_ID_MEMBER,
+    env.KINTONE_APP_ID_LEDGER_LOG,
+    env.KINTONE_APP_ID_PARKING,
+  ].filter((id): id is string => !!id);
+}
+
+/** その通信で送る X-Cybozu-API-Token。読むだけならそのアプリのトークン、書き込みならまとまりのトークン */
+function apiToken(env: Env, appId: string, write: boolean): string {
+  return selectApiToken(parseApiTokens(env.KINTONE_API_TOKEN_OFFICE), write ? writeAppIds(env, appId) : [appId]);
+}
+
 /** アプリのレコードを条件に合うだけ読む（キャッシュしない） */
 async function fetchAllRecords<T>(
   env: Env,
@@ -280,7 +310,7 @@ async function fetchAllRecords<T>(
     );
     fields.forEach((field, i) => url.searchParams.set(`fields[${i}]`, field));
     const response = await fetch(url.toString(), {
-      headers: { 'X-Cybozu-API-Token': env.KINTONE_API_TOKEN_OFFICE },
+      headers: { 'X-Cybozu-API-Token': apiToken(env, appId, false) },
     });
     if (!response.ok) throw await kintoneFailure(response, appId);
     const data = (await response.json()) as { records: T[] };
@@ -298,7 +328,7 @@ async function kintoneSend<T>(
   params: Record<string, string> = {}
 ): Promise<T> {
   const url = new URL(`https://${env.KINTONE_DOMAIN}${path}`);
-  const headers: Record<string, string> = { 'X-Cybozu-API-Token': env.KINTONE_API_TOKEN_OFFICE };
+  const headers: Record<string, string> = { 'X-Cybozu-API-Token': apiToken(env, appId, method !== 'GET') };
   for (const [key, v] of Object.entries(params)) url.searchParams.set(key, v);
   if (method !== 'GET') headers['Content-Type'] = 'application/json';
   const response = await fetch(url.toString(), {
