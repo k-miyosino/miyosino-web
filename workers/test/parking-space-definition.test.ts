@@ -210,11 +210,13 @@ describe('M_駐車場に読み込む駐車場の CSV（kintone/parking-spaces.cs
     expect(rows).toHaveLength(444);
   });
 
-  it('予約する駐車場（事務所用・臨時）には料金と有効期間があり、契約には有効期間がない', () => {
+  it('予約する駐車場（事務所用・臨時）には料金と有効期間があり、契約は月額 5,500 円で有効期間がない', () => {
     for (const row of rows) {
       const usage = row[column('用途')];
       const period = [row[column('期間の名前')], row[column('開始日')], row[column('終了日')]];
       if (usage === '契約') {
+        // 契約の駐車場は月額 5,500 円（2026-12 に確かめた）
+        expect(row[column('料金')]).toBe('5500');
         expect(period).toEqual(['', '', '']);
       } else {
         expect(row[column('料金')]).toBe(usage === '臨時' ? '0' : '300');
