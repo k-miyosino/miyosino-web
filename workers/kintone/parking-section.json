@@ -1,0 +1,129 @@
+{
+  "_説明": "M_駐車区画アプリの定義（OFFICE.md 0-9-1）。workers/scripts/create-kintone-apps.mjs --definition parking-section.json がこのとおりに作り、workers/test/parking-section-definition.test.ts が OFFICE.md の表に合っているかを確かめる",
+  "name": "M_駐車区画",
+  "description": "駐車場の区画（A〜N、広場など）のマスタ。1 区画が 1 レコード。地図の位置は、事務員専用ページの号棟の配置図（buildingLayout.ts の横 870・縦 612）と同じ座標で持つ。M_駐車場の「区画」がこのアプリをルックアップする",
+  "properties": {
+    "section": {
+      "type": "SINGLE_LINE_TEXT",
+      "code": "section",
+      "label": "区画",
+      "noLabel": false,
+      "required": true,
+      "unique": true,
+      "minLength": "",
+      "maxLength": "",
+      "expression": "",
+      "hideExpression": false,
+      "defaultValue": ""
+    },
+    "sort_order": {
+      "type": "NUMBER",
+      "code": "sort_order",
+      "label": "並び順",
+      "noLabel": false,
+      "required": false,
+      "unique": false,
+      "minValue": "",
+      "maxValue": "",
+      "digit": false,
+      "displayScale": "",
+      "unit": "",
+      "unitPosition": "BEFORE",
+      "defaultValue": ""
+    },
+    "map_x": {
+      "type": "NUMBER",
+      "code": "map_x",
+      "label": "地図の位置（横）",
+      "noLabel": false,
+      "required": false,
+      "unique": false,
+      "minValue": "0",
+      "maxValue": "870",
+      "digit": false,
+      "displayScale": "",
+      "unit": "",
+      "unitPosition": "BEFORE",
+      "defaultValue": ""
+    },
+    "map_y": {
+      "type": "NUMBER",
+      "code": "map_y",
+      "label": "地図の位置（縦）",
+      "noLabel": false,
+      "required": false,
+      "unique": false,
+      "minValue": "0",
+      "maxValue": "612",
+      "digit": false,
+      "displayScale": "",
+      "unit": "",
+      "unitPosition": "BEFORE",
+      "defaultValue": ""
+    },
+    "map_w": {
+      "type": "NUMBER",
+      "code": "map_w",
+      "label": "地図の位置（幅）",
+      "noLabel": false,
+      "required": false,
+      "unique": false,
+      "minValue": "0",
+      "maxValue": "870",
+      "digit": false,
+      "displayScale": "",
+      "unit": "",
+      "unitPosition": "BEFORE",
+      "defaultValue": ""
+    },
+    "map_h": {
+      "type": "NUMBER",
+      "code": "map_h",
+      "label": "地図の位置（高さ）",
+      "noLabel": false,
+      "required": false,
+      "unique": false,
+      "minValue": "0",
+      "maxValue": "612",
+      "digit": false,
+      "displayScale": "",
+      "unit": "",
+      "unitPosition": "BEFORE",
+      "defaultValue": ""
+    },
+    "note": {
+      "type": "MULTI_LINE_TEXT",
+      "code": "note",
+      "label": "備考",
+      "noLabel": false,
+      "required": false,
+      "defaultValue": ""
+    }
+  },
+  "rights": {
+    "clerkGroup": {
+      "recordViewable": true,
+      "recordAddable": false,
+      "recordEditable": false,
+      "recordDeletable": false,
+      "recordImportable": false,
+      "recordExportable": false,
+      "appEditable": false
+    },
+    "adminGroup": {
+      "recordViewable": true,
+      "recordAddable": true,
+      "recordEditable": true,
+      "recordDeletable": false,
+      "recordImportable": true,
+      "recordExportable": true,
+      "appEditable": true
+    }
+  },
+  "nextSteps": [
+    "kintone の画面で、M_駐車区画アプリの API トークンを作る（アプリの設定 → API トークン。レコード閲覧だけ）",
+    "office Worker の KINTONE_API_TOKEN_OFFICE に、そのトークンをカンマでつないで設定し直す",
+    "区画（A〜N、広場）のレコードを入れる（CSV の読み込みでよい）"
+  ],
+  "secret": "KINTONE_APP_ID_PARKING_SECTION"
+}

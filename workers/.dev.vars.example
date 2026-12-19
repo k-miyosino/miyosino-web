@@ -76,6 +76,10 @@ JWT_SECRET=your-random-secret
 # KINTONE_APP_ID_LEDGER_LOG=
 # 駐車場契約（開発用 43。任意。書くなら、そのアプリのトークンも KINTONE_API_TOKEN_OFFICE に入れる。入れないと住戸の詳細が開けなくなる）
 # KINTONE_APP_ID_PARKING=
+# 来客用・臨時駐車場の予約（OFFICE.md 0-9。任意。3 つとも設定すると予約の API が使える。開発用は 150・118・151）
+# KINTONE_APP_ID_PARKING_SECTION=
+# KINTONE_APP_ID_PARKING_SPACE=
+# KINTONE_APP_ID_PARKING_RESERVATION=
 
 # ==== 広報ページ（koho。KOHO.md）====
 

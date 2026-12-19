@@ -12,12 +12,14 @@ import { OfficeLedgerType, OfficeMe } from '@/types/office';
 import OfficeLedgerForm from './OfficeLedgerForm';
 import { registerDisabledReason } from './officeLedger';
 import OfficeLedgerLogList from './OfficeLedgerLogList';
+import OfficeParkingReservationSection from './OfficeParkingReservationSection';
 import OfficeParkingSection from './OfficeParkingSection';
 import OfficeUnitDetailView from './OfficeUnitDetailView';
 import OfficeUnitsSection from './OfficeUnitsSection';
 import { MemberIdentityCard, MenuCard, MenuGroup } from '../MemberMenu';
 
-type View = 'home' | 'units' | 'unit' | 'parking' | 'logs' | 'ledger';
+type View =
+  'home' | 'units' | 'unit' | 'parking' | 'logs' | 'ledger' | 'reservations';
 
 /** 住戸の詳細を開いた元（戻るボタンの行き先） */
 type UnitOrigin = 'units' | 'parking';
@@ -151,6 +153,7 @@ export default function OfficeHome() {
           <OfficeParkingSection onOpenUnit={openUnit('parking')} />
         )}
         {view === 'logs' && <OfficeLedgerLogList />}
+        {view === 'reservations' && <OfficeParkingReservationSection />}
       </div>
     );
   }
@@ -158,6 +161,14 @@ export default function OfficeHome() {
   return (
     <div className="flex flex-col gap-8 text-gray-900">
       <MemberIdentityCard name={me.name} role="事務員" />
+
+      <MenuGroup title="窓口で受ける">
+        <MenuCard
+          title="来客用・臨時駐車場の予約"
+          description="来客用駐車場と、年末年始・お盆の臨時駐車場（事務所用の A・B も）の予約を受けます。予約の変更・取り消し・料金の受け取りもここで"
+          onClick={() => setView('reservations')}
+        />
+      </MenuGroup>
 
       <MenuGroup title="届を受け取ったら">
         <MenuCard

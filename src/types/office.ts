@@ -196,3 +196,115 @@ export interface OfficeLedgerLog {
   /** 何をしたかの説明（所有状況・駐車場の契約の登録・更新。なければ空） */
   detail?: string[];
 }
+
+// ---- 来客用・臨時駐車場の予約（OFFICE.md 0-9。workers/api/_office-parking.ts と合わせる） ----
+
+/** M_駐車区画（地図の位置は buildingLayout.ts と同じ横 870・縦 612 の座標。なければ null） */
+export interface ParkingSection {
+  section: string;
+  order: number;
+  map: { x: number; y: number; width: number; height: number } | null;
+  note: string;
+}
+
+/** 予約できる駐車場の期間（日付。両端を含む） */
+export interface ParkingPeriod {
+  label: string;
+  start: string;
+  end: string;
+}
+
+/** 予約できる駐車場（M_駐車場の来客用・臨時・事務所用で、廃止していないもの） */
+export interface ParkingSpace {
+  id: string;
+  code: string;
+  section: string;
+  number: string;
+  name: string;
+  /** 来客用・臨時・事務所用 */
+  usage: string;
+  /** 使用可・使用停止 */
+  availability: string;
+  pricePerNight: number;
+  /** 来客用で空なら、いつでも予約できる */
+  periods: ParkingPeriod[];
+}
+
+/** GET /office/parking-spaces */
+export interface ParkingSpaceList {
+  date: string;
+  sections: ParkingSection[];
+  spaces: ParkingSpace[];
+}
+
+/** 予約 1 件（時刻は日本時間の 'YYYY-MM-DDTHH:00'） */
+export interface ParkingReservation {
+  id: string;
+  revision: string;
+  parking: string;
+  section: string;
+  parkingName: string;
+  usage: string;
+  start: string;
+  end: string;
+  property: string;
+  /** 予約者の kintone のログイン名 */
+  reserver: string;
+  /** 予約者の表示名 */
+  reserverName: string;
+  proxy: boolean;
+  guestName: string;
+  carNumber: string;
+  amount: number;
+  /** 未収・受領済み */
+  payment: string;
+  paidOn: string;
+  /** 予約中・取り消し */
+  status: string;
+  clerk: string;
+  note: string;
+}
+
+/** GET /office/parking-reservations?from=&to= */
+export interface ParkingReservationList {
+  from: string;
+  to: string;
+  reservations: ParkingReservation[];
+}
+
+/** 予約の登録・変更で送る内容（POST /office/parking-reservations・PATCH /office/parking-reservations/:id） */
+export interface ParkingReservationInput {
+  parking: string;
+  start: string;
+  end: string;
+  property: string;
+  reserver: string;
+  proxy: boolean;
+  guestName: string;
+  carNumber: string;
+  /** 送らなければ（undefined）料金のルールで Worker が出す */
+  amount?: number;
+  payment: '未収' | '受領済み';
+  paidOn: string;
+  note: string;
+  /** 変更のときだけ */
+  revision?: string;
+}
+
+/** 組合員が見る自分の予約（GET /office/my-parking-reservations。来客の氏名・ナンバーなどは来ない） */
+export interface MemberParkingReservation {
+  id: string;
+  parkingName: string;
+  section: string;
+  usage: string;
+  start: string;
+  end: string;
+  property: string;
+  reserverName: string;
+  amount: number;
+  /** 未収・受領済み */
+  payment: string;
+  paidOn: string;
+  /** 予約中・取り消し */
+  status: string;
+}

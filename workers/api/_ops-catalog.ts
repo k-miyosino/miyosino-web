@@ -114,7 +114,7 @@ export const OPS_TASKS: OpsTask[] = [
     cadence: { type: 'monthly' },
     steps: [
       'このページの「GitHub の状態」で Sync Places（毎週月曜 3:00）が成功しているかを見る',
-      'このページの「Worker」で、エラーが出ている Worker がないかを見る（チャット Worker の定期実行（毎日 4:00、古いログの削除）の失敗もここに数えられる）',
+      'このページの「Worker」で、エラーが出ている Worker がないかを見る（チャット Worker の定期実行（毎日 4:00、古いログの削除）と office Worker の定期実行（毎日 4:30、1 年たった駐車場予約の来客の氏名・ナンバーを空にする）の失敗もここに数えられる）',
       'Check Worker Errors（毎日 9:00）が失敗したときは GitHub からメールが届く。届いたら Cloudflare の Worker の「Logs」で中身を確かめる',
       'Rebuild Contents（毎日 4:00 と microCMS の更新のたび）が、Deploy を staging で動かせているかを見る。Deploy が失敗していると、microCMS の更新がサイトに出ない',
     ],
@@ -757,6 +757,30 @@ export const OPS_SETTINGS: OpsSetting[] = [
       '事務員ページ: M_組合員駐車場契約（任意。設定しないと駐車場の表示・登録・更新ができない。設定するときは、このアプリのトークンも KINTONE_API_TOKEN_OFFICE に入れる）',
     registeredIn: [worker('office')],
     values: appIds('136', '43'),
+  },
+  {
+    id: 'kintone-app-id-parking-section',
+    name: 'KINTONE_APP_ID_PARKING_SECTION',
+    purpose:
+      '事務員ページ: M_駐車区画（来客用・臨時駐車場の予約。OFFICE.md 0-9。設定しないと予約の API が使えない。このアプリのトークン（閲覧）も KINTONE_API_TOKEN_OFFICE に入れる）',
+    registeredIn: [worker('office')],
+    values: [{ label: '開発用', value: '150' }],
+  },
+  {
+    id: 'kintone-app-id-parking-space',
+    name: 'KINTONE_APP_ID_PARKING_SPACE',
+    purpose:
+      '事務員ページ: M_駐車場（来客用・臨時駐車場の予約。予約できる駐車場と有効期間。このアプリのトークン（閲覧）も KINTONE_API_TOKEN_OFFICE に入れる）',
+    registeredIn: [worker('office')],
+    values: [{ label: '開発用', value: '118' }],
+  },
+  {
+    id: 'kintone-app-id-parking-reservation',
+    name: 'KINTONE_APP_ID_PARKING_RESERVATION',
+    purpose:
+      '事務員ページ: 駐車場予約（来客用・臨時駐車場の予約の記録。このアプリのトークン（閲覧・追加・編集）も KINTONE_API_TOKEN_OFFICE に入れる）',
+    registeredIn: [worker('office')],
+    values: [{ label: '開発用', value: '151' }],
   },
   {
     id: 'kintone-app-id-history',
