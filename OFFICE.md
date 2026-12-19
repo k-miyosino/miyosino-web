@@ -229,7 +229,7 @@ Remove-Item Env:KINTONE_PASSWORD
 
 **直し済み**: 2026-12-19 に開発用の 118 を定義に合わせて直した（区画のルックアップは 150 を参照。名前の自動計算（`区分&"-"&number`）はやめた。区画のルックアップの並びは区画の名前の順。M_駐車区画の並び順のコード `order` は、kintone が並びの指定に受け付けなかったため。`sort_order` に変える）。本番はまだ。
 
-定義は `workers/kintone/parking-space.json`。開発用の 118 は `node scripts/update-parking-space-app.mjs --app 118 --lookup-app 150` で定義に合わせて直す（足りないフィールドを足し、区分を消す。番号・料金・名前は直さず、フィールドコードが定義と違えば止める）。本番は `create-kintone-apps.mjs --definition parking-space.json --lookup-app <本番の M_駐車区画の ID>` で作る。アクセス権は M_駐車区画と同じ（事務員は閲覧だけ）。
+定義は `workers/kintone/parking-space.json`。開発用の 118 は `node scripts/update-kintone-app.mjs --definition parking-space.json --app 118 --lookup-app 150` で定義に合わせて直す（足りないフィールドを足し、区分を消す。番号・料金・名前は直さず、フィールドコードが定義と違えば止める）。本番は `create-kintone-apps.mjs --definition parking-space.json --lookup-app <本番の M_駐車区画の ID>` で作る。アクセス権は M_駐車区画と同じ（事務員は閲覧だけ）。
 
 | フィールド | フィールドコード | 種類 | 備考 |
 |---|---|---|---|
@@ -270,7 +270,7 @@ Remove-Item Env:KINTONE_PASSWORD
 | 開始日時 | `start_at` | 日時 | 1 時間単位（正時）。日本時間で扱う |
 | 終了日時 | `end_at` | 日時 | 1 時間単位。開始より後 |
 | 物件 | `property` | ルックアップ（M_物件の物件名） | 予約した住戸。外部の人の予約では空 |
-| 予約者 | `reserver` | 文字列（1行） | 予約した組合員の氏名。**外部の人の予約では事務局長**（代理人。決定済み） |
+| 予約者 | `reserver` | ユーザー選択 | 必須。予約した組合員の kintone ユーザー（＝申請者。アカウントは住戸に 1 つ）。**外部の人の予約では事務局長のユーザー**（外部の人はユーザーがないので、その代わり。決定済み） |
 | 代理 | `proxy` | チェックボックス | 外部の人の予約で、事務局長が代理人になっているとき |
 | 来客の氏名 | `guest_name` | 文字列（1行） | **記録する**（決定済み）。外部の人の予約では、その人の氏名 |
 | 車のナンバー | `car_number` | 文字列（1行） | **記録する**（決定済み）。`所沢 500 あ 12-34` のように、表示どおりに入れる |
@@ -282,7 +282,9 @@ Remove-Item Env:KINTONE_PASSWORD
 | 備考 | `note` | 文字列（複数行） | |
 
 - **個人情報**: 来客の氏名と車のナンバーは、台帳（組合員・所有・契約）の今の範囲（部屋番号・氏名・日付）を超える。窓口で必要な情報として記録する（決定済み）が、9 章（個人情報とセキュリティ）に、何のために記録するか・だれが見られるか（「事務処理」スペースのメンバーとアプリのアクセス権。事務員と管理者だけ）・いつまで残すか（駐車の終了日から 1 年）を書いた
-- 外部の人の予約: 予約者を事務局長、代理にチェックを入れ、来客の氏名にその人の氏名を入れる。会議室（#389）でも同じ形にする
+- 外部の人の予約: 予約者を事務局長のユーザー、代理にチェックを入れ、来客の氏名にその人の氏名を入れる。会議室（#389）でも同じ形にする
+- 予約者を kintone ユーザーにするのは、組合員が自分の予約（日時・駐車場・料金・受け取り・予約者）をのちに組合員ページで見られるようにするため（2026-12-19 決定。画面はまだ）。ログインの JWT の `sub` は kintone のログイン名なので、`reserver in ("<sub>")` で引ける。氏名の文字列だと表記の揺れで引けない。来客の氏名は組合員には見せない
+- 開発用の 151 は予約者を文字列で作ったので、`node scripts/update-kintone-app.mjs --definition parking-reservation.json --app 151 --lookup-apps parking=118,property=40` で消して作り直す（定義の `_置き換える` の印。入っていた予約者の値はなくなる）
 
 ##### 0-9-2-1. 料金のルール
 
@@ -314,12 +316,12 @@ Remove-Item Env:KINTONE_PASSWORD
 - API（office Worker）: `GET /office/parking-spaces`（予約できる駐車場と有効期間）、`GET /office/parking-reservations?from=&to=`、`POST /office/parking-reservations`、`PATCH /office/parking-reservations/:id`（時間・駐車場・予約者・料金・受け取りの変更）、`POST /office/parking-reservations/:id/cancel`
   - **作成済み（2026-12）**: `workers/api/office.ts`（読み書きと経路）と `workers/api/_office-parking.ts`（料金・予約できるか・重なり・入力の確かめ。テストは `workers/test/office-parking.test.ts`）。画面はまだ
   - 時刻は、画面との受け渡しを日本時間の `YYYY-MM-DDTHH:00`、kintone には UTC で書く
-  - 登録・変更の入力: `parking`（駐車場コード）・`start`・`end`・`property`（任意）・`reserver`・`proxy`・`guestName`・`carNumber`・`amount`（任意。送らなければ 0-9-2-1 のルールで出す）・`payment`・`paidOn`・`note`。変更では `revision`（kintone のレコードの版。ほかの人の変更とぶつかったら 409）も要る
+  - 登録・変更の入力: `parking`（駐車場コード）・`start`・`end`・`property`（任意）・`reserver`（予約者の kintone のログイン名。一覧では表示名の `reserverName` も返す）・`proxy`・`guestName`・`carNumber`・`amount`（任意。送らなければ 0-9-2-1 のルールで出す）・`payment`・`paidOn`・`note`。変更では `revision`（kintone のレコードの版。ほかの人の変更とぶつかったら 409）も要る
   - 変更で開始が元のままなら、過ぎた日の予約でも変えられる（駐車のあとに受領済みにする・終了を延ばすため）。取り消した予約は変えられない。受け付けた事務員は最初に受けた人のまま
   - 1 件の予約の長さは 31 日まで（打ち間違いで何か月もの予約にならないように）。一覧は一度に 62 日まで
   - 0-9-3-1 の、来客の氏名・ナンバーを空にする定期タスクはまだ
 - secrets を足す: `KINTONE_APP_ID_PARKING_SECTION`（M_駐車区画）、`KINTONE_APP_ID_PARKING_SPACE`（M_駐車場）、`KINTONE_APP_ID_PARKING_RESERVATION`（駐車場予約）。`KINTONE_API_TOKEN_OFFICE` に、M_駐車区画・M_駐車場（閲覧）と駐車場予約（閲覧・追加・編集）のトークンをつなぐ。物件のルックアップのため M_物件（閲覧）のトークンは今のものを使う
-- 画面の流れ: 団地の地図で区画を押す → その区画の駐車場 × 時間の表 → 空きを押して予約。表は区画を選ばずに予約できる駐車場をまとめて見ることもできる
+- 画面の流れ: 団地の地図で区画を押す → その区画の駐車場 × 時間の表 → 空きを押して予約。予約者は、住戸を選ぶと所有中の組合員の Kintoneユーザ（M_組合員・所有状況の `user`）が入る（外部の人の予約では事務局長を選ぶ）。表は区画を選ばずに予約できる駐車場をまとめて見ることもできる
 
 #### 0-9-5. 決めること
 

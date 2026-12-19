@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import definition from '../kintone/parking-reservation.json';
 import spaceDefinition from '../kintone/parking-space.json';
-import { parseLookupApps, toKintoneProperties } from '../scripts/_kintone-definition.mjs';
+import { parseLookupApps, planFieldChanges, toKintoneProperties } from '../scripts/_kintone-definition.mjs';
 
 interface FieldDefinition {
   type: string;
@@ -89,6 +89,20 @@ describe('駐車場予約の定義', () => {
     for (const code of ['start_at', 'end_at', 'reserver']) expect(properties[code].required).toBe(true);
     expect(properties.start_at.type).toBe('DATETIME');
     expect(properties.end_at.type).toBe('DATETIME');
+  });
+
+  it('予約者は kintone ユーザー（外部の人の予約では事務局長のユーザー）', () => {
+    expect(properties.reserver.type).toBe('USER_SELECT');
+    expect(toKintoneProperties({ reserver: properties.reserver }, undefined).reserver).not.toHaveProperty('_置き換える');
+  });
+
+  it('文字列で作った開発用の 151 の予約者は、消して作り直す計画になる', () => {
+    const current = Object.fromEntries(
+      Object.entries(properties).map(([code, field]) => [code, { code, label: field.label, type: field.type }])
+    );
+    current.reserver = { code: 'reserver', label: '予約者', type: 'SINGLE_LINE_TEXT' };
+    const plan = planFieldChanges(current, definition);
+    expect(plan).toMatchObject({ add: ['reserver'], remove: ['reserver'], replace: ['reserver'], errors: [] });
   });
 
   it('予約はだれにも消させない（取り消しは状態で表す）。事務員は閲覧・追加・編集', () => {

@@ -779,6 +779,9 @@ function reservationRejectedMessage(error: KintoneError): string {
   if (error.code === 'GAIA_CO02' || error.code === 'GAIA_CO04') {
     return 'ほかの人が先にこの予約を変えました。画面を開き直して、もう一度入力してください';
   }
+  if (error.fields.some((f) => f.startsWith('record.reserver'))) {
+    return '予約者の kintone ユーザーが見つかりません。ログイン名を確かめてください';
+  }
   if (error.code.startsWith('GAIA_LO')) {
     return error.fields.some((f) => f.startsWith('record.property'))
       ? '物件が M_物件にありません。物件名（01-101 の形）を確かめてください'

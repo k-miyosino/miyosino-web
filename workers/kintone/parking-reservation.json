@@ -128,17 +128,14 @@
       }
     },
     "reserver": {
-      "type": "SINGLE_LINE_TEXT",
+      "_置き換える": "開発用の 151 は文字列で作ったので、update-kintone-app.mjs が消して作り直す（入っていた値はなくなる）",
+      "type": "USER_SELECT",
       "code": "reserver",
       "label": "予約者",
       "noLabel": false,
       "required": true,
-      "unique": false,
-      "minLength": "",
-      "maxLength": "",
-      "expression": "",
-      "hideExpression": false,
-      "defaultValue": ""
+      "entities": [],
+      "defaultValue": []
     },
     "proxy": {
       "type": "CHECK_BOX",
