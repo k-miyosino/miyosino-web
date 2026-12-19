@@ -226,5 +226,10 @@
       "recordExportable": true,
       "appEditable": true
     }
-  }
+  },
+  "nextSteps": [
+    "kintone の画面で、台帳の更新記録アプリの API トークンを作る（アプリの設定 → API トークン。レコード閲覧・追加・編集。削除は付けない）",
+    "office Worker の KINTONE_API_TOKEN_OFFICE に、そのトークンをカンマでつないで設定し直す"
+  ],
+  "secret": "KINTONE_APP_ID_LEDGER_LOG"
 }
