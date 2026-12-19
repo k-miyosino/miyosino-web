@@ -8,6 +8,9 @@ import {
   OfficeRecordInput,
   OfficeUnitDetail,
   OfficeUnits,
+  ParkingReservationInput,
+  ParkingReservationList,
+  ParkingSpaceList,
 } from '@/types/office';
 import { getToken } from '@/shared/utils/auth';
 
@@ -139,6 +142,53 @@ export async function fetchOfficeLedgerLogs(
 export async function cancelOfficeLedgerLog(id: string): Promise<void> {
   await requestOfficeApi<{ ok: boolean }>(
     `/office/ledger/logs/${encodeURIComponent(id)}/cancel`,
+    { method: 'POST', body: '{}' }
+  );
+}
+
+// ---- 来客用・臨時駐車場の予約（OFFICE.md 0-9-4） ----
+
+/** 予約できる駐車場と区画 */
+export function fetchParkingSpaces(): Promise<ParkingSpaceList> {
+  return requestOfficeApi<ParkingSpaceList>('/office/parking-spaces');
+}
+
+/** その期間（日付。両端を含む）にかかる予約。取り消したものも含む */
+export function fetchParkingReservations(
+  from: string,
+  to: string
+): Promise<ParkingReservationList> {
+  const query = new URLSearchParams({ from, to }).toString();
+  return requestOfficeApi<ParkingReservationList>(
+    `/office/parking-reservations?${query}`
+  );
+}
+
+/** 予約する。入力の誤り・ほかの予約との重なりは OfficeInputError で返る */
+export function createParkingReservation(
+  input: ParkingReservationInput
+): Promise<{ id: string; amount: number }> {
+  return requestOfficeApi<{ id: string; amount: number }>(
+    '/office/parking-reservations',
+    { method: 'POST', body: JSON.stringify(input) }
+  );
+}
+
+/** 予約を変える（revision が要る。ほかの人が先に変えていれば OfficeInputError） */
+export function updateParkingReservation(
+  id: string,
+  input: ParkingReservationInput
+): Promise<{ id: string; revision: string; amount: number }> {
+  return requestOfficeApi<{ id: string; revision: string; amount: number }>(
+    `/office/parking-reservations/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: JSON.stringify(input) }
+  );
+}
+
+/** 予約を取り消す（レコードは消さず、状態を「取り消し」にする） */
+export async function cancelParkingReservation(id: string): Promise<void> {
+  await requestOfficeApi<{ ok: boolean }>(
+    `/office/parking-reservations/${encodeURIComponent(id)}/cancel`,
     { method: 'POST', body: '{}' }
   );
 }
