@@ -68,6 +68,15 @@ describe('M_駐車区画の定義', () => {
     expect(adminGroup.recordDeletable).toBe(false);
   });
 
+  it('区画の CSV（kintone/parking-sections.csv）の見出しがフィールドの名前と同じで、区画が重ならない', () => {
+    const csv = readFileSync(join(__dirname, '..', 'kintone', 'parking-sections.csv'), 'utf8').replace(/^\uFEFF/, '');
+    const [header, ...rows] = csv.trim().split(/\r?\n/).map((line) => line.split(','));
+    expect(header).toEqual(Object.values(properties).map((field) => (field as { label: string }).label));
+    const sections = rows.map((row) => row[0]);
+    expect(new Set(sections).size).toBe(sections.length);
+    expect(sections).toEqual([...'ABCDEFGHIJKLMN', '広場']);
+  });
+
   it('作ったあとに設定するシークレットの名前を持つ', () => {
     expect(definition.secret).toBe('KINTONE_APP_ID_PARKING_SECTION');
   });
