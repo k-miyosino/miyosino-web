@@ -574,3 +574,84 @@ describe('office Worker の予約の API', () => {
     expect(response.headers.get('Access-Control-Allow-Methods')).toContain('PATCH');
   });
 });
+
+describe('組合員が見る自分の予約', () => {
+  async function callAsMember(sub: string) {
+    const token = await makeToken({ sub });
+    return office.fetch(
+      new Request(`${WORKER}/office/my-parking-reservations`, { headers: { Authorization: `Bearer ${token}` } }),
+      env
+    );
+  }
+
+  it('事務員でなくても、自分が予約者の予約を新しい順に返す。来客の氏名・ナンバー・事務員・備考は出さない', async () => {
+    const mine = reservation('5', '来客-1', '2026-12-20T17:00', '2026-12-20T19:00', '予約中', {
+      reserver: { value: [{ code: 'user-a', name: '組合員 太郎' }] },
+      note: { value: '内部のメモ' },
+    });
+    const older = reservation('3', '来客-2', '2026-11-01T10:00', '2026-11-01T12:00', '取り消し', {
+      reserver: { value: [{ code: 'user-a', name: '組合員 太郎' }] },
+    });
+    // kintone の検索が誤ってほかの人の予約を返しても、Worker が除く
+    const others = reservation('7', '来客-3', '2026-12-21T10:00', '2026-12-21T12:00');
+    const calls = stubKintone({ reservations: [older, others, mine] });
+    const response = await callAsMember('user-a');
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { reservations: Record<string, unknown>[] };
+    expect(body.reservations.map((r) => r.id)).toEqual(['5', '3']);
+    expect(body.reservations[0]).toMatchObject({
+      parkingName: '来客-1',
+      start: '2026-12-20T17:00',
+      end: '2026-12-20T19:00',
+      reserverName: '組合員 太郎',
+      amount: 300,
+      payment: '未収',
+      status: '予約中',
+    });
+    const text = JSON.stringify(body);
+    for (const secret of ['山田 花子', '所沢 500', 'clerk-a', '内部のメモ']) expect(text).not.toContain(secret);
+
+    const request = calls.find((c) => c.url.searchParams.get('app') === '151');
+    expect(request?.url.searchParams.get('query')).toMatch(/^reserver in \("user-a"\) and end_at > "/);
+    const fields = [...(request?.url.searchParams.entries() ?? [])].filter(([k]) => k.startsWith('fields')).map(([, v]) => v);
+    expect(fields).toContain('reserver');
+    for (const field of ['guest_name', 'car_number', 'clerk', 'note']) expect(fields).not.toContain(field);
+  });
+
+  it('ログイン名が分からない・クエリに入れられない形なら、kintone に問い合わせずに空を返す', async () => {
+    const calls = stubKintone({ reservations: [] });
+    for (const sub of ['kintone-user', 'a" or "1"="1']) {
+      const response = await callAsMember(sub);
+      expect(await response.json()).toEqual({ available: true, reservations: [] });
+    }
+    expect(calls.filter((c) => c.url.host === KINTONE_DOMAIN)).toHaveLength(0);
+  });
+
+  it('予約のアプリをまだ設定していなければ、エラーにせず available: false を返す（画面に欄を出さない）', async () => {
+    stubFetch();
+    const { KINTONE_APP_ID_PARKING_RESERVATION: _omit, ...partial } = env;
+    const token = await makeToken({ sub: 'user-a' });
+    const response = await office.fetch(
+      new Request(`${WORKER}/office/my-parking-reservations`, { headers: { Authorization: `Bearer ${token}` } }),
+      partial as typeof env
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ available: false, reservations: [] });
+  });
+
+  it('ログインしていなければ 401', async () => {
+    stubFetch();
+    const response = await office.fetch(new Request(`${WORKER}/office/my-parking-reservations`), env);
+    expect(response.status).toBe(401);
+  });
+
+  it('ほかの経路は、組合員のトークンでは今までどおり 403', async () => {
+    stubFetch();
+    const token = await makeToken({ sub: 'user-a' });
+    const response = await office.fetch(
+      new Request(`${WORKER}/office/parking-reservations?from=2026-12-20`, { headers: { Authorization: `Bearer ${token}` } }),
+      env
+    );
+    expect(response.status).toBe(403);
+  });
+});

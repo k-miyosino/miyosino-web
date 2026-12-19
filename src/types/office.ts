@@ -290,3 +290,21 @@ export interface ParkingReservationInput {
   /** 変更のときだけ */
   revision?: string;
 }
+
+/** 組合員が見る自分の予約（GET /office/my-parking-reservations。来客の氏名・ナンバーなどは来ない） */
+export interface MemberParkingReservation {
+  id: string;
+  parkingName: string;
+  section: string;
+  usage: string;
+  start: string;
+  end: string;
+  property: string;
+  reserverName: string;
+  amount: number;
+  /** 未収・受領済み */
+  payment: string;
+  paidOn: string;
+  /** 予約中・取り消し */
+  status: string;
+}
