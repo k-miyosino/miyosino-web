@@ -70,6 +70,11 @@ export function OverviewSection() {
       className="bg-gray-100 py-24 sm:py-32 scroll-mt-20"
     >
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
+        {/* 団地の紹介 */}
+        <p className="mb-12 text-lg leading-8 text-gray-700">
+          かわつる三芳野団地は、埼玉県川越市の西部、鶴ヶ島市との境にある総戸数548戸の団地です。昭和57年（1982年）8月に入居が始まりました。約7万㎡の広い敷地に、5階建ての中層棟と2階建てのテラスハウスが並んでいます。東武東上線の鶴ヶ島駅からバスで約7分、圏央道の圏央鶴ヶ島ICから車で約5分の場所にあり、緑に囲まれながら都心へも出やすいところです。敷地内には、集会所のある管理事務所、テニスコート2面、児童公園などの共用施設があります。駐車場は全戸数の約8割にあたる台数があります。住戸の所有者でつくる管理組合が、共用部分の維持管理と計画的な大規模修繕を担い、サークル活動など住民どうしの交流も支えています。
+        </p>
+
         <div className="mb-12">
           <div className="bg-green-50 border-l-4 border-green-700 rounded-lg p-6 shadow-sm">
             <h2 className="text-3xl font-bold text-gray-900 flex items-center justify-start gap-3">
