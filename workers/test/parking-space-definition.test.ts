@@ -80,6 +80,12 @@ describe('M_駐車場の定義', () => {
     expect(properties.section.lookup?.relatedApp.app).toBe('');
   });
 
+  it('ルックアップの並び順に、kintone の検索の言葉（order など）と同じフィールドコードを使わない', () => {
+    // M_駐車区画の並び順のコードは order。kintone は「order asc」を Invalid sort format で受け付けなかった
+    const sort = (properties.section.lookup as { sort?: string } | undefined)?.sort ?? '';
+    expect(sort).toBe('section asc');
+  });
+
   it('用途と利用の選択肢', () => {
     expect(optionsOf('usage')).toEqual(['契約', '来客用', '臨時', '事務所用']);
     expect(optionsOf('availability')).toEqual(['使用可', '使用停止', '廃止']);

@@ -40,7 +40,7 @@
           "note"
         ],
         "filterCond": "",
-        "sort": "order asc"
+        "sort": "section asc"
       }
     },
     "code": {
