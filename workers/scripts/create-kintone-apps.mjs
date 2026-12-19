@@ -24,6 +24,7 @@
  *                   スペースの ID は、スペースを開いたときの URL の /k/#/space/ のあとの数字（「事務処理」は 20）
  *   --thread        スペースの中のスレッドの ID（任意。無ければそのスペースの既定のスレッド）
  *   --definition    workers/kintone/ の定義のファイル名（既定: ledger-log.json）
+ *   --lookup-app    定義にルックアップがあるとき、参照するアプリの ID（M_駐車場なら M_駐車区画の ID）
  *   --dry-run       kintone に送らず、送る内容（パスワードを除く）を表示する
  *
  * できあがったら、kintone の画面で次を行う（API ではできない）:
@@ -35,6 +36,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeClient, parseArgs, toDomain, toId, waitForDeploy } from './_kintone-cli.mjs';
+import { toKintoneProperties } from './_kintone-definition.mjs';
 
 const DEFINITIONS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'kintone');
 const DEFAULT_DEFINITION = 'ledger-log.json';
@@ -98,7 +100,7 @@ async function createApp(request, definition, args) {
   if (Object.keys(definition.properties).length > 0) {
     await request('POST', '/k/v1/preview/app/form/fields.json', {
       app: appId,
-      properties: definition.properties,
+      properties: toKintoneProperties(definition.properties, args['lookup-app']),
     });
     console.log(`  フィールドを ${Object.keys(definition.properties).length} 個足しました`);
   }
@@ -118,6 +120,7 @@ async function main() {
   args.domain = toDomain(args.domain ?? process.env.KINTONE_DOMAIN);
   args.space = toId(args.space, '--space');
   args.thread = toId(args.thread, '--thread');
+  args['lookup-app'] = toId(args['lookup-app'], '--lookup-app');
   if (!args['clerk-group']) throw new Error('--clerk-group（「事務員」グループのグループコード）を指定してください');
 
   // ドライランでは、仮の ID（0）を返す
@@ -127,6 +130,8 @@ async function main() {
     return { apps: [{ status: 'SUCCESS' }] };
   });
   const definition = loadDefinition(args.definition);
+  // ルックアップの参照先が足りなければ、アプリを作る前に止める（作ってから失敗すると、空のアプリが残るため）
+  toKintoneProperties(definition.properties, args['lookup-app']);
   const appId = await createApp(request, definition, args);
 
   console.log('\n次に行うこと:');

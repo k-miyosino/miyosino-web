@@ -1,0 +1,97 @@
+/**
+ * kintone のアプリの定義（workers/kintone/*.json）を、kintone に送る形にする計算と、今のフィールドとの比べ方。
+ * kintone に頼らないので、テストしやすいように分けている（workers/test/kintone-definition-tools.test.ts）
+ */
+
+/**
+ * 定義の properties を、kintone に送る形にする。
+ * - 「_」で始まるキー（説明や「_既存」の印）は外す（kintone は知らないキーを受け付けない）
+ * - ルックアップの関連アプリ（relatedApp.app）が空のものに、lookupApp を入れる（開発用と本番でアプリ ID が違うため、定義には書かない）
+ *
+ * @param {Record<string, any>} properties
+ * @param {string | undefined} lookupApp
+ */
+export function toKintoneProperties(properties, lookupApp) {
+  const strip = (value) => {
+    if (Array.isArray(value)) return value.map(strip);
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(
+        Object.entries(value)
+          .filter(([key]) => !key.startsWith('_'))
+          .map(([key, inner]) => [key, strip(inner)])
+      );
+    }
+    return value;
+  };
+  const result = strip(properties);
+  for (const field of Object.values(result)) {
+    if (field.lookup && !field.lookup.relatedApp?.app) {
+      if (!lookupApp) {
+        throw new Error(`「${field.label}」はルックアップです。--lookup-app で参照するアプリの ID を指定してください`);
+      }
+      field.lookup.relatedApp = { app: lookupApp };
+    }
+  }
+  return result;
+}
+
+/**
+ * 今のアプリのフィールドと定義を比べて、足すもの・消すものを決める。
+ * - 定義にあって今ないフィールドは足す。ただし「_既存」の印のあるフィールドは、前からあるはずなので足さずに止める
+ *   （フィールドコードが違うまま足すと、同じ名前のフィールドが 2 つできてしまうため。同じ名前のものがあれば、そのコードを知らせる）
+ * - 今あって定義の remove（名前と種類）に当てはまるフィールドは消す
+ * - 同じコードで種類が違えば止める
+ * - それ以外の、定義にない今のフィールドは残して知らせる（kintone が自動で持つレコード番号などは数えない）
+ *
+ * @param {Record<string, { type: string; code: string; label: string }>} current 今のフィールド（/k/v1/preview/app/form/fields.json の properties）
+ * @param {{ properties: Record<string, any>; remove?: { label: string; type: string }[] }} definition
+ * @returns {{ add: string[]; remove: string[]; extra: string[]; errors: string[] }}
+ */
+export function planFieldChanges(current, definition) {
+  const add = [];
+  const remove = [];
+  const extra = [];
+  const errors = [];
+  const currentFields = Object.values(current ?? {}).filter((field) => !SYSTEM_TYPES.has(field.type));
+
+  for (const [code, field] of Object.entries(definition.properties)) {
+    const now = current?.[code];
+    if (now) {
+      if (now.type !== field.type) {
+        errors.push(`「${now.label}」（${code}）の種類が ${now.type} です（定義は ${field.type}）`);
+      }
+      continue;
+    }
+    if (field._既存) {
+      const sameLabel = currentFields.find((other) => other.label === field.label);
+      errors.push(
+        sameLabel
+          ? `「${field.label}」のフィールドコードが ${sameLabel.code} です（定義は ${code}）。kintone の画面でコードを ${code} に直すか、定義を直してください`
+          : `前からあるはずの「${field.label}」（${code}）がありません。M_駐車場のアプリ ID か確かめてください`
+      );
+      continue;
+    }
+    add.push(code);
+  }
+
+  for (const field of currentFields) {
+    if (definition.properties[field.code]) continue;
+    const removable = (definition.remove ?? []).some((r) => r.label === field.label && r.type === field.type);
+    (removable ? remove : extra).push(field.code);
+  }
+  return { add, remove, extra, errors };
+}
+
+/** kintone がどのアプリにも自動で持たせるフィールド（比べない） */
+const SYSTEM_TYPES = new Set([
+  'RECORD_NUMBER',
+  '__ID__',
+  '__REVISION__',
+  'CREATOR',
+  'CREATED_TIME',
+  'MODIFIER',
+  'UPDATED_TIME',
+  'STATUS',
+  'STATUS_ASSIGNEE',
+  'CATEGORY',
+]);

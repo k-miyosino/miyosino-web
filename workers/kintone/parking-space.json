@@ -1,0 +1,220 @@
+{
+  "_説明": "M_駐車場アプリの定義（OFFICE.md 0-9-1-1）。開発用の既存アプリ（118）は workers/scripts/update-parking-space-app.mjs がこの定義に合わせて直す。本番は create-kintone-apps.mjs --definition parking-space.json --lookup-app <M_駐車区画の ID> で作る。workers/test/parking-space-definition.test.ts が OFFICE.md の表に合っているかを確かめる。「_既存」は開発用の 118 に前からあるフィールド（直さず、あることだけ確かめる）",
+  "name": "M_駐車場",
+  "description": "駐車場（1 台分）のマスタ。来客用・臨時・事務所用・契約のすべての駐車場を入れる。区画は M_駐車区画をルックアップする。予約できる期間は「有効期間」のテーブルに行で持つ（来客用で行がなければいつでも）。過去の予約が参照するので、使わなくなった駐車場は消さずに「廃止」にする",
+  "properties": {
+    "number": {
+      "type": "SINGLE_LINE_TEXT",
+      "code": "number",
+      "label": "番号",
+      "noLabel": false,
+      "required": false,
+      "unique": false,
+      "minLength": "",
+      "maxLength": "",
+      "expression": "",
+      "hideExpression": false,
+      "defaultValue": "",
+      "_既存": true
+    },
+    "section": {
+      "type": "SINGLE_LINE_TEXT",
+      "code": "section",
+      "label": "区画",
+      "noLabel": false,
+      "required": false,
+      "unique": false,
+      "minLength": "",
+      "maxLength": "",
+      "expression": "",
+      "hideExpression": false,
+      "defaultValue": "",
+      "lookup": {
+        "relatedApp": {
+          "app": ""
+        },
+        "relatedKeyField": "section",
+        "fieldMappings": [],
+        "lookupPickerFields": [
+          "section",
+          "note"
+        ],
+        "filterCond": "",
+        "sort": "order asc"
+      }
+    },
+    "code": {
+      "type": "SINGLE_LINE_TEXT",
+      "code": "code",
+      "label": "駐車場コード",
+      "noLabel": false,
+      "required": true,
+      "unique": true,
+      "minLength": "",
+      "maxLength": "",
+      "expression": "",
+      "hideExpression": false,
+      "defaultValue": ""
+    },
+    "price": {
+      "type": "NUMBER",
+      "code": "price",
+      "label": "料金",
+      "noLabel": false,
+      "required": false,
+      "unique": false,
+      "minValue": "0",
+      "maxValue": "",
+      "digit": true,
+      "displayScale": "",
+      "unit": "円",
+      "unitPosition": "AFTER",
+      "defaultValue": "",
+      "_既存": true
+    },
+    "name": {
+      "type": "SINGLE_LINE_TEXT",
+      "code": "name",
+      "label": "名前",
+      "noLabel": false,
+      "required": false,
+      "unique": false,
+      "minLength": "",
+      "maxLength": "",
+      "expression": "",
+      "hideExpression": false,
+      "defaultValue": "",
+      "_既存": true
+    },
+    "usage": {
+      "type": "DROP_DOWN",
+      "code": "usage",
+      "label": "用途",
+      "noLabel": false,
+      "required": true,
+      "options": {
+        "契約": {
+          "label": "契約",
+          "index": "0"
+        },
+        "来客用": {
+          "label": "来客用",
+          "index": "1"
+        },
+        "臨時": {
+          "label": "臨時",
+          "index": "2"
+        },
+        "事務所用": {
+          "label": "事務所用",
+          "index": "3"
+        }
+      },
+      "defaultValue": ""
+    },
+    "availability": {
+      "type": "RADIO_BUTTON",
+      "code": "availability",
+      "label": "利用",
+      "noLabel": false,
+      "required": true,
+      "options": {
+        "使用可": {
+          "label": "使用可",
+          "index": "0"
+        },
+        "使用停止": {
+          "label": "使用停止",
+          "index": "1"
+        },
+        "廃止": {
+          "label": "廃止",
+          "index": "2"
+        }
+      },
+      "defaultValue": "使用可",
+      "align": "HORIZONTAL"
+    },
+    "periods": {
+      "type": "SUBTABLE",
+      "code": "periods",
+      "label": "有効期間",
+      "noLabel": false,
+      "fields": {
+        "period_label": {
+          "type": "SINGLE_LINE_TEXT",
+          "code": "period_label",
+          "label": "期間の名前",
+          "noLabel": false,
+          "required": false,
+          "unique": false,
+          "minLength": "",
+          "maxLength": "",
+          "expression": "",
+          "hideExpression": false,
+          "defaultValue": ""
+        },
+        "period_start": {
+          "type": "DATE",
+          "code": "period_start",
+          "label": "開始日",
+          "noLabel": false,
+          "required": false,
+          "unique": false,
+          "defaultValue": "",
+          "defaultNowValue": false
+        },
+        "period_end": {
+          "type": "DATE",
+          "code": "period_end",
+          "label": "終了日",
+          "noLabel": false,
+          "required": false,
+          "unique": false,
+          "defaultValue": "",
+          "defaultNowValue": false
+        }
+      }
+    },
+    "note": {
+      "type": "MULTI_LINE_TEXT",
+      "code": "note",
+      "label": "備考",
+      "noLabel": false,
+      "required": false,
+      "defaultValue": ""
+    }
+  },
+  "remove": [
+    {
+      "label": "区分",
+      "type": "DROP_DOWN",
+      "_説明": "開発用の 118 にあった、5・6号棟前／7・8号棟前のドロップダウン。「区画」のルックアップに置き換える"
+    }
+  ],
+  "rights": {
+    "clerkGroup": {
+      "recordViewable": true,
+      "recordAddable": false,
+      "recordEditable": false,
+      "recordDeletable": false,
+      "recordImportable": false,
+      "recordExportable": false,
+      "appEditable": false
+    },
+    "adminGroup": {
+      "recordViewable": true,
+      "recordAddable": true,
+      "recordEditable": true,
+      "recordDeletable": false,
+      "recordImportable": true,
+      "recordExportable": true,
+      "appEditable": true
+    }
+  },
+  "nextSteps": [
+    "kintone の画面で、M_駐車場アプリの API トークンを作る（アプリの設定 → API トークン。レコード閲覧だけ）",
+    "office Worker の KINTONE_API_TOKEN_OFFICE に、そのトークンをカンマでつないで設定し直す"
+  ],
+  "secret": "KINTONE_APP_ID_PARKING_SPACE"
+}
