@@ -207,7 +207,7 @@ Remove-Item Env:KINTONE_PASSWORD
 
 #### 0-9-1. M_駐車区画（開発用 150。本番はまだ）
 
-**作成済み**: 2026-12-19 に開発用スペース（ID 6）に作った（アプリ ID 150）。並び順のコードは、作ったときの `order` を `sort_order` に変える（`node scripts/rename-kintone-field.mjs --app 150 --from order --to sort_order`）。本番（「事務処理」スペース・ID 20）はまだ。
+**作成済み**: 2026-12-19 に開発用スペース（ID 6）に作った（アプリ ID 150）。並び順のコードは、作ったときの `order` を `sort_order` に変えた（`node scripts/rename-kintone-field.mjs --app 150 --from order --to sort_order`。2026-12-19 実行済み）。区画のレコード（`workers/kintone/parking-sections.csv` の 15 区画）も読み込み済み。本番（「事務処理」スペース・ID 20）はまだ。
 
 区画（A〜N、広場など）1 つにつき 1 レコード。地図から区画を選び、その中の駐車場を選べるようにする（決定済み）。定義は `workers/kintone/parking-section.json` で、`node scripts/create-kintone-apps.mjs --definition parking-section.json` で作る（アクセス権: 事務員は閲覧だけ、管理者は閲覧・追加・編集・読み込み・書き出しとアプリの管理。削除はだれにも付けない）。
 
