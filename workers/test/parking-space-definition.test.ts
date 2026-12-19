@@ -34,7 +34,7 @@ function codesInOfficeMd(): string[] {
   const text = readFileSync(join(__dirname, '..', '..', 'OFFICE.md'), 'utf8');
   const start = text.indexOf('#### 0-9-1-1. M_駐車場');
   expect(start).toBeGreaterThanOrEqual(0);
-  const table = text.slice(start).split('\n\n')[2];
+  const table = text.slice(start).split('\n\n').find((block) => block.startsWith('| フィールド')) ?? '';
   const codes: string[] = [];
   for (const line of table.split('\n')) {
     const cells = line.split('|').map((cell) => cell.trim());
