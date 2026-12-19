@@ -91,9 +91,10 @@ describe('M_駐車場の定義', () => {
     expect(optionsOf('availability')).toEqual(['使用可', '使用停止', '廃止']);
   });
 
-  it('前からあるのは番号・料金・名前', () => {
+  it('前からあるのは番号・名前（料金は用途で決まるので持たない。Worker のコードの表）', () => {
     const existing = Object.values(properties).filter((field) => field._既存).map((field) => field.code);
-    expect(existing.sort()).toEqual(['name', 'number', 'price']);
+    expect(existing.sort()).toEqual(['name', 'number']);
+    expect(Object.keys(properties)).not.toContain('price');
   });
 });
 
@@ -122,7 +123,8 @@ describe('開発用の 118 を直す計画（planFieldChanges）', () => {
       remove: ['区分'],
       replace: [],
       clearExpression: ['name'],
-      extra: [],
+      // 118 に前からある「料金」は定義にないが、消さずに残す（要らなければ kintone の画面で消す）
+      extra: ['price'],
       errors: [],
     });
   });
@@ -148,8 +150,8 @@ describe('開発用の 118 を直す計画（planFieldChanges）', () => {
   });
 
   it('同じコードで種類が違えば止める', () => {
-    const current = { ...before, price: { type: 'SINGLE_LINE_TEXT', code: 'price', label: '料金' } };
-    expect(planFieldChanges(current, definition).errors).toEqual([expect.stringContaining('price')]);
+    const current = { ...before, number: { type: 'NUMBER', code: 'number', label: '番号' } };
+    expect(planFieldChanges(current, definition).errors).toEqual([expect.stringContaining('number')]);
   });
 
   it('名前が同じでも種類の違う「区分」や、定義にないフィールドは消さずに残す', () => {
@@ -160,8 +162,66 @@ describe('開発用の 118 を直す計画（planFieldChanges）', () => {
     };
     const plan = planFieldChanges(current, definition);
     expect(plan.remove).toEqual([]);
-    expect(plan.extra).toEqual(['区分', 'memo']);
+    expect(plan.extra).toEqual(['区分', 'price', 'memo']);
     // 区分を消さないので、名前の式もそのまま
     expect(plan.clearExpression).toEqual([]);
+  });
+});
+
+describe('M_駐車場に読み込む駐車場の CSV（kintone/parking-spaces.csv）', () => {
+  const read = (file: string) =>
+    readFileSync(join(__dirname, '..', 'kintone', file), 'utf8')
+      .replace(/^\uFEFF/, '')
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => line.split(','));
+  const [header, ...rows] = read('parking-spaces.csv');
+  const column = (label: string) => header.indexOf(label);
+
+  it('見出しは「レコードの開始行」と、フィールド・有効期間のテーブルの名前', () => {
+    const labels = new Set<string>(['レコードの開始行']);
+    for (const field of Object.values(properties)) {
+      labels.add(field.label);
+      for (const inner of Object.values(field.fields ?? {})) labels.add(inner.label);
+    }
+    for (const label of header) expect(labels).toContain(label);
+    // テーブルの行が 1 つずつなので、どの行もレコードの開始
+    expect(rows.every((row) => row.length === header.length && row[0] === '*')).toBe(true);
+  });
+
+  it('駐車場コードは「区画-番号」で重ならず、用途と利用は選択肢にあるもの', () => {
+    const codes = rows.map((row) => row[column('駐車場コード')]);
+    expect(new Set(codes).size).toBe(codes.length);
+    for (const row of rows) {
+      expect(row[column('駐車場コード')]).toBe(`${row[column('区画')]}-${row[column('番号')]}`);
+      expect(optionsOf('usage')).toContain(row[column('用途')]);
+      expect(optionsOf('availability')).toContain(row[column('利用')]);
+    }
+  });
+
+  it('区画ごとの番号は、区画の CSV の備考の範囲（1〜N）と同じ。A 区画には事務所用の A・B がある', () => {
+    const sections = read('parking-sections.csv').slice(1);
+    for (const [section, , , , , , note] of sections) {
+      const max = Number(/(\d+)〜(\d+)/.exec(note)?.[2]);
+      const numbers = rows.filter((row) => row[column('区画')] === section).map((row) => row[column('番号')]);
+      const expected = Array.from({ length: max }, (_, i) => String(i + 1));
+      expect(numbers.filter((n) => /^\d+$/.test(n)), section).toEqual(expected);
+    }
+    const office = rows.filter((row) => row[column('用途')] === '事務所用').map((row) => row[column('駐車場コード')]);
+    expect(office).toEqual(['A-A', 'A-B']);
+    expect(rows).toHaveLength(444);
+  });
+
+  it('予約する駐車場（事務所用・臨時）には有効期間があり、契約にはない。料金の列はない', () => {
+    for (const row of rows) {
+      const usage = row[column('用途')];
+      const period = [row[column('期間の名前')], row[column('開始日')], row[column('終了日')]];
+      if (usage === '契約') {
+        expect(period).toEqual(['', '', '']);
+      } else {
+        expect(period[1] <= period[2] && /^\d{4}-\d{2}-\d{2}$/.test(period[1])).toBe(true);
+      }
+    }
+    expect(header).not.toContain('料金');
   });
 });
