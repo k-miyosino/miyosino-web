@@ -759,6 +759,30 @@ export const OPS_SETTINGS: OpsSetting[] = [
     values: appIds('136', '43'),
   },
   {
+    id: 'kintone-app-id-parking-section',
+    name: 'KINTONE_APP_ID_PARKING_SECTION',
+    purpose:
+      '事務員ページ: M_駐車区画（来客用・臨時駐車場の予約。OFFICE.md 0-9。設定しないと予約の API が使えない。このアプリのトークン（閲覧）も KINTONE_API_TOKEN_OFFICE に入れる）',
+    registeredIn: [worker('office')],
+    values: [{ label: '開発用', value: '150' }],
+  },
+  {
+    id: 'kintone-app-id-parking-space',
+    name: 'KINTONE_APP_ID_PARKING_SPACE',
+    purpose:
+      '事務員ページ: M_駐車場（来客用・臨時駐車場の予約。予約できる駐車場と有効期間。このアプリのトークン（閲覧）も KINTONE_API_TOKEN_OFFICE に入れる）',
+    registeredIn: [worker('office')],
+    values: [{ label: '開発用', value: '118' }],
+  },
+  {
+    id: 'kintone-app-id-parking-reservation',
+    name: 'KINTONE_APP_ID_PARKING_RESERVATION',
+    purpose:
+      '事務員ページ: 駐車場予約（来客用・臨時駐車場の予約の記録。このアプリのトークン（閲覧・追加・編集）も KINTONE_API_TOKEN_OFFICE に入れる）',
+    registeredIn: [worker('office')],
+    values: [{ label: '開発用', value: '151' }],
+  },
+  {
     id: 'kintone-app-id-history',
     name: 'KINTONE_APP_ID_HISTORY',
     purpose: 'あゆみのアプリ',

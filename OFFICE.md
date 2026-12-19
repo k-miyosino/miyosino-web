@@ -207,7 +207,7 @@ Remove-Item Env:KINTONE_PASSWORD
 
 #### 0-9-1. M_駐車区画（開発用 150。本番はまだ）
 
-**作成済み**: 2026-12-19 に開発用スペース（ID 6）に作った（アプリ ID 150）。並び順のコードは、作ったときの `order` を `sort_order` に変える（`node scripts/rename-kintone-field.mjs --app 150 --from order --to sort_order`）。本番（「事務処理」スペース・ID 20）はまだ。
+**作成済み**: 2026-12-19 に開発用スペース（ID 6）に作った（アプリ ID 150）。並び順のコードは、作ったときの `order` を `sort_order` に変えた（`node scripts/rename-kintone-field.mjs --app 150 --from order --to sort_order`。2026-12-19 実行済み）。区画のレコード（`workers/kintone/parking-sections.csv` の 15 区画）も読み込み済み。本番（「事務処理」スペース・ID 20）はまだ。
 
 区画（A〜N、広場など）1 つにつき 1 レコード。地図から区画を選び、その中の駐車場を選べるようにする（決定済み）。定義は `workers/kintone/parking-section.json` で、`node scripts/create-kintone-apps.mjs --definition parking-section.json` で作る（アクセス権: 事務員は閲覧だけ、管理者は閲覧・追加・編集・読み込み・書き出しとアプリの管理。削除はだれにも付けない）。
 
@@ -312,6 +312,12 @@ Remove-Item Env:KINTONE_PASSWORD
 - 事務員専用ページに「来客用・臨時駐車場」を足す。日付を選ぶと、**駐車場 × 時間の表**（横に時間、縦に駐車場）に予約が帯で出る。空いているところを押すと予約の入力、帯を押すと変更・取り消し・受領。臨時駐車場は有効期間の日だけ表に出る
 - 窓口のタブレット（#390・7-6）でも押しやすい大きさにする
 - API（office Worker）: `GET /office/parking-spaces`（予約できる駐車場と有効期間）、`GET /office/parking-reservations?from=&to=`、`POST /office/parking-reservations`、`PATCH /office/parking-reservations/:id`（時間・駐車場・予約者・料金・受け取りの変更）、`POST /office/parking-reservations/:id/cancel`
+  - **作成済み（2026-12）**: `workers/api/office.ts`（読み書きと経路）と `workers/api/_office-parking.ts`（料金・予約できるか・重なり・入力の確かめ。テストは `workers/test/office-parking.test.ts`）。画面はまだ
+  - 時刻は、画面との受け渡しを日本時間の `YYYY-MM-DDTHH:00`、kintone には UTC で書く
+  - 登録・変更の入力: `parking`（駐車場コード）・`start`・`end`・`property`（任意）・`reserver`・`proxy`・`guestName`・`carNumber`・`amount`（任意。送らなければ 0-9-2-1 のルールで出す）・`payment`・`paidOn`・`note`。変更では `revision`（kintone のレコードの版。ほかの人の変更とぶつかったら 409）も要る
+  - 変更で開始が元のままなら、過ぎた日の予約でも変えられる（駐車のあとに受領済みにする・終了を延ばすため）。取り消した予約は変えられない。受け付けた事務員は最初に受けた人のまま
+  - 1 件の予約の長さは 31 日まで（打ち間違いで何か月もの予約にならないように）。一覧は一度に 62 日まで
+  - 0-9-3-1 の、来客の氏名・ナンバーを空にする定期タスクはまだ
 - secrets を足す: `KINTONE_APP_ID_PARKING_SECTION`（M_駐車区画）、`KINTONE_APP_ID_PARKING_SPACE`（M_駐車場）、`KINTONE_APP_ID_PARKING_RESERVATION`（駐車場予約）。`KINTONE_API_TOKEN_OFFICE` に、M_駐車区画・M_駐車場（閲覧）と駐車場予約（閲覧・追加・編集）のトークンをつなぐ。物件のルックアップのため M_物件（閲覧）のトークンは今のものを使う
 - 画面の流れ: 団地の地図で区画を押す → その区画の駐車場 × 時間の表 → 空きを押して予約。表は区画を選ばずに予約できる駐車場をまとめて見ることもできる
 
