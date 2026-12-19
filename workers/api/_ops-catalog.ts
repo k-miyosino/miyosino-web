@@ -114,7 +114,7 @@ export const OPS_TASKS: OpsTask[] = [
     cadence: { type: 'monthly' },
     steps: [
       'このページの「GitHub の状態」で Sync Places（毎週月曜 3:00）が成功しているかを見る',
-      'このページの「Worker」で、エラーが出ている Worker がないかを見る（チャット Worker の定期実行（毎日 4:00、古いログの削除）の失敗もここに数えられる）',
+      'このページの「Worker」で、エラーが出ている Worker がないかを見る（チャット Worker の定期実行（毎日 4:00、古いログの削除）と office Worker の定期実行（毎日 4:30、1 年たった駐車場予約の来客の氏名・ナンバーを空にする）の失敗もここに数えられる）',
       'Check Worker Errors（毎日 9:00）が失敗したときは GitHub からメールが届く。届いたら Cloudflare の Worker の「Logs」で中身を確かめる',
       'Rebuild Contents（毎日 4:00 と microCMS の更新のたび）が、Deploy を staging で動かせているかを見る。Deploy が失敗していると、microCMS の更新がサイトに出ない',
     ],

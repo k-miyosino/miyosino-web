@@ -17,3 +17,7 @@ account_id = "e6544c934cee9bfb0cdfc5b155ce8aeb"
 # wrangler secret put KINTONE_APP_ID_PARKING_SECTION --config wrangler.office.toml      （任意。M_駐車区画。OFFICE.md 0-9）
 # wrangler secret put KINTONE_APP_ID_PARKING_SPACE --config wrangler.office.toml        （任意。M_駐車場）
 # wrangler secret put KINTONE_APP_ID_PARKING_RESERVATION --config wrangler.office.toml  （任意。駐車場予約）
+
+# 定期実行: 駐車の終了から 1 年たった予約の、来客の氏名・車のナンバーを空にする（毎日 日本時間 4:30 = UTC 19:30。OFFICE.md 0-9-3-1）
+[triggers]
+crons = ["30 19 * * *"]

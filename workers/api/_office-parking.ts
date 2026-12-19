@@ -502,6 +502,94 @@ export function toReservationRecord(input: ReservationInput, amount: number, cle
   };
 }
 
+// ---- 組合員が見る自分の予約（OFFICE.md 0-9-4-1） ----
+
+/** 組合員に見せる予約。来客の氏名・車のナンバー・受付した事務員・備考は出さない（9 章。事務員と管理者だけが見る） */
+export interface MemberReservationView {
+  id: string;
+  parkingName: string;
+  section: string;
+  usage: string;
+  start: string;
+  end: string;
+  property: string;
+  reserverName: string;
+  amount: number;
+  payment: string;
+  paidOn: string;
+  status: string;
+}
+
+/** 組合員の画面に読むフィールド（来客の氏名・ナンバーなどは kintone からも読まない） */
+export const MEMBER_RESERVATION_FIELDS = [
+  '$id',
+  'parking',
+  'parking_section',
+  'parking_name',
+  'parking_usage',
+  'start_at',
+  'end_at',
+  'property',
+  'reserver',
+  'amount',
+  'payment',
+  'paid_on',
+  'status',
+];
+
+/** 来客の氏名・車のナンバーを残す日数（駐車の終了から 1 年。過ぎたら定期実行で空にする。OFFICE.md 0-9-3-1） */
+export const GUEST_RETENTION_DAYS = 365;
+
+/** 組合員が見る自分の予約は、駐車の終了から何日前までか（来客の氏名などを残す期間と同じ 1 年） */
+export const MEMBER_HISTORY_DAYS = GUEST_RETENTION_DAYS;
+
+/** 1 回の定期実行で空にする予約の数の上限（残りは次の日に回す。kintone への通信を使いすぎない） */
+export const GUEST_CLEAR_LIMIT = 500;
+/** kintone の一括更新（PUT records.json）で一度に送れる数 */
+export const GUEST_CLEAR_BATCH = 100;
+
+/**
+ * 来客の氏名・ナンバーを空にする予約の検索条件。駐車の終了が、今日の 0 時（日本時間）の 1 年前より前で、
+ * 氏名かナンバーが残っているもの（取り消した予約も含む）。空にしたものは次から当たらない
+ */
+export function expiredGuestQuery(today: string): string {
+  const cutoff = jstToKintone(`${addDays(today, -GUEST_RETENTION_DAYS)}T00:00`);
+  return `end_at < "${cutoff}" and (guest_name != "" or car_number != "")`;
+}
+
+type GuestClear = { id: string; record: Record<string, { value: string }> };
+
+/** 予約のレコード番号を、氏名とナンバーだけを空にする一括更新の records に分ける（ほかの欄は送らない） */
+export function guestClearBatches(ids: string[]): GuestClear[][] {
+  const batches: GuestClear[][] = [];
+  for (let i = 0; i < ids.length; i += GUEST_CLEAR_BATCH) {
+    batches.push(ids.slice(i, i + GUEST_CLEAR_BATCH).map((id) => ({ id, record: { guest_name: { value: '' }, car_number: { value: '' } } })));
+  }
+  return batches;
+}
+
+export function toMemberReservationView(record: Pick<ReservationRecord, '$id' | 'parking' | 'parking_section' | 'parking_name' | 'parking_usage' | 'start_at' | 'end_at' | 'property' | 'reserver' | 'amount' | 'payment' | 'paid_on' | 'status'>): MemberReservationView {
+  return {
+    id: record.$id.value,
+    parkingName: record.parking_name?.value || record.parking.value,
+    section: record.parking_section?.value ?? '',
+    usage: record.parking_usage?.value ?? '',
+    start: kintoneToJst(record.start_at.value),
+    end: kintoneToJst(record.end_at.value),
+    property: record.property?.value ?? '',
+    reserverName: record.reserver?.value?.[0]?.name ?? '',
+    amount: toNumber(record.amount?.value) ?? 0,
+    payment: record.payment?.value ?? '',
+    paidOn: record.paid_on?.value ?? '',
+    status: record.status?.value ?? '',
+  };
+}
+
+/** 新しい予約（開始が遅いもの）から並べる */
+export function sortMemberReservations(list: MemberReservationView[]): MemberReservationView[] {
+  return [...list].sort((a, b) => b.start.localeCompare(a.start) || Number(b.id) - Number(a.id));
+}
+
 /** 予約の一覧の期間（from・to は日付。to を含む）。おかしければ null */
 export function parseRange(from: string | null, to: string | null, today: string): { from: string; to: string } | null {
   const f = from ?? today;
