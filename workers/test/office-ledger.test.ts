@@ -613,6 +613,19 @@ describe('POST /office/ledger', () => {
     expect(body.notices.length).toBeGreaterThan(0);
   });
 
+  it('アプリごとのトークンなら、読むときはそのアプリの、bulkRequest では台帳のまとまり（参照先の M_物件を含む）のトークンを送る', async () => {
+    const calls = stubKintone({});
+    const byApp = { ...env, KINTONE_API_TOKEN_OFFICE: '40:t40,44:t44,96:t96,50:t50,200:t200' };
+    const response = await office.fetch(await clerkRequest('/office/ledger', futureTransfer), byApp);
+    expect(response.status).toBe(201);
+    const tokenOf = (c: { init: RequestInit | undefined }) =>
+      (c.init?.headers as Record<string, string> | undefined)?.['X-Cybozu-API-Token'];
+    const read = calls.find((c) => c.url.searchParams.get('app') === '44');
+    expect(tokenOf(read!)).toBe('t44');
+    const bulk = calls.find((c) => c.url.pathname === '/k/v1/bulkRequest.json');
+    expect(tokenOf(bulk!)?.split(',').sort()).toEqual(['t200', 't40', 't44', 't50', 't96']);
+  });
+
   it('取り消した組合員を使い直したときは、その番号を記録に残す（書き換えの結果には id が返らない）', async () => {
     const calls = stubKintone({ loginMembers: [canceledMember()] });
     const response = await office.fetch(await clerkRequest('/office/ledger', futureTransfer), env);

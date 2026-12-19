@@ -720,3 +720,34 @@ describe('来客の氏名・ナンバーを空にする定期実行', () => {
     await expect(scheduled()).rejects.toThrow();
   });
 });
+
+describe('アプリごとのトークン（KINTONE_API_TOKEN_OFFICE が「アプリ ID:トークン」の形）', () => {
+  const byAppEnv = { ...env, KINTONE_API_TOKEN_OFFICE: '40:t40,44:t44,150:t150,118:t118,151:t151' };
+  const tokenOf = (c: { init: RequestInit | undefined }) =>
+    (c.init?.headers as Record<string, string> | undefined)?.['X-Cybozu-API-Token'];
+
+  it('読むときは、そのアプリのトークンだけを送る', async () => {
+    const calls = stubKintone({ spaces: [space('来客-1', '来客用')] });
+    const response = await call('/office/parking-spaces', {}, byAppEnv);
+    expect(response.status).toBe(200);
+    const sent = calls.filter((c) => c.url.host === KINTONE_DOMAIN).map((c) => [c.url.searchParams.get('app'), tokenOf(c)]);
+    expect(sent).toEqual(expect.arrayContaining([['150', 't150'], ['118', 't118']]));
+    expect(sent).toHaveLength(2);
+  });
+
+  it('予約を書くときは、区画・駐車場・予約と、物件のルックアップの M_物件のトークンを送る', async () => {
+    const calls = stubKintone({ spaces: [space('来客-1', '来客用')], reservations: [] });
+    const response = await call('/office/parking-reservations', { method: 'POST', body: JSON.stringify(futureInput()) }, byAppEnv);
+    expect(response.status).toBe(201);
+    const write = calls.find((c) => c.url.pathname === '/k/v1/record.json' && c.init?.method === 'POST');
+    expect(tokenOf(write!)).toBe('t150,t118,t151,t40');
+  });
+
+  it('要るアプリのトークンがなければ、kintone に送らずに 500', async () => {
+    const calls = stubKintone({ spaces: [space('来客-1', '来客用')] });
+    const { KINTONE_API_TOKEN_OFFICE: _omit, ...rest } = byAppEnv;
+    const response = await call('/office/parking-spaces', {}, { ...rest, KINTONE_API_TOKEN_OFFICE: '150:t150' });
+    expect(response.status).toBe(500);
+    expect(calls.filter((c) => c.url.host === KINTONE_DOMAIN && c.url.searchParams.get('app') === '118')).toHaveLength(0);
+  });
+});

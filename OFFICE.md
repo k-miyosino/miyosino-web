@@ -73,7 +73,7 @@ kintone の変更履歴には API トークンの名前しか残らないので�
 - 台帳の書き込みは kintone の bulkRequest でまとめて送る（途中で失敗すれば全部取り消される）。書き換えるレコードは `revision` を指定し、ほかの人が先に変えていれば失敗させる
 - 取り消しは、その日の記録だけ。変更前の値に戻し、作ったレコードは状況を「無効」（所有状況は終了日を開始日の前日に）にする。取り消しも記録に残す
 - **開発用の kintone で先に確かめること**: 新しい組合員の M_組合員を作るのと、それを参照する所有状況を作るのを、同じ bulkRequest でできるか（ルックアップが同じ書き込みの中で作ったレコードを参照できるか）。できなければ 2 回に分けて書き込み、2 回目が失敗したら 1 回目を取り消す。**最初の結果（2026-11）**: 所有状況の「物件」のルックアップのキー（M_物件の物件名）に「値の重複を禁止する」がなく、API からは所有状況を作れなかった（`GAIA_LO03`）。開発用の M_物件の物件名を、自動計算をやめて「必須」「値の重複を禁止する」にしたところ、**新しい M_組合員と、それを参照する所有状況を 1 回の bulkRequest で作れ、所有状況の「組合員」「Kintoneユーザ」も正しく写った**。名義変更の書き込みは 1 回の bulkRequest にまとめる（決定済み）。本番の M_物件（133）も同じ設定にした（2026-11 変更済み）。請求アプリの定義 `kintone/definitions/property/fields.json` も直す（物件名は自動計算をやめ、必須・重複の禁止。今後物件を足すときは物件名を手で入れる）。確かめるスクリプト: `workers/scripts/check-kintone-bulk-lookup.mjs`（開発用の kintone で `--dev` を付けて実行する。確認用のレコードは 2099 年 12 月の期間・無効で作り、最後に消す）
-- API トークン（事務処理専用）: M_組合員・M_組合員物件所有状況・M_組合員駐車場契約・台帳の更新記録に「閲覧・追加・編集」、ルックアップの参照先（M_物件・M_棟・M_棟タイプ）に「閲覧」。削除はどれにも付けない
+- API トークン（事務処理専用）: M_組合員・M_組合員物件所有状況・M_組合員駐車場契約・台帳の更新記録に「閲覧・追加・編集」、ルックアップの参照先の M_物件に「閲覧」。削除はどれにも付けない（M_棟・M_棟タイプは 0-6 の注意）
 
 ### 0-5. 画面
 
@@ -112,7 +112,7 @@ kintone の変更履歴には API トークンの名前しか残らないので�
 使い始める準備（管理者の PC で）:
 
 1. 台帳の更新記録アプリを作る: `node workers/scripts/create-kintone-apps.mjs --domain <ドメイン> --clerk-group <事務員のグループ> --admin-group <管理者のグループ> --space 20`（パスワードは環境変数で渡す。まず開発用で `--dry-run`）。**作成済み（2026-11）**: 開発用は ID 146（スペースに入れず、ポータルのアプリ一覧）、本番は ID 147（「事務処理」スペース 20）。事務員グループのコードは `OfficeCleak`（Clerk ではなく Cleak の綴り）
-2. 0-4 の API トークン（事務処理専用）を作り、カンマでつないで `KINTONE_API_TOKEN_OFFICE` に入れる（入れるのはアプリ ID ではなく、各アプリの「API トークン」の画面に出る英数字の文字列。空白は入れない）
+2. 0-4 の API トークン（事務処理専用）を作り、「アプリ ID:トークン」をカンマでつないで `KINTONE_API_TOKEN_OFFICE` に入れる（例: `40:AbCd…,44:EfGh…`。トークンは各アプリの「API トークン」の画面に出る英数字の文字列。空白は入れない。順番は問わない）
 3. secrets を入れる（`workers/` で）:
    ```bash
    npx wrangler secret put KINTONE_API_TOKEN_OFFICE   --config wrangler.office.toml
@@ -132,11 +132,16 @@ kintone の変更履歴には API トークンの名前しか残らないので�
    | `KINTONE_APP_ID_MEMBER`（M_組合員） | 96 | 131 |
    | `KINTONE_APP_ID_LEDGER_LOG`（台帳の更新記録） | 146 | 147 |
    | `KINTONE_APP_ID_PARKING`（駐車場契約） | 43 | 136 |
-   | `KINTONE_API_TOKEN_OFFICE` | 開発用のアプリのトークンの文字列をカンマでつなぐ（アプリ ID ではない） | 本番のアプリのトークンの文字列をカンマでつなぐ（アプリ ID ではない） |
+   | `KINTONE_API_TOKEN_OFFICE` | 開発用のアプリの「アプリ ID:トークン」をカンマでつなぐ（`40:…,44:…`） | 本番のアプリの「アプリ ID:トークン」をカンマでつなぐ（`133:…,132:…`） |
 
-   トークンを作るアプリ（0-4）と ID: M_物件（開発用 40・本番 133）、M_棟（34・134）、M_棟タイプ（35・135）は閲覧。M_組合員（96・131）、所有状況（44・132）、台帳の更新記録（146・147）、駐車場契約（43・136）は閲覧・追加・編集
+   トークンを作るアプリ（0-4）と ID: M_物件（開発用 40・本番 133）は閲覧。M_組合員（96・131）、所有状況（44・132）、台帳の更新記録（146・147）、駐車場契約（43・136）は閲覧・追加・編集
 
-   **トークンは 9 個まで**（2026-12 に分かった）: kintone は、つないだトークンが 10 個以上だと、どのアプリの読み書きも `GAIA_TM13` で断る。Worker は M_棟・M_棟タイプを直接読まないので、そのトークンは入れない（ルックアップの参照先の参照先は要らない）。今つなぐのは、M_物件・M_組合員・所有状況・台帳の更新記録・駐車場契約と、駐車場予約の 3 つ（M_駐車区画・M_駐車場・駐車場予約。0-9-4）の 8 個。アプリを足すときは数に気をつける
+   **通信ごとに要るトークンだけを送る（2026-12）**: kintone は、1 回の通信につないだトークンが 10 個以上だと、どのアプリの読み書きも `GAIA_TM13` で断る（全部をつないで送っていたころ、駐車場予約の 3 つを足して 10 個になり、事務員ページが止まった）。そこで secret を「アプリ ID:トークン」の形にし、Worker が通信ごとに選んで送る（`workers/api/_office-tokens.ts`）
+   - 読むときは、そのアプリのトークンだけ
+   - 書くときは、その仕事のアプリのまとまりを全部（ルックアップの参照先を見落とさないように）。台帳: M_物件・所有状況・M_組合員・台帳の更新記録・駐車場契約。駐車場の予約: M_駐車区画・M_駐車場・駐車場予約・M_物件。まとまりは `office.ts` の `writeAppIds`。アプリを足したり、ルックアップの参照先が変わったりしたら、ここも直す
+   - 要るアプリのトークンが secret にないと、kintone に送らずに 500 にし、ログに「app ○○ のトークンがありません」と出す
+   - 前の形（トークンだけをカンマでつないだもの）なら、今までどおり全部を送る。10 個以上にはできない
+   - M_棟・M_棟タイプは Worker が読まないので、トークンを入れずに動かしている（2026-12）。台帳の書き込み（名義変更など）で要るか（書くアプリのルックアップが直接参照しているか）は、開発用でまだ確かめていない。書き込みで権限のエラーになったら、そのアプリ ID を `writeAppIds` の台帳のまとまりに足し、トークンも入れる
 
    新しい Worker（台帳の更新）は main へのマージでデプロイされるので、secrets はそのときに入れる。本番の M_物件（133）の物件名は「必須」「値の重複を禁止する」に変更済み（0-4）。事務処理専用の API トークンも作成済み（2026-11）
 
@@ -340,7 +345,7 @@ Remove-Item Env:KINTONE_PASSWORD
   - 変更で開始が元のままなら、過ぎた日の予約でも変えられる（駐車のあとに受領済みにする・終了を延ばすため）。取り消した予約は変えられない。受け付けた事務員は最初に受けた人のまま
   - 1 件の予約の長さは 31 日まで（打ち間違いで何か月もの予約にならないように）。一覧は一度に 62 日まで
   - 0-9-3-1 の、来客の氏名・ナンバーを空にする定期タスクも office Worker にある（毎日 4:30）
-- secrets を足す: `KINTONE_APP_ID_PARKING_SECTION`（M_駐車区画）、`KINTONE_APP_ID_PARKING_SPACE`（M_駐車場）、`KINTONE_APP_ID_PARKING_RESERVATION`（駐車場予約）。`KINTONE_API_TOKEN_OFFICE` に、M_駐車区画・M_駐車場（閲覧）と駐車場予約（閲覧・追加・編集）のトークンをつなぐ（トークンは 9 個まで。0-6 の手順の注意）。物件のルックアップのため M_物件（閲覧）のトークンは今のものを使う
+- secrets を足す: `KINTONE_APP_ID_PARKING_SECTION`（M_駐車区画）、`KINTONE_APP_ID_PARKING_SPACE`（M_駐車場）、`KINTONE_APP_ID_PARKING_RESERVATION`（駐車場予約）。`KINTONE_API_TOKEN_OFFICE` に、M_駐車区画・M_駐車場（閲覧）と駐車場予約（閲覧・追加・編集）のトークンをつなぐ（「151:トークン」のようにアプリ ID を付ける。0-6 の手順の注意）。物件のルックアップのため M_物件（閲覧）のトークンは今のものを使う
 - 画面の流れ: 団地の地図で区画を押す → その区画の駐車場 × 時間の表 → 空きを押して予約。予約者は、住戸を選ぶと所有中の組合員の Kintoneユーザ（M_組合員・所有状況の `user`）が入る（外部の人の予約では事務局長を選ぶ）。表は区画を選ばずに予約できる駐車場をまとめて見ることもできる
 
 ##### 0-9-4-1. 組合員が自分の予約を見る（作成済み 2026-12）
@@ -507,7 +512,7 @@ Remove-Item Env:KINTONE_PASSWORD
    ```bash
    npx wrangler secret put JWT_SECRET --config wrangler.office.toml               # ほかの Worker と同じ値
    npx wrangler secret put KINTONE_DOMAIN --config wrangler.office.toml
-   npx wrangler secret put KINTONE_API_TOKEN_OFFICE --config wrangler.office.toml  # トークンをカンマでつなぐ
+   npx wrangler secret put KINTONE_API_TOKEN_OFFICE --config wrangler.office.toml  # 「アプリ ID:トークン」をカンマでつなぐ
    npx wrangler secret put KINTONE_APP_ID_PROPERTY --config wrangler.office.toml   # M_物件（本番 133）
    npx wrangler secret put KINTONE_APP_ID_OWNERSHIP --config wrangler.office.toml  # M_組合員物件所有状況（本番 132）
    npx wrangler secret put KINTONE_APP_ID_MEMBER_APPLICATION --config wrangler.office.toml  # 組合員申請（4-3-2。作ってから）
@@ -733,7 +738,7 @@ Remove-Item Env:KINTONE_PASSWORD
 | 送信キー | `submit_key` | 文字列（1行） | | **値の重複を禁止する**。二重の登録を防ぐ |
 
 - アクセス権: アプリは事務員・管理者だけが閲覧できるようにする（Worker は API トークンで読み書きするので、Everyone の権限は要らない）。組合員はアプリを直接開かない（段階 3 で自分の申請を見るときも、Worker がログイン名で絞って返す）ので、レコード単位のアクセス権は設定しない
-- API トークン: このアプリに「レコード閲覧・追加・編集」（削除は付けない）。office Worker の `KINTONE_API_TOKEN_OFFICE` にカンマでつなぎ、`KINTONE_APP_ID_MEMBER_APPLICATION` にアプリ ID を設定する。ルックアップのため、M_組合員のトークン（閲覧）もつなぐ
+- API トークン: このアプリに「レコード閲覧・追加・編集」（削除は付けない）。office Worker の `KINTONE_API_TOKEN_OFFICE` に「アプリ ID:トークン」でつなぎ、`KINTONE_APP_ID_MEMBER_APPLICATION` にアプリ ID を設定する。ルックアップのため、M_組合員のトークン（閲覧）もつなぎ、書き込みのまとまり（`office.ts` の `writeAppIds`）にこのアプリと M_組合員が入るようにする
 
 ### 4-4. 組合員と所有（段階 1。既存のアプリに書く）
 
@@ -840,7 +845,7 @@ Remove-Item Env:KINTONE_PASSWORD
 - 二重の申請・承認を防ぐため、画面は操作ごとに一意のキーを付けて送り、Worker は同じキーがすでにあれば新しく書き込まない（申請アプリの「送信キー」）
 - 入力の検証ときまりの確認は、画面と Worker の両方で行う（Worker の結果が正）。きまりの確認は kintone に頼らない純粋な関数に分け、`workers/test/` でテストする
 - 応答はキャッシュしない（`fetchAllKintoneRecords` の `cacheTtl: 300` は使わない）
-- 秘密情報: `KINTONE_DOMAIN`、`JWT_SECRET`（ほかの Worker と同じ値）、`KINTONE_API_TOKEN_OFFICE`（アプリごとのトークンをカンマでつないだもの。bulkRequest では複数のアプリのトークンをまとめて渡す）、各アプリの ID。トークンは事務処理専用に作り、請求アプリのトークンとは分ける
+- 秘密情報: `KINTONE_DOMAIN`、`JWT_SECRET`（ほかの Worker と同じ値）、`KINTONE_API_TOKEN_OFFICE`（「アプリ ID:トークン」をカンマでつないだもの。Worker が通信ごとに要るアプリのトークンを選んで送る。bulkRequest では台帳のアプリのトークンをまとめて渡す）、各アプリの ID。トークンは事務処理専用に作り、請求アプリのトークンとは分ける
   - 閲覧だけ: M_棟・M_棟タイプ・M_物件・M_駐車区画
   - 閲覧・追加・編集: M_組合員駐車場契約・駐車場申請・組合員申請・M_組合員・M_組合員物件所有状況
 
