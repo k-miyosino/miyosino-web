@@ -69,6 +69,9 @@ import {
   ACTIVE,
   CANCELLED,
   MEMBER_HISTORY_DAYS,
+  GUEST_CLEAR_LIMIT,
+  expiredGuestQuery,
+  guestClearBatches,
   MEMBER_RESERVATION_FIELDS,
   ParkingSectionRecord,
   ParkingSpaceRecord,
@@ -1018,6 +1021,31 @@ async function route(
   return jsonResponse({ error: 'Not found' }, 404, origin);
 }
 
+/**
+ * 駐車の終了から 1 年たった予約の、来客の氏名と車のナンバーを空にする（OFFICE.md 0-9-3-1。定期実行）。
+ * レコードは消さない（API トークンに削除の権限を付けない）。予約の日時・駐車場・料金・予約者は残す。
+ * 1 回に空にするのは GUEST_CLEAR_LIMIT 件まで。残りは次の日の実行で当たる。空にした数を返す
+ */
+async function clearExpiredGuests(env: Env, apps: ParkingApps, today: string = todayJst()): Promise<number> {
+  const data = await kintoneSend<{ records: { $id: { value: string } }[] }>(env, 'GET', '/k/v1/records.json', apps.reservation, undefined, {
+    app: apps.reservation,
+    query: `${expiredGuestQuery(today)} order by $id asc limit ${GUEST_CLEAR_LIMIT}`,
+    'fields[0]': '$id',
+  });
+  const ids = data.records.map((r) => recordId(r.$id?.value)).filter(Boolean);
+  let cleared = 0;
+  for (const records of guestClearBatches(ids)) {
+    try {
+      await kintoneSend(env, 'PUT', '/k/v1/records.json', apps.reservation, { app: apps.reservation, records });
+    } catch (error) {
+      if (error instanceof KintoneError) logRejected('来客の氏名・ナンバーを空にする', error);
+      throw error;
+    }
+    cleared += records.length;
+  }
+  return cleared;
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const path = new URL(request.url).pathname.replace(/\/$/, '');
@@ -1056,5 +1084,14 @@ export default {
       console.error('[Office] Error:', error instanceof Error ? error.message : error);
       return jsonResponse({ error: 'Internal server error' }, 500, origin);
     }
+  },
+
+  // 定期実行: 保存期間を過ぎた来客の氏名・ナンバーを空にする（wrangler.office.toml の [triggers]）。
+  // 予約のアプリをまだ設定していなければ何もしない。失敗は投げて、Worker のエラーに数えさせる
+  async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
+    const apps = parkingApps(env);
+    if (!env.KINTONE_DOMAIN || !env.KINTONE_API_TOKEN_OFFICE || !apps) return;
+    const cleared = await clearExpiredGuests(env, apps);
+    console.log(`[Office] Cleared guest name and car number of ${cleared} reservations`);
   },
 };

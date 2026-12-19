@@ -308,6 +308,11 @@ Remove-Item Env:KINTONE_PASSWORD
 - 駐車の**終了日から 1 年**たった予約の、来客の氏名（`guest_name`）と車のナンバー（`car_number`）を空にする（決定済み）。予約の日時・駐車場・料金・予約者は残す
 - API トークンに削除の権限を付けないので、レコードは消さずに欄を空にする
 - office Worker の定期実行（cron。1 日 1 回）で、`end_at` が 1 年より前で、氏名かナンバーが空でない予約を探して空にする。定期タスクの一覧（`OPS.md`）に足す
+- **作成済み（2026-12）**: `workers/api/office.ts` の `scheduled`（`wrangler.office.toml` の `[triggers]`。毎日 日本時間 4:30）。条件は `workers/api/_office-parking.ts` の `expiredGuestQuery`
+  - 「1 年」は、実行した日の 0 時（日本時間）の 365 日前より前に駐車が終わったもの。取り消した予約も空にする
+  - kintone の一括更新（100 件ずつ）で `guest_name`・`car_number` だけを空にして送る。1 回に 500 件まで。残りは次の日に当たる
+  - 予約のアプリ（secrets）を設定していなければ何もしない。kintone が断ったら失敗にして、Worker のエラーに数える（運用ダッシュボードの「自動実行が失敗していないか確かめる」で見る）
+  - 新しく要る権限はない（駐車場予約のトークンの「編集」を使う）
 
 #### 0-9-4. 画面と API
 
@@ -323,7 +328,7 @@ Remove-Item Env:KINTONE_PASSWORD
   - 登録・変更の入力: `parking`（駐車場コード）・`start`・`end`・`property`（任意）・`reserver`（予約者の kintone のログイン名。一覧では表示名の `reserverName` も返す）・`proxy`・`guestName`・`carNumber`・`amount`（任意。送らなければ 0-9-2-1 のルールで出す）・`payment`・`paidOn`・`note`。変更では `revision`（kintone のレコードの版。ほかの人の変更とぶつかったら 409）も要る
   - 変更で開始が元のままなら、過ぎた日の予約でも変えられる（駐車のあとに受領済みにする・終了を延ばすため）。取り消した予約は変えられない。受け付けた事務員は最初に受けた人のまま
   - 1 件の予約の長さは 31 日まで（打ち間違いで何か月もの予約にならないように）。一覧は一度に 62 日まで
-  - 0-9-3-1 の、来客の氏名・ナンバーを空にする定期タスクはまだ
+  - 0-9-3-1 の、来客の氏名・ナンバーを空にする定期タスクも office Worker にある（毎日 4:30）
 - secrets を足す: `KINTONE_APP_ID_PARKING_SECTION`（M_駐車区画）、`KINTONE_APP_ID_PARKING_SPACE`（M_駐車場）、`KINTONE_APP_ID_PARKING_RESERVATION`（駐車場予約）。`KINTONE_API_TOKEN_OFFICE` に、M_駐車区画・M_駐車場（閲覧）と駐車場予約（閲覧・追加・編集）のトークンをつなぐ。物件のルックアップのため M_物件（閲覧）のトークンは今のものを使う
 - 画面の流れ: 団地の地図で区画を押す → その区画の駐車場 × 時間の表 → 空きを押して予約。予約者は、住戸を選ぶと所有中の組合員の Kintoneユーザ（M_組合員・所有状況の `user`）が入る（外部の人の予約では事務局長を選ぶ）。表は区画を選ばずに予約できる駐車場をまとめて見ることもできる
 

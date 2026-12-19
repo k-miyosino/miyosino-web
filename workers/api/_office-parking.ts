@@ -537,8 +537,36 @@ export const MEMBER_RESERVATION_FIELDS = [
   'status',
 ];
 
+/** 来客の氏名・車のナンバーを残す日数（駐車の終了から 1 年。過ぎたら定期実行で空にする。OFFICE.md 0-9-3-1） */
+export const GUEST_RETENTION_DAYS = 365;
+
 /** 組合員が見る自分の予約は、駐車の終了から何日前までか（来客の氏名などを残す期間と同じ 1 年） */
-export const MEMBER_HISTORY_DAYS = 365;
+export const MEMBER_HISTORY_DAYS = GUEST_RETENTION_DAYS;
+
+/** 1 回の定期実行で空にする予約の数の上限（残りは次の日に回す。kintone への通信を使いすぎない） */
+export const GUEST_CLEAR_LIMIT = 500;
+/** kintone の一括更新（PUT records.json）で一度に送れる数 */
+export const GUEST_CLEAR_BATCH = 100;
+
+/**
+ * 来客の氏名・ナンバーを空にする予約の検索条件。駐車の終了が、今日の 0 時（日本時間）の 1 年前より前で、
+ * 氏名かナンバーが残っているもの（取り消した予約も含む）。空にしたものは次から当たらない
+ */
+export function expiredGuestQuery(today: string): string {
+  const cutoff = jstToKintone(`${addDays(today, -GUEST_RETENTION_DAYS)}T00:00`);
+  return `end_at < "${cutoff}" and (guest_name != "" or car_number != "")`;
+}
+
+type GuestClear = { id: string; record: Record<string, { value: string }> };
+
+/** 予約のレコード番号を、氏名とナンバーだけを空にする一括更新の records に分ける（ほかの欄は送らない） */
+export function guestClearBatches(ids: string[]): GuestClear[][] {
+  const batches: GuestClear[][] = [];
+  for (let i = 0; i < ids.length; i += GUEST_CLEAR_BATCH) {
+    batches.push(ids.slice(i, i + GUEST_CLEAR_BATCH).map((id) => ({ id, record: { guest_name: { value: '' }, car_number: { value: '' } } })));
+  }
+  return batches;
+}
 
 export function toMemberReservationView(record: Pick<ReservationRecord, '$id' | 'parking' | 'parking_section' | 'parking_name' | 'parking_usage' | 'start_at' | 'end_at' | 'property' | 'reserver' | 'amount' | 'payment' | 'paid_on' | 'status'>): MemberReservationView {
   return {

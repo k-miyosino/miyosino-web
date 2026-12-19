@@ -12,7 +12,9 @@ import {
   addDays,
   calculateFee,
   countNights,
+  expiredGuestQuery,
   findConflicts,
+  guestClearBatches,
   isListedSpace,
   jstToKintone,
   kintoneToJst,
@@ -653,5 +655,68 @@ describe('組合員が見る自分の予約', () => {
       env
     );
     expect(response.status).toBe(403);
+  });
+});
+
+describe('来客の氏名・ナンバーを空にする定期実行', () => {
+  const scheduled = (environment: Parameters<typeof office.fetch>[1] = env) => office.scheduled({} as ScheduledController, environment);
+
+  it('検索の条件は、駐車の終了が今日の 1 年前より前で、氏名かナンバーが残っているもの', () => {
+    // 日本時間 2025-12-19 0:00 = UTC 2025-12-18 15:00
+    expect(expiredGuestQuery('2026-12-19')).toBe('end_at < "2025-12-18T15:00:00Z" and (guest_name != "" or car_number != "")');
+  });
+
+  it('一括更新は 100 件ずつで、氏名とナンバーだけを送る', () => {
+    const ids = Array.from({ length: 250 }, (_, i) => String(i + 1));
+    const batches = guestClearBatches(ids);
+    expect(batches.map((b) => b.length)).toEqual([100, 100, 50]);
+    expect(batches[0][0]).toEqual({ id: '1', record: { guest_name: { value: '' }, car_number: { value: '' } } });
+    expect(guestClearBatches([])).toEqual([]);
+  });
+
+  it('当たった予約の氏名とナンバーを空にする。レコードは消さない', async () => {
+    const calls = stubFetch((url, init) => {
+      if (url.host !== KINTONE_DOMAIN || url.pathname !== '/k/v1/records.json') return undefined;
+      if (!init?.method || init.method === 'GET') return json({ records: [{ $id: { value: '3' } }, { $id: { value: '8' } }] });
+      if (init.method === 'PUT') return json({ records: [] });
+      return undefined;
+    });
+    await scheduled();
+    const read = calls.find((c) => !c.init?.method || c.init.method === 'GET');
+    expect(read?.url.searchParams.get('app')).toBe('151');
+    expect(read?.url.searchParams.get('query')).toMatch(/^end_at < "[^"]+" and \(guest_name != "" or car_number != ""\) order by \$id asc limit 500$/);
+    expect(read?.url.searchParams.get('fields[0]')).toBe('$id');
+    const writes = calls.filter((c) => c.init?.method && c.init.method !== 'GET');
+    expect(writes).toHaveLength(1);
+    expect(writes[0].init?.method).toBe('PUT');
+    expect(JSON.parse(String(writes[0].init?.body))).toEqual({
+      app: '151',
+      records: [
+        { id: '3', record: { guest_name: { value: '' }, car_number: { value: '' } } },
+        { id: '8', record: { guest_name: { value: '' }, car_number: { value: '' } } },
+      ],
+    });
+  });
+
+  it('当たる予約がなければ書き込まない', async () => {
+    const calls = stubFetch((url) => (url.host === KINTONE_DOMAIN ? json({ records: [] }) : undefined));
+    await scheduled();
+    expect(calls).toHaveLength(1);
+  });
+
+  it('予約のアプリをまだ設定していなければ、kintone に問い合わせない', async () => {
+    const calls = stubFetch();
+    const { KINTONE_APP_ID_PARKING_RESERVATION: _omit, ...partial } = env;
+    await scheduled(partial as typeof env);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('kintone が書き込みを断ったら投げる（Worker のエラーに数えられる）', async () => {
+    stubFetch((url, init) => {
+      if (url.host !== KINTONE_DOMAIN) return undefined;
+      if (init?.method === 'PUT') return json({ code: 'GAIA_NO01' }, 403);
+      return json({ records: [{ $id: { value: '3' } }] });
+    });
+    await expect(scheduled()).rejects.toThrow();
   });
 });

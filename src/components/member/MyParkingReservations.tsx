@@ -126,7 +126,7 @@ export default function MyParkingReservations() {
       {!error && reservations === null && (
         <p className="text-sm text-gray-500">読み込み中...</p>
       )}
-      {reservations && reservations.length === 0 && (
+      {reservations?.length === 0 && (
         <p className="bg-gray-50 rounded-lg p-4 text-sm text-gray-600">
           この 1 年の予約はありません。
         </p>
