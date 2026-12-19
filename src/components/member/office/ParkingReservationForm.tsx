@@ -157,6 +157,9 @@ export default function ParkingReservationForm({
     }
   };
 
+  let saveLabel = editing ? '変更を保存する' : '予約する';
+  if (saving) saveLabel = '保存しています...';
+
   return (
     <section
       ref={sectionRef}
@@ -168,7 +171,7 @@ export default function ParkingReservationForm({
       </h3>
 
       <label className={labelClass}>
-        駐車場
+        <span>駐車場</span>
         <select
           className={inputClass}
           value={input.parking}
@@ -208,7 +211,7 @@ export default function ParkingReservationForm({
           />
         </label>
         <label className={`${labelClass} flex-1 min-w-48`}>
-          車のナンバー
+          <span>車のナンバー</span>
           <input
             className={inputClass}
             value={input.carNumber}
@@ -221,7 +224,7 @@ export default function ParkingReservationForm({
 
       <div className="flex flex-col gap-1">
         <label className={labelClass}>
-          料金（円）
+          <span>料金（円）</span>
           <input
             className={`${inputClass} w-40`}
             type="number"
@@ -258,7 +261,7 @@ export default function ParkingReservationForm({
       <PaymentFields input={input} update={update} />
 
       <label className={labelClass}>
-        備考
+        <span>備考</span>
         <textarea
           className={`${inputClass} min-h-20 py-2`}
           value={input.note}
@@ -285,11 +288,7 @@ export default function ParkingReservationForm({
           onClick={save}
           className="min-h-12 px-6 rounded-lg bg-blue-700 text-white text-lg font-bold hover:bg-blue-800 disabled:bg-gray-400"
         >
-          {saving
-            ? '保存しています...'
-            : editing
-              ? '変更を保存する'
-              : '予約する'}
+          {saveLabel}
         </button>
         <button
           type="button"
@@ -401,7 +400,7 @@ function ReserverFields({
               })
             }
           />
-          組合員（住戸から選ぶ）
+          <span>組合員（住戸から選ぶ）</span>
         </label>
         <label className="flex items-center gap-2 min-h-11">
           <input
@@ -416,13 +415,13 @@ function ReserverFields({
               })
             }
           />
-          外部の人（事務局長が代理）
+          <span>外部の人（事務局長が代理）</span>
         </label>
       </div>
 
       {input.proxy ? (
         <label className={labelClass}>
-          事務局長の kintone ログイン名
+          <span>事務局長の kintone ログイン名</span>
           <input
             className={inputClass}
             value={input.reserver}
@@ -437,7 +436,7 @@ function ReserverFields({
       ) : (
         <div className="flex flex-wrap items-end gap-4">
           <label className={labelClass}>
-            号棟
+            <span>号棟</span>
             <select
               className={inputClass}
               value={building}
@@ -455,7 +454,7 @@ function ReserverFields({
             </select>
           </label>
           <label className={labelClass}>
-            部屋
+            <span>部屋</span>
             <select
               className={inputClass}
               value={input.property}
@@ -541,7 +540,7 @@ function PaymentFields({
       ))}
       {input.payment === '受領済み' && (
         <label className={labelClass}>
-          受領日（空なら今日）
+          <span>受領日（空なら今日）</span>
           <input
             type="date"
             className={inputClass}

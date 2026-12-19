@@ -161,12 +161,9 @@ export default function OfficeParkingReservationSection() {
       <DayPicker date={date} today={master.date} onChange={setDate} />
 
       {message && (
-        <p
-          role="status"
-          className="bg-green-50 border border-green-300 text-green-900 rounded-lg p-4 text-lg"
-        >
+        <output className="block bg-green-50 border border-green-300 text-green-900 rounded-lg p-4 text-lg">
           {message}
-        </p>
+        </output>
       )}
 
       {target && (
@@ -237,11 +234,8 @@ function DayPicker({
   const buttonClass =
     'min-h-12 px-4 rounded-lg border-2 border-gray-300 bg-white text-lg font-medium hover:border-blue-700';
   return (
-    <div
-      className="flex flex-wrap items-center gap-3"
-      role="group"
-      aria-label="表示する日"
-    >
+    <fieldset className="flex flex-wrap items-center gap-3 m-0 p-0 border-0 min-w-0">
+      <legend className="sr-only">表示する日</legend>
       <button
         type="button"
         className={buttonClass}
@@ -272,6 +266,6 @@ function DayPicker({
           今日
         </button>
       )}
-    </div>
+    </fieldset>
   );
 }
