@@ -86,6 +86,29 @@ describe('UnitPicker（map の形）', () => {
   });
 });
 
+describe('UnitPicker（部屋の並び）', () => {
+  it('部屋は階ごとの行に、上の階から並べる', () => {
+    const rooms = ['101', '102', '201', '202', '301'].map((r) =>
+      unit(`05-${r}`, false)
+    );
+    render(<UnitPicker units={rooms} value="" onChange={vi.fn()} />);
+    const group = screen.getByRole('group', { name: '5号棟の部屋を選ぶ' });
+    const order = Array.from(group.querySelectorAll('span, button'))
+      .map((e) => e.textContent)
+      .filter(Boolean);
+    expect(order).toEqual([
+      '3階',
+      '301',
+      '2階',
+      '201',
+      '202',
+      '1階',
+      '101',
+      '102',
+    ]);
+  });
+});
+
 describe('UnitPicker（select の形）', () => {
   it('号棟を選ぶと部屋を選べるようになり、部屋を選ぶとその住戸を返す', () => {
     const onChange = vi.fn();
