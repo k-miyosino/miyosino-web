@@ -16,6 +16,7 @@ import {
 import ParkingReservationForm, {
   ReservationFormTarget,
 } from './ParkingReservationForm';
+import ParkingMonthCalendar from './ParkingMonthCalendar';
 import ParkingReservationGrid from './ParkingReservationGrid';
 import ParkingSectionMap from './ParkingSectionMap';
 import {
@@ -24,22 +25,26 @@ import {
   daySegments,
   defaultEnd,
   formatSpan,
+  monthCalendarDays,
   spacesInSection,
   todayJst,
 } from './officeReservations';
 
 /**
  * 来客用・臨時駐車場の予約（OFFICE.md 0-9-4）。事務局員が窓口で予約を受けるときに使う（窓口の運用は変えない）。
- * 団地の地図で区画を押す → その区画の駐車場 × 時間の表 → 空きを押して予約、帯を押して変更・取り消し・受領。
- * 区画を選ばなければ、予約できる駐車場をまとめて出す
+ * 団地の地図で区画を押す → 月のカレンダーで日を押す → その日の駐車場 × 時間の表 → 空きを押して予約、
+ * 帯を押して変更・取り消し・受領。区画を選ばなければ、予約できる駐車場をまとめて出す
  */
 export default function OfficeParkingReservationSection() {
   const [master, setMaster] = useState<ParkingSpaceList | null>(null);
   const [units, setUnits] = useState<OfficeUnit[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [date, setDate] = useState(todayJst());
+  // 最初は月のカレンダー。日を押すとその日の時間の表
+  const [view, setView] = useState<'month' | 'day'>('month');
+  const [month, setMonth] = useState(todayJst().slice(0, 7));
   const [section, setSection] = useState<string | null>(null);
-  // 読んだ日の予約（表示する日と違えば読み込み中）。保存・取り消しのあとは reload を増やして読み直す
+  // 読んだ期間の予約（表示する期間と違えば読み込み中）。保存・取り消しのあとは reload を増やして読み直す
   const [loaded, setLoaded] = useState<{
     key: string;
     reservations: ParkingReservation[] | null;
@@ -54,6 +59,7 @@ export default function OfficeParkingReservationSection() {
       .then(([spaces, unitList]) => {
         setMaster(spaces);
         setDate(spaces.date);
+        setMonth(spaces.date.slice(0, 7));
         setUnits(unitList.units);
       })
       .catch((e: unknown) =>
@@ -66,12 +72,16 @@ export default function OfficeParkingReservationSection() {
       );
   }, []);
 
-  const loadKey = `${date}#${reload}`;
+  // 月のカレンダーは並ぶ日（前後の月の端を含めて 28〜42 日）をまとめて読む
+  const calendarDays = monthCalendarDays(month);
+  const from = view === 'month' ? calendarDays[0] : date;
+  const to = view === 'month' ? calendarDays[calendarDays.length - 1] : date;
+  const loadKey = `${from}#${to}#${reload}`;
   useEffect(() => {
     if (!master) return;
     let cancelled = false;
-    const key = `${date}#${reload}`;
-    fetchParkingReservations(date, date)
+    const key = `${from}#${to}#${reload}`;
+    fetchParkingReservations(from, to)
       .then((data) => {
         if (!cancelled)
           setLoaded({ key, reservations: data.reservations, error: null });
@@ -90,7 +100,7 @@ export default function OfficeParkingReservationSection() {
     return () => {
       cancelled = true;
     };
-  }, [master, date, reload]);
+  }, [master, from, to, reload]);
   const current = loaded?.key === loadKey ? loaded : null;
   const reservations = current?.reservations ?? null;
   const loadError = current?.error ?? null;
@@ -120,22 +130,39 @@ export default function OfficeParkingReservationSection() {
     });
   };
 
+  const openDay = (day: string) => {
+    setDate(day);
+    setView('day');
+    setMessage(null);
+  };
+
+  const openMonth = () => {
+    setMonth(date.slice(0, 7));
+    setView('month');
+    setTarget(null);
+    setMessage(null);
+  };
+
   const done = (text: string) => {
     setTarget(null);
     setMessage(text);
     setReload((n) => n + 1);
   };
 
-  const cancelled = (reservations ?? []).filter(
-    (r) => r.status !== '予約中' && spaces.some((s) => s.code === r.parking)
-  );
+  const cancelled =
+    view === 'day'
+      ? (reservations ?? []).filter(
+          (r) =>
+            r.status !== '予約中' && spaces.some((s) => s.code === r.parking)
+        )
+      : [];
 
   return (
     <section className="flex flex-col gap-5 text-gray-900">
       <div className="flex flex-col gap-1">
         <h2 className="text-2xl font-bold">来客用・臨時駐車場の予約</h2>
         <p className="text-base text-gray-600">
-          地図の区画を押すと、その区画の駐車場だけを出します。表の空いているところを押すと予約、予約の帯を押すと変更・取り消し・受領です。
+          地図の区画を押すと、その区画の駐車場だけを出します。カレンダーで日を押すと、その日の時間の表を出します。表の空いているところを押すと予約、予約の帯を押すと変更・取り消し・受領です。
         </p>
       </div>
 
@@ -164,7 +191,11 @@ export default function OfficeParkingReservationSection() {
         {section && <span className="text-lg">区画 {section} を表示中</span>}
       </div>
 
-      <DayPicker date={date} today={master.date} onChange={setDate} />
+      <ViewSwitch view={view} onMonth={openMonth} onDay={() => openDay(date)} />
+
+      {view === 'day' && (
+        <DayPicker date={date} today={master.date} onChange={setDate} />
+      )}
 
       {message && (
         <output className="block bg-green-50 border border-green-300 text-green-900 rounded-lg p-4 text-lg">
@@ -192,10 +223,21 @@ export default function OfficeParkingReservationSection() {
           {loadError}
         </p>
       )}
-      {reservations === null && !loadError && (
+      {view === 'month' && (
+        <ParkingMonthCalendar
+          month={month}
+          today={master.date}
+          selected={date}
+          spaces={spaces}
+          reservations={reservations}
+          onChangeMonth={setMonth}
+          onPickDay={openDay}
+        />
+      )}
+      {view === 'day' && reservations === null && !loadError && (
         <p className="text-lg text-gray-600">予約を読み込み中...</p>
       )}
-      {reservations && (
+      {view === 'day' && reservations && (
         <ParkingReservationGrid
           date={date}
           spaces={spaces}
@@ -224,6 +266,45 @@ export default function OfficeParkingReservationSection() {
         </details>
       )}
     </section>
+  );
+}
+
+/** 月のカレンダーと日の表を切り替える */
+function ViewSwitch({
+  view,
+  onMonth,
+  onDay,
+}: Readonly<{
+  view: 'month' | 'day';
+  onMonth: () => void;
+  onDay: () => void;
+}>) {
+  const tabClass = (active: boolean) =>
+    `min-h-12 px-5 text-lg font-bold border-2 first:rounded-l-lg last:rounded-r-lg ${
+      active
+        ? 'bg-blue-700 border-blue-700 text-white'
+        : 'bg-white border-gray-300 hover:border-blue-700'
+    }`;
+  return (
+    <fieldset className="flex m-0 p-0 border-0 min-w-0">
+      <legend className="sr-only">表示</legend>
+      <button
+        type="button"
+        aria-pressed={view === 'month'}
+        className={tabClass(view === 'month')}
+        onClick={onMonth}
+      >
+        月のカレンダー
+      </button>
+      <button
+        type="button"
+        aria-pressed={view === 'day'}
+        className={tabClass(view === 'day')}
+        onClick={onDay}
+      >
+        日の表
+      </button>
+    </fieldset>
   );
 }
 
