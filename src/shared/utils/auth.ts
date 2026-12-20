@@ -28,6 +28,7 @@ export interface AuthStatus {
 interface DecodedJwtPayload {
   exp?: number;
   sub?: string;
+  name?: string;
   admin?: boolean;
   clerk?: boolean;
   koho?: boolean;
@@ -92,6 +93,17 @@ export function isKohoMember(): boolean {
   const token = getToken();
   if (!token || isTokenExpired(token)) return false;
   return decodeJwtPayload(token)?.koho === true;
+}
+
+/**
+ * ログイン中の人の表示名（JWT の name。画面の側だけで読む。署名は確かめない）。
+ * 組合運用ページの上のバーに出すだけに使う。期限切れ・トークンなしは null
+ */
+export function getTokenUserName(): string | null {
+  const token = getToken();
+  if (!token || isTokenExpired(token)) return null;
+  const name = decodeJwtPayload(token)?.name;
+  return typeof name === 'string' && name !== '' ? name : null;
 }
 
 /** ログインの状態が変わったときに window に送るイベントの名前（チャット欄が表示を切り替えるのに使う） */

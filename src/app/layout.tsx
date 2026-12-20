@@ -1,9 +1,7 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
-import { Header, Footer } from '@/components';
 import { GoogleAnalytics } from '@/components/analytics';
-import ChatWidgetGate from '@/components/member/ChatWidgetGate';
 import { SITE_CONFIG } from '@/shared/constants';
 
 const geistSans = Geist({
@@ -57,11 +55,8 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <GoogleAnalytics />
-        <Header />
-        <main className="min-h-screen">{children}</main>
-        <Footer />
-        {/* ログインしているときだけ、どのページでも右下にチャットを出す */}
-        <ChatWidgetGate />
+        {/* 外枠（ヘッダー・フッターなど）は、ホームページ側は (site)/layout.tsx、組合運用ページは (ops)/ops/layout.tsx */}
+        {children}
       </body>
     </html>
   );
