@@ -39,22 +39,27 @@ vi.mock('./KohoRequestSection', () => ({
 
 import KohoHome, { announceStatus } from './KohoHome';
 
+const kintoneApp = (key: string, name: string, appId: string) => ({
+  key,
+  name,
+  appId,
+  where: `${name}のページ`,
+  note: '',
+  listUrl: `https://example.cybozu.com/k/${appId}/`,
+  addUrl: `https://example.cybozu.com/k/${appId}/edit`,
+});
+
 const LINKS: KohoLinks = {
   me: { code: 'u1', name: '広報 花子' },
   kintone: [
-    {
-      key: 'announcements',
-      name: 'お知らせ',
-      appId: '53',
-      where: '組合員専用ページのお知らせ',
-      note: '',
-      listUrl: 'https://example.cybozu.com/k/53/',
-      addUrl: 'https://example.cybozu.com/k/53/edit',
-    },
+    kintoneApp('announcements', 'お知らせ', '53'),
+    kintoneApp('events', 'イベント', '49'),
+    kintoneApp('greenwellness', 'グリーンウェルネス', '51'),
+    kintoneApp('history', '団地の歴史', '60'),
   ],
   microcms: {
     url: 'https://example.microcms.io/',
-    items: [{ name: '団地の紹介', where: 'トップ' }],
+    items: [{ name: 'トップの写真', where: 'ホームのいちばん上の写真' }],
   },
 } as KohoLinks;
 
@@ -100,30 +105,66 @@ describe('広報ページのトップ', () => {
       screen.queryByRole('region', { name: 'ログイン中のアカウント' })
     ).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: '← メニューに戻る' }));
-    fireEvent.click(
-      await screen.findByRole('button', { name: /^kintone・microCMS を開く/ })
-    );
-    expect(screen.getByRole('link', { name: '新しく書く' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'microCMS を開く' })).toBeTruthy();
+    // 出したお知らせを直す・消すときは、kintone の一覧だけを開ける（新しく書くのはこの画面から）
+    expect(
+      screen
+        .getByRole('link', { name: 'kintone のお知らせの一覧を開く' })
+        .getAttribute('href')
+    ).toBe('https://example.cybozu.com/k/53/');
+    expect(screen.queryByRole('link', { name: '新しく書く' })).toBeNull();
   });
 
-  it('早見表はなく、kintone・microCMS で直せないものは「頼む」の画面へ案内する', async () => {
+  it('よく使うもの（イベントなど）は、トップから kintone を直接開ける。お知らせは kintone のボタンを出さない', async () => {
     render(<KohoHome />);
-    await screen.findByText('今月 3 / 20 件');
-    expect(screen.queryByRole('button', { name: /どこで直す/ })).toBeNull();
+    const frequent = (
+      await screen.findByRole('heading', {
+        name: '組合員に知らせる（よく使う）',
+      })
+    ).closest('section') as HTMLElement;
+    expect(
+      within(frequent).getByRole('heading', { name: 'イベント' })
+    ).toBeTruthy();
+    expect(
+      within(frequent)
+        .getByRole('link', { name: '新しく書く' })
+        .getAttribute('href')
+    ).toBe('https://example.cybozu.com/k/49/edit');
+    // お知らせ・あまり変えない資料・ホームページの中身は、トップに kintone のボタンを出さない
+    expect(
+      within(frequent).getAllByRole('link', { name: '新しく書く' })
+    ).toHaveLength(1);
+    expect(
+      screen.queryByRole('heading', { name: 'グリーンウェルネス' })
+    ).toBeNull();
+  });
 
+  it('ホームページの中身の画面に、microCMS・kintone（団地の歴史）・言葉で頼むをまとめる', async () => {
+    render(<KohoHome />);
     fireEvent.click(
-      screen.getByRole('button', { name: /^kintone・microCMS を開く/ })
+      await screen.findByRole('button', { name: /^ホームページの中身を直す/ })
     );
-    const notHere = screen.getByRole('region', { name: 'ここにないもの' });
-    expect(within(notHere).getByText(/各ページの文章/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'microCMS を開く' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '団地の歴史' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'イベント' })).toBeNull();
+    const pageText = screen.getByRole('region', { name: 'ページの文章' });
+    expect(within(pageText).getByText(/各ページの文章/)).toBeTruthy();
     fireEvent.click(
-      within(notHere).getByRole('button', {
+      within(pageText).getByRole('button', {
         name: /ページの文章を直してと頼む/,
       })
     );
     expect(screen.getByText('言葉で頼む（画面）')).toBeTruthy();
+  });
+
+  it('あまり変えない資料は、別の画面にまとめる', async () => {
+    render(<KohoHome />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^組合員専用ページの資料/ })
+    );
+    expect(
+      screen.getByRole('heading', { name: 'グリーンウェルネス' })
+    ).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: '団地の歴史' })).toBeNull();
   });
 
   it('広報委員でなければ、Worker に問い合わせずに断る', async () => {
