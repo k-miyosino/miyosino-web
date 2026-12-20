@@ -175,15 +175,17 @@ export default function OfficeHome() {
     <div className="flex flex-col gap-8 text-gray-900">
       <MemberIdentityCard name={me.name} role="事務員" />
 
-      <MenuGroup title="窓口で受ける">
+      <MenuGroup title="駐車場">
         <MenuCard
           title="来客用・臨時駐車場の予約"
           description="来客用駐車場と、年末年始・お盆の臨時駐車場（事務所用の A・B も）の予約を受けます。予約の変更・取り消し・料金の受け取りもここで"
           onClick={() => setView('reservations')}
         />
-      </MenuGroup>
-
-      <MenuGroup title="駐車場の設定">
+        <MenuCard
+          title="駐車場の契約を見る・直す"
+          description="契約中の駐車場の一覧を見ます（終わった契約も出せます）。住戸を押すと、その住戸の画面で契約の登録・終了・修正ができます"
+          onClick={() => setView('parking')}
+        />
         <MenuCard
           title="駐車場を来客用にする・契約に戻す"
           description="契約が空いた駐車場を、期間を決めて来客用にします。来客用を終えるときもここで（期間が終わると、次の日の朝に契約に戻ります）"
@@ -191,7 +193,12 @@ export default function OfficeHome() {
         />
       </MenuGroup>
 
-      <MenuGroup title="届を受け取ったら">
+      <MenuGroup title="住戸と組合員">
+        <MenuCard
+          title="住戸と組合員を見る・直す"
+          description="号棟・部屋を選んで、いまの組合員、所有の記録、管理費・修繕積立費、駐車場の契約を見ます。所有の期間の修正と、駐車場の契約の登録・終了・修正もここで"
+          onClick={() => setView('units')}
+        />
         <MenuCard
           title="名義変更を入力する"
           description="組合員名義変更届を受け取ったとき（お部屋を売った・譲った・相続した）。旧組合員の所有を終え、新しい組合員を登録します"
@@ -211,19 +218,6 @@ export default function OfficeHome() {
           description="所有している組合員がいないお部屋に、最初の所有者を登録します"
           onClick={() => openLedger('所有者の登録')}
           disabledReason={registerDisabledReason(vacantCount)}
-        />
-      </MenuGroup>
-
-      <MenuGroup title="台帳を調べる">
-        <MenuCard
-          title="住戸と組合員"
-          description="号棟・部屋を選んで、いまの組合員、所有の記録、管理費・修繕積立費、駐車場の契約を見ます"
-          onClick={() => setView('units')}
-        />
-        <MenuCard
-          title="駐車場の契約"
-          description="いま契約中の駐車場の一覧を見ます。終わった契約も出せます"
-          onClick={() => setView('parking')}
         />
       </MenuGroup>
 
