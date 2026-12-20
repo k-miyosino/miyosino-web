@@ -94,12 +94,13 @@ export default function ParkingSectionMap({
           const cx = x + width / 2;
           const cy = y + height / 2;
           const labelWidth = Math.max(26, section.section.length * 20 + 10);
+          const note = enabled ? '' : '（' + unavailableNote + '）';
           return (
             <g
               key={section.section}
               role="button"
               tabIndex={enabled ? 0 : -1}
-              aria-label={`区画 ${section.section}${enabled ? '' : `（${unavailableNote}）`}`}
+              aria-label={`区画 ${section.section}${note}`}
               aria-pressed={active}
               aria-disabled={!enabled}
               onClick={select}
