@@ -9,8 +9,8 @@
  *
  * 使い方（リポジトリのいちばん上のフォルダで）:
  *   npm run office:practice
- *   → ブラウザで http://localhost:3000/member/office/（事務員専用ページ）か
- *     http://localhost:3000/member/koho/（広報ページ）を開く
+ *   → ブラウザで http://localhost:3000/ops/office/（事務員のページ）か
+ *     http://localhost:3000/ops/koho/（広報委員のページ）を開く
  *   止めるときは Ctrl + C
  *
  * 本番のビルドやデプロイには使わない（このファイルは画面のコードから読み込まれない）
@@ -867,7 +867,7 @@ server.listen(MOCK_PORT, () => {
     stdio: 'inherit',
   });
   console.log(
-    `\n画面の起動を待って、ブラウザで http://localhost:${SITE_PORT}/member/office/（事務員専用ページ）か http://localhost:${SITE_PORT}/member/koho/（広報ページ）を開いてください。止めるときは Ctrl + C\n`
+    `\n画面の起動を待って、ブラウザで http://localhost:${SITE_PORT}/ops/office/（事務員のページ）か http://localhost:${SITE_PORT}/ops/koho/（広報委員のページ）を開いてください。止めるときは Ctrl + C\n`
   );
   const stop = () => {
     site.kill();

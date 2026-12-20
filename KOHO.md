@@ -3,7 +3,7 @@
 広報委員会が、ホームページで発信する情報をまとめて扱うためのページの設計です。
 **段階 1（広報委員の判定・広報ページ・リンク集）を作りました。** 段階 2・3 はまだです。
 
-- ページ: `/member/koho`（広報委員にだけ、組合員専用ページのトップにリンクを出す）
+- ページ: `/ops/koho/`（組合運用ページの広報委員のページ。以前は `/member/koho`。組合員専用ページのトップの「組合運用ページを開く」から入る。`OPS-PORTAL.md`）
 - 画面の作り（2026-12）: 事務員専用ページと同じく、トップに「ログイン中」のカード（名前と役割）と、やることのメニューのカードを並べ、押すとその画面だけを出す。「組合員に知らせる・頼む」（お知らせを出す・ページの文章を直してと頼む）、「自分で直す」（kintone・microCMS を開く）。早見表（ホームページの場所ごとに、どこで直すか）は、各リンクの説明と重なるのでなくし（2026-12）、kintone・microCMS で直せないもの（各ページの文章など）の案内だけを、リンクの画面のいちばん下に残した。カードの部品は `src/components/member/MemberMenu.tsx`（事務員専用ページと共通）
 - API: Cloudflare Worker `miyosino-koho`（`workers/api/koho.ts`）
 - しくみは事務員専用ページ（`OFFICE.md`）・運用ダッシュボード（`OPS.md`）と同じ（kintone のアプリのアクセス権で役割を判定し、JWT に印を入れる）
@@ -22,7 +22,7 @@
 ## 1. 全体像
 
 ```
-【広報委員】組合員専用ページ →「広報ページ」（/member/koho）
+【広報委員】組合員専用ページ →「組合運用ページを開く」→「広報委員」（/ops/koho/）
    │
    ├─ ① kintone の情報（お知らせ・回覧板・イベントなど）を登録・更新・削除する
    │     段階 1: kintone の各アプリの画面へのリンク集
@@ -113,7 +113,7 @@
 3. Worker の URL が `https://miyosino-koho.anorimura-miyosino.workers.dev` でなければ、GitHub Secrets と `deploy.yml` に `NEXT_PUBLIC_KOHO_API_URL` を足す
 4. 広報委員のアカウントでログインし直すと、組合員専用ページのトップに「広報ページ」のリンクが出る
 
-**手元で試す**: `npm run koho:practice` で、本物の Worker・kintone の代わりに架空のデータを返す練習用のサーバー（`scripts/office-practice.mjs`）につないで画面を開ける（`http://localhost:3000/member/koho/`）。ログインも練習用のサーバーが広報委員としてログインしたことにするので、kintone にはつながない。リンク先は練習用の仮のもの。止めるときは Ctrl + C
+**手元で試す**: `npm run koho:practice` で、本物の Worker・kintone の代わりに架空のデータを返す練習用のサーバー（`scripts/office-practice.mjs`）につないで画面を開ける（`http://localhost:3000/ops/koho/`）。ログインも練習用のサーバーが広報委員としてログインしたことにするので、kintone にはつながない。リンク先は練習用の仮のもの。止めるときは Ctrl + C
 
 ## 5. 段階 2: 言葉で頼むと PR ができる
 

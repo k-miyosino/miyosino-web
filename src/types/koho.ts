@@ -1,4 +1,4 @@
-/** 広報ページ（/member/koho）で koho Worker から受け取るデータ（workers/api/_koho-catalog.ts と合わせる） */
+/** 広報委員のページ（/ops/koho/）で koho Worker から受け取るデータ（workers/api/_koho-catalog.ts と合わせる） */
 
 export interface KohoKintoneApp {
   key: string;

@@ -2,8 +2,8 @@
 
 ホームページの運用で定期的に必要な作業と、サービスの状態を1ページで確かめるための、管理者だけのページです。
 
-- ページ: `/member/ops`（組合員専用ページのトップに、管理者にだけリンクが出ます）
-- これから: 組合運用ページ（`/ops/`、`OPS-PORTAL.md`）ができたら、IT委員のページ「ホームページの運用」（`/ops/it/`）に移します。`ops` という名前は組合運用ページ全体の URL にも使いますが、`miyosino-ops`・この文書は今までどおりこのページのものです
+- ページ: `/ops/it/`（組合運用ページの IT委員のページ「ホームページの運用」。以前は `/member/ops`。組合員専用ページのトップの「組合運用ページを開く」から入ります。`OPS-PORTAL.md`）
+- 名前について:`ops` という名前は組合運用ページ全体の URL にも使いますが、`miyosino-ops`・この文書は今までどおりこのページのものです
 - API: Cloudflare Worker `miyosino-ops`（`workers/api/ops.ts`）
 - 記録: D1 `miyosino-ops`（だれが・いつ対応したか。秘密情報の**値は保存しません**）
 
@@ -103,7 +103,7 @@ npx wrangler secret put KINTONE_OPS_ADMIN_APP_ID --config wrangler.auth.toml
 1. 上の変更を develop → staging → main とマージすると、Deploy Workers が `miyosino-auth` と `miyosino-ops` をデプロイする
 2. 管理者は一度ログアウトしてログインし直す（JWT に `admin` が入る）
 3. 組合員専用ページのトップに「運用ダッシュボード（管理者）」が出ることと、各区画が表示されることを確かめる
-4. 管理者でないアカウントで `/member/ops` を開き、「このページは管理者だけが見られます」と出ることを確かめる
+4. 管理者でないアカウントで `/ops/it/` を開き、中身が出ないことを確かめる
 
 ## 4. タスク・秘密情報・リンクを足す
 

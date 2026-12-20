@@ -1,4 +1,4 @@
-/** 運用ダッシュボード（/member/ops）で ops Worker から受け取るデータ（workers/api/ops.ts と合わせる） */
+/** ホームページの運用（/ops/it/）で ops Worker から受け取るデータ（workers/api/ops.ts と合わせる） */
 
 export type OpsCadence =
   | { type: 'monthly' }

@@ -81,10 +81,10 @@ jobs:
                - 依頼のうち直さなかったこと・直せなかったことと、その理由
 
             ## 直してよい範囲
-            - 公開ページの中身だけ: `src/app/`（`page.tsx`・features・community・facilities・surrounding・access・contact・privacy）、
+            - 公開ページの中身だけ: `src/app/(site)/`（`page.tsx`・features・community・facilities・surrounding・access・contact・privacy）、
               `src/components/`（home・features・community・facilities・surrounding・access・contact・layout・shared・ui）、
               `src/shared/constants/`、`public/`
-            - 組合員専用ページ（`src/app/member/`・`src/components/member/`）・認証・`workers/`・`.github/`・`.claude/`・設定ファイル・
+            - 組合員専用ページ・組合運用ページ（`src/app/(site)/member/`・`src/app/(ops)/`・`src/components/member/`・`src/components/ops/`）・認証・`workers/`・`.github/`・`.claude/`・設定ファイル・
               `package.json` は変えない。依頼がそこに及ぶときは直さず、`.koho-summary.md` にそう書く
             - お知らせ・イベントなど、microCMS や kintone から読み込んでいる中身はソースにない。見つからなければ直さず、
               「microCMS か kintone で直す中身の可能性があります」と `.koho-summary.md` に書く
