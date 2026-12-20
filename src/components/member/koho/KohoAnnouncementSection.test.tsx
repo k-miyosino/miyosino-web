@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
  * 広報ページの「お知らせを出す」（KohoAnnouncementSection・KohoNoticeList。LINE.md）:
- * 「LINE でも知らせる」の初めの状態、確認画面、送信、LINE だけ送る。
+ * 「LINE でも知らせる」の初めの状態、確認画面、送信、LINE だけ送る、LINE を隠したとき。
+ * LINE の機能はフラグ（shared/constants/features.ts）で隠しているので、LINE を出したときの確かめは lineEnabled を渡して動かす。
  * koho Worker への通信は差し替える（LINE には届かない）
  */
 
@@ -113,8 +114,8 @@ const checkbox = () =>
     name: 'LINE でも知らせる',
   }) as HTMLInputElement;
 
-async function fillForm(importance = '必須') {
-  render(<KohoAnnouncementSection />);
+async function fillForm(importance = '必須', lineEnabled = true) {
+  render(<KohoAnnouncementSection lineEnabled={lineEnabled} />);
   await screen.findByLabelText('タイトル');
   fireEvent.change(screen.getByLabelText('タイトル'), {
     target: { value: '断水のお知らせ' },
@@ -391,7 +392,7 @@ describe('確認と送信', () => {
   });
 
   it('入力が足りなければ、確認へ進まない（Worker に問い合わせない）', async () => {
-    render(<KohoAnnouncementSection />);
+    render(<KohoAnnouncementSection lineEnabled />);
     fireEvent.click(await screen.findByRole('button', { name: '確認へ →' }));
     expect(screen.getByRole('alert').textContent).toContain(
       'タイトルを書いてください'
@@ -415,7 +416,7 @@ describe('確認と送信', () => {
 describe('一覧から LINE で送る', () => {
   it('送っていないものは、確かめてから LINE で送れる', async () => {
     listMock.mockResolvedValue([notice({ id: 7 })]);
-    render(<KohoAnnouncementSection />);
+    render(<KohoAnnouncementSection lineEnabled />);
     fireEvent.click(
       await screen.findByRole('button', { name: 'LINE で知らせる' })
     );
@@ -430,5 +431,48 @@ describe('一覧から LINE で送る', () => {
     expect(
       await screen.findByText(/お知らせを出すしくみは、まだ準備中です/)
     ).toBeTruthy();
+  });
+});
+
+describe('LINE を隠しているとき（フラグの既定）', () => {
+  it('既定では、LINE のチェック・注意書き・画像のチェックを出さない', async () => {
+    render(<KohoAnnouncementSection />);
+    await screen.findByLabelText('タイトル');
+    expect(
+      screen.queryByRole('checkbox', { name: 'LINE でも知らせる' })
+    ).toBeNull();
+    expect(screen.queryByText(/LINE/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^添付/), {
+      target: { files: [new File(['x'], 'チラシ.jpg')] },
+    });
+    expect(screen.getByText(/チラシ\.jpg/)).toBeTruthy();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('重要度が「必須」でも LINE では送らず、kintone に出すことはできる', async () => {
+    await fillForm('必須', false);
+    fireEvent.click(screen.getByRole('button', { name: '確認へ →' }));
+    await screen.findByText('この内容で出します（確認）');
+    expect(screen.queryByText(/LINE/)).toBeNull();
+    expect(previewMock.mock.calls[0][0]).toMatchObject({ notifyLine: false });
+    createMock.mockResolvedValue({
+      recordId: '101',
+      notice: notice({ status: 'skipped' }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: '出す' }));
+    expect(await screen.findByText(/kintone に登録しました/)).toBeTruthy();
+    expect(createMock.mock.calls[0][0]).toMatchObject({ notifyLine: false });
+    expect(createMock.mock.calls[0][2]).toEqual([]);
+    expect(testSendMock).not.toHaveBeenCalled();
+  });
+
+  it('一覧には、LINE の状態と「LINE で知らせる」ボタンを出さない', async () => {
+    listMock.mockResolvedValue([
+      notice({ id: 7, title: '断水のお知らせ', status: 'failed', error: 'x' }),
+    ]);
+    render(<KohoAnnouncementSection />);
+    expect(await screen.findByText(/断水のお知らせ/)).toBeTruthy();
+    expect(screen.queryByText(/LINE/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /LINE/ })).toBeNull();
   });
 });

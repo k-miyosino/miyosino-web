@@ -139,10 +139,21 @@ describe('広報ページのトップ', () => {
   });
 
   it('お知らせのカードには、LINE で送れていないものの数だけを出す', () => {
-    expect(announceStatus(null)).toBeNull();
-    expect(announceStatus([notice('sent'), notice('skipped')])).toBeNull();
+    expect(announceStatus(null, true)).toBeNull();
     expect(
-      announceStatus([notice('failed'), notice('sending'), notice('sent')])
+      announceStatus([notice('sent'), notice('skipped')], true)
+    ).toBeNull();
+    expect(
+      announceStatus(
+        [notice('failed'), notice('sending'), notice('sent')],
+        true
+      )
     ).toBe('LINE で送れていないものが 2 件');
+  });
+
+  it('LINE を隠しているときは、送れていないものがあってもカードに出さない', () => {
+    expect(
+      announceStatus([notice('failed'), notice('sending')], false)
+    ).toBeNull();
   });
 });

@@ -105,121 +105,20 @@ export default function ApplicationsContent() {
           )}
         </div>
 
-        <div className="bg-white rounded-lg shadow-md p-6 opacity-60">
-          <h2 className="text-xl font-bold text-gray-500 mb-4">
-            届出・申請書提出
+        <div className="bg-white rounded-lg shadow-md p-6">
+          <h2 className="text-xl font-bold text-gray-900 mb-4">
+            届出・申請書の提出について
           </h2>
           <div className="space-y-4">
-            {/* 準備中メッセージ */}
-            <div className="bg-yellow-50 border-2 border-yellow-200 rounded-lg p-4 mb-4">
+            <div className="bg-yellow-50 border-2 border-yellow-200 rounded-lg p-4">
               <p className="font-bold text-yellow-800 mb-2 text-sm">
-                ⚠️ 準備中
+                このページからは提出できません
               </p>
               <p className="text-yellow-700 text-sm">
-                届出・申請書提出機能は現在準備中です。
+                届出・申請書は、紙で受け付けています。
                 <br />
-                管理組合事務所にてご提出ください。
+                左の一覧から申請書をダウンロードし、印刷・ご記入の上、管理組合事務所の窓口までお持ちください。
               </p>
-            </div>
-
-            {/* 修繕 */}
-            <div>
-              <h3 className="text-sm font-semibold text-gray-400 mb-2">修繕</h3>
-              <div className="space-y-2">
-                <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-400">模様替え申請</span>
-                    <button
-                      disabled
-                      className="bg-gray-400 text-white px-3 py-1 rounded-lg cursor-not-allowed text-sm"
-                    >
-                      申請する
-                    </button>
-                  </div>
-                </div>
-                <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-400">不具合箇所届出</span>
-                    <button
-                      disabled
-                      className="bg-gray-400 text-white px-3 py-1 rounded-lg cursor-not-allowed text-sm"
-                    >
-                      届出する
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* ペット */}
-            <div>
-              <h3 className="text-sm font-semibold text-gray-400 mb-2">
-                ペット
-              </h3>
-              <div className="space-y-2">
-                <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-400">ペット飼育届出</span>
-                    <button
-                      disabled
-                      className="bg-gray-400 text-white px-3 py-1 rounded-lg cursor-not-allowed text-sm"
-                    >
-                      届出する
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* 共用施設 */}
-            <div>
-              <h3 className="text-sm font-semibold text-gray-400 mb-2">
-                共用施設
-              </h3>
-              <div className="space-y-2">
-                <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-400">駐車場利用申請</span>
-                    <button
-                      disabled
-                      className="bg-gray-400 text-white px-3 py-1 rounded-lg cursor-not-allowed text-sm"
-                    >
-                      申請する
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* IT */}
-            <div>
-              <h3 className="text-sm font-semibold text-gray-400 mb-2">IT</h3>
-              <div className="space-y-2">
-                <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-400">
-                      Kintoneパスワード初期化申請
-                    </span>
-                    <button
-                      disabled
-                      className="bg-gray-400 text-white px-3 py-1 rounded-lg cursor-not-allowed text-sm"
-                    >
-                      申請する
-                    </button>
-                  </div>
-                </div>
-                <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-400">連絡先登録・変更申請</span>
-                    <button
-                      disabled
-                      className="bg-gray-400 text-white px-3 py-1 rounded-lg cursor-not-allowed text-sm"
-                    >
-                      申請する
-                    </button>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
