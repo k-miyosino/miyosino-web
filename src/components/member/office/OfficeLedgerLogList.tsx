@@ -5,6 +5,7 @@ import {
   OfficeInputError,
   cancelOfficeLedgerLog,
   fetchOfficeLedgerLogs,
+  officeLoadErrorMessage,
 } from '@/repositories/office/officeRepository';
 import { OfficeLedgerLog } from '@/types/office';
 import { formatJapaneseDate } from './officeLedger';
@@ -39,9 +40,12 @@ export default function OfficeLedgerLogList() {
   const load = useCallback(() => {
     fetchOfficeLedgerLogs()
       .then(setLogs)
-      .catch(() =>
+      .catch((e: unknown) =>
         setError(
-          '今日の更新を読み込めませんでした。時間をおいて、もう一度開いてください。'
+          officeLoadErrorMessage(
+            e,
+            '今日の更新を読み込めませんでした。時間をおいて、もう一度開いてください。'
+          )
         )
       );
   }, []);
