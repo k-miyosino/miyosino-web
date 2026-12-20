@@ -81,7 +81,7 @@ const sitemapData: SitemapSection[] = [
       {
         title: '各種申請',
         href: '/member/applications',
-        description: '各種申請書の提出やダウンロード（要ログイン）',
+        description: '各種申請書のダウンロード（要ログイン）',
       },
       {
         title: 'イベント予定',
