@@ -1,4 +1,5 @@
 import { featuresSections } from './data';
+import { PetIllustration } from './PetIllustration';
 
 const overviewData = {
   location: {
@@ -71,9 +72,44 @@ export function OverviewSection() {
     >
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
         {/* 団地の紹介 */}
-        <p className="mb-12 text-lg leading-8 text-gray-700">
-          かわつる三芳野団地は、埼玉県川越市の西部にある総戸数548戸の団地です。昭和57年（1982年）に入居が始まり、約7万㎡の広い敷地に中層棟とテラスハウスが並びます。鶴ヶ島駅からバスで約7分、圏央鶴ヶ島ICから車で約5分です。テニスコートや児童公園があり、規約を守り届け出をすれば、ペットと一緒に暮らせます。住戸の所有者でつくる管理組合が、共用部分の管理や修繕、住民の交流を支えています。
-        </p>
+        <div className="mb-12 overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-gray-200">
+          <div className="h-2 bg-gradient-to-r from-green-700 via-green-500 to-amber-300" />
+          <div className="grid items-center gap-8 p-8 sm:p-10 lg:grid-cols-[1fr_20rem]">
+            <div>
+              <p className="text-sm font-semibold tracking-widest text-green-700">
+                団地のご紹介
+              </p>
+              <h2 className="mt-2 text-2xl font-bold text-gray-900 sm:text-3xl">
+                かわつる三芳野団地へようこそ
+              </h2>
+              <p className="mt-6 text-lg leading-8 text-gray-800">
+                かわつる三芳野団地は、埼玉県川越市の西部にある
+                <strong className="whitespace-nowrap font-bold text-green-700">
+                  総戸数548戸
+                </strong>
+                の団地です。
+              </p>
+              <p className="mt-4 text-base leading-8 text-gray-600">
+                昭和57年（1982年）に入居が始まり、約7万㎡の広い敷地に中層棟とテラスハウスが並びます。鶴ヶ島駅からバスで約7分、圏央鶴ヶ島ICから車で約5分です。
+              </p>
+              <div className="mt-6 flex items-start gap-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
+                <span className="text-2xl leading-none" aria-hidden="true">
+                  🐾
+                </span>
+                <p className="text-base leading-7 text-gray-800">
+                  テニスコートや児童公園があり、規約を守り届け出をすれば、
+                  <strong className="font-bold text-amber-800">
+                    ペットと一緒に暮らせます。
+                  </strong>
+                </p>
+              </div>
+              <p className="mt-6 text-base leading-8 text-gray-600">
+                住戸の所有者でつくる管理組合が、共用部分の管理や修繕、住民の交流を支えています。
+              </p>
+            </div>
+            <PetIllustration className="mx-auto w-full max-w-xs" />
+          </div>
+        </div>
 
         <div className="mb-12">
           <div className="bg-green-50 border-l-4 border-green-700 rounded-lg p-6 shadow-sm">
