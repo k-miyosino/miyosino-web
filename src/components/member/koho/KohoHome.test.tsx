@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 広報ページのトップ（KohoHome）: 「ログイン中」のカード、メニューのカード（状態の表示）、
+ * 広報ページのトップ（KohoHome）: メニューのカード（状態の表示）、
  * カードを押すとその画面だけが出て、「メニューに戻る」で戻ること。koho Worker への通信は差し替える
  */
 
@@ -75,15 +75,12 @@ afterEach(() => {
 });
 
 describe('広報ページのトップ', () => {
-  it('「ログイン中」のカードに、名前と役割を項目名つきで出す', async () => {
+  it('「ログイン中」のカードは出さない（組合運用ページの上のバーに名前を出すため）', async () => {
     render(<KohoHome />);
-    const card = await screen.findByRole('region', {
-      name: 'ログイン中のアカウント',
-    });
-    expect(within(card).getByText('ログイン中')).toBeTruthy();
-    expect(within(card).getByText('広報 花子 さん')).toBeTruthy();
-    expect(within(card).getByText('役割')).toBeTruthy();
-    expect(within(card).getByText('広報委員')).toBeTruthy();
+    await screen.findByText('今月 3 / 20 件');
+    expect(
+      screen.queryByRole('region', { name: 'ログイン中のアカウント' })
+    ).toBeNull();
   });
 
   it('メニューのカードに、今月の依頼の数を出す。機能の中身はトップには出さない', async () => {

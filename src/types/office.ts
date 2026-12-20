@@ -1,4 +1,4 @@
-/** 事務員専用ページ（/member/office）で office Worker から受け取るデータ（workers/api/office.ts・_office.ts と合わせる） */
+/** 事務員のページ（/ops/office/）で office Worker から受け取るデータ（workers/api/office.ts・_office.ts と合わせる） */
 
 export interface OfficeMe {
   code: string;

@@ -8,6 +8,7 @@ import {
   AUTH_CHANGE_EVENT,
   getRefreshToken,
   getToken,
+  getTokenUserName,
   handleAuthCallback,
   hasValidToken,
   isKohoMember,
@@ -165,5 +166,26 @@ describe('isKohoMember（広報ページの表示の切り替え）', () => {
       fakeJwt({ koho: true, exp: now() - 60 })
     );
     expect(isKohoMember()).toBe(false);
+  });
+});
+
+describe('getTokenUserName（組合運用ページの上のバーに出す名前）', () => {
+  it('JWT の name を返す（日本語の名前も読める）', () => {
+    localStorage.setItem(
+      'auth_token',
+      fakeJwt({ name: '[2026協力] (03-104)三芳 太郎', exp: now() + 3600 })
+    );
+    expect(getTokenUserName()).toBe('[2026協力] (03-104)三芳 太郎');
+  });
+
+  it('期限切れ・トークンなし・name なしなら null', () => {
+    expect(getTokenUserName()).toBeNull();
+    localStorage.setItem(
+      'auth_token',
+      fakeJwt({ name: '三芳 太郎', exp: now() - 60 })
+    );
+    expect(getTokenUserName()).toBeNull();
+    localStorage.setItem('auth_token', fakeJwt({ exp: now() + 3600 }));
+    expect(getTokenUserName()).toBeNull();
   });
 });

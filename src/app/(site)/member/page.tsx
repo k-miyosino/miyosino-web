@@ -1,17 +1,14 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
-import Link from 'next/link';
 import {
   checkAuthStatus,
-  isKohoMember,
-  isOfficeClerk,
-  isOpsAdmin,
   redirectToLogin,
   logout,
   handleAuthCallback,
 } from '@/shared/utils/auth';
 import { AnnouncementsSection, MemberNavigation } from '@/components/member';
+import { currentOpsRoles } from '@/components/ops/opsRoles';
 
 // Note: metadata export is not supported in client components
 // Move metadata to layout.tsx if needed
@@ -19,12 +16,8 @@ import { AnnouncementsSection, MemberNavigation } from '@/components/member';
 export default function MemberPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  // 運用ダッシュボードへのリンクを出すか（表示だけ。見せるかどうかは ops Worker が確かめる）
-  const [showOpsLink, setShowOpsLink] = useState(false);
-  // 事務員専用ページへのリンクを出すか（表示だけ。データを返すかどうかは office Worker が確かめる）
-  const [showOfficeLink, setShowOfficeLink] = useState(false);
-  // 広報ページへのリンクを出すか（表示だけ。データを返すかどうかは koho Worker が確かめる）
-  const [showKohoLink, setShowKohoLink] = useState(false);
+  // 組合運用ページへの入口に出す、持っている役割の名前（表示だけ。データを返すかどうかは各 Worker が確かめる）
+  const [opsRoleLabels, setOpsRoleLabels] = useState<string[]>([]);
   const hasCheckedAuth = useRef(false);
 
   useEffect(() => {
@@ -59,9 +52,7 @@ export default function MemberPage() {
       }
 
       console.log('[Member Page] Authenticated, showing page');
-      setShowOpsLink(isOpsAdmin());
-      setShowOfficeLink(isOfficeClerk());
-      setShowKohoLink(isKohoMember());
+      setOpsRoleLabels(currentOpsRoles().map((role) => role.label));
       setIsLoading(false);
     }
 
@@ -144,34 +135,22 @@ export default function MemberPage() {
 
       {/* メインコンテンツ */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        {showOfficeLink && (
-          <Link
-            href="/member/office"
-            className="flex items-center justify-between bg-blue-800 hover:bg-blue-900 text-white rounded-lg px-6 py-5 mb-4 text-lg transition-colors"
-          >
-            <span className="font-bold">事務員専用ページ（台帳の更新）</span>
-            <span aria-hidden="true">→</span>
-          </Link>
-        )}
-        {showKohoLink && (
-          <Link
-            href="/member/koho"
-            className="flex items-center justify-between bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg px-6 py-5 mb-4 text-lg transition-colors"
-          >
-            <span className="font-bold">
-              広報ページ（お知らせを出す・ホームページを直す）
-            </span>
-            <span aria-hidden="true">→</span>
-          </Link>
-        )}
-        {showOpsLink && (
-          <Link
-            href="/member/ops"
+        {opsRoleLabels.length > 0 && (
+          // 役員・委員・事務員の仕事は、ホームページとは別の画面（組合運用ページ）で、新しいウィンドウに開く（OPS-PORTAL.md 3-4）
+          <a
+            href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/ops/`}
+            target="_blank"
+            rel="noopener"
             className="flex items-center justify-between bg-slate-800 hover:bg-slate-900 text-white rounded-lg px-6 py-5 mb-8 text-lg transition-colors"
           >
-            <span className="font-bold">運用ダッシュボード（管理者）</span>
-            <span aria-hidden="true">→</span>
-          </Link>
+            <span>
+              <span className="font-bold block">組合運用ページを開く</span>
+              <span className="text-sm text-slate-300">
+                {opsRoleLabels.join('・')}の仕事は、新しいウィンドウで開きます
+              </span>
+            </span>
+            <span aria-hidden="true">↗</span>
+          </a>
         )}
 
         {/* ご利用上の注意 */}

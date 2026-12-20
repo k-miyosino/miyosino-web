@@ -17,6 +17,19 @@ export function memberPageMetadata(path: string, name?: string): Metadata {
   };
 }
 
+/**
+ * 組合運用ページ（/ops/）の各ページのタイトル（例:「事務員 | 組合運用ページ | かわつる三芳野団地」）。
+ * name を省くと、組合運用ページのトップ（運用ダッシュボード）のタイトルになる。
+ * ページごとにタイトルを分けるのは、アクセス解析でページを見分けるため。robots.txt で除外しているので説明文は付けない
+ */
+export function opsPortalMetadata(name?: string): Metadata {
+  return {
+    title: name
+      ? `${name} | 組合運用ページ | ${SITE_CONFIG.name}`
+      : `組合運用ページ | ${SITE_CONFIG.name}`,
+  };
+}
+
 interface PageMetadataInput {
   /** ページのパス（ホームは「/」、ほかは末尾に「/」を付ける。例: '/access/'） */
   path: string;

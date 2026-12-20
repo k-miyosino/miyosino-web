@@ -176,15 +176,15 @@ npx wrangler secret put JWT_SECRET --config wrangler.applications.toml
 
 **運用ダッシュボード用Worker（miyosino-ops）:**
 
-管理者だけが見られる運用ダッシュボード（`/member/ops`）の API です。D1 の作成・kintone の設定を含む手順は [OPS.md](./OPS.md) を参照してください。
+管理者だけが見られるIT委員のページ「ホームページの運用」（`/ops/it/`）の API です。D1 の作成・kintone の設定を含む手順は [OPS.md](./OPS.md) を参照してください。
 
 **事務員専用ページ用Worker（miyosino-office）:**
 
-事務員だけが使う事務員専用ページ（`/member/office`）の API です。kintone の設定とシークレットの手順は [OFFICE.md](./OFFICE.md) の 0-6 と 3 章を参照してください。
+事務員だけが使う事務員のページ（`/ops/office/`）の API です。kintone の設定とシークレットの手順は [OFFICE.md](./OFFICE.md) の 0-6 と 3 章を参照してください。
 
 **広報ページ用Worker（miyosino-koho）:**
 
-広報委員だけが使う広報ページ（`/member/koho`）の API です。シークレットの手順は [KOHO.md](./KOHO.md) の 4-3 を参照してください。
+広報委員だけが使う広報委員のページ（`/ops/koho/`）の API です。シークレットの手順は [KOHO.md](./KOHO.md) の 4-3 を参照してください。
 
 4. Workerをデプロイ:
 

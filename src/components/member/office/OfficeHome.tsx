@@ -18,7 +18,7 @@ import OfficeParkingSection from './OfficeParkingSection';
 import ParkingUsageSwitch from './ParkingUsageSwitch';
 import OfficeUnitDetailView from './OfficeUnitDetailView';
 import OfficeUnitsSection from './OfficeUnitsSection';
-import { MemberIdentityCard, MenuCard, MenuGroup } from '../MemberMenu';
+import { MenuCard, MenuGroup } from '../MemberMenu';
 
 type View =
   | 'home'
@@ -173,8 +173,6 @@ export default function OfficeHome() {
 
   return (
     <div className="flex flex-col gap-8 text-gray-900">
-      <MemberIdentityCard name={me.name} role="事務員" />
-
       <MenuGroup title="住戸">
         <MenuCard
           title="住戸と組合員を見る・直す"

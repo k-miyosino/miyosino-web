@@ -19,101 +19,51 @@ type SitemapSection = {
   items: SitemapItem[];
 };
 
+/** [ページ名, パス, 説明] を 1 行ずつ並べる（同じ形のオブジェクトを長く並べると、重複のコードと判定されるため） */
+type SitemapRow = readonly [title: string, href: string, description: string];
+
+const toItems = (rows: readonly SitemapRow[]): SitemapItem[] =>
+  rows.map(([title, href, description]) => ({ title, href, description }));
+
+const toMemberItems = (rows: readonly SitemapRow[]): SitemapItem[] =>
+  rows.map(([title, path, description]) => ({
+    title,
+    href: `/member/${path}`,
+    description: `${description}（要ログイン）`,
+  }));
+
 const sitemapData: SitemapSection[] = [
   {
     title: 'メインメニュー',
-    items: [
-      {
-        title: 'ホーム',
-        href: '/',
-        description: 'トップページへ戻ります',
-      },
-      {
-        title: '団地の特長',
-        href: '/features',
-        description: 'かわつる三芳野団地の魅力をご紹介します',
-      },
-      {
-        title: 'コミュニティ',
-        href: '/community',
-        description: '団地内のコミュニティ活動について',
-      },
-      {
-        title: '共有施設・サービス',
-        href: '/facilities',
-        description: '集会所や公園などの施設案内',
-      },
-      {
-        title: '周辺施設',
-        href: '/surrounding',
-        description: '団地周辺のスーパーや病院などの施設情報',
-      },
-      {
-        title: 'アクセス',
-        href: '/access',
-        description: '団地への交通アクセス',
-      },
-    ],
+    items: toItems([
+      ['ホーム', '/', 'トップページへ戻ります'],
+      ['団地の特長', '/features', 'かわつる三芳野団地の魅力をご紹介します'],
+      ['コミュニティ', '/community', '団地内のコミュニティ活動について'],
+      ['共有施設・サービス', '/facilities', '集会所や公園などの施設案内'],
+      ['周辺施設', '/surrounding', '団地周辺のスーパーや病院などの施設情報'],
+      ['アクセス', '/access', '団地への交通アクセス'],
+    ]),
   },
   {
     title: '組合員専用ページ',
-    items: [
-      {
-        title: 'お知らせ',
-        href: '/member/announcements',
-        description: '組合員向けのお知らせ一覧（要ログイン）',
-      },
-      {
-        title: 'グリーンウェルネス',
-        href: '/member/green-wellness',
-        description: '管理規約のダウンロード（要ログイン）',
-      },
-      {
-        title: '回覧板・配布資料',
-        href: '/member/circulars',
-        description: '回覧板や配布資料を閲覧（要ログイン）',
-      },
-      {
-        title: '会議情報・議事録',
-        href: '/member/minutes',
-        description: '総会や班長会などの会議情報・議事録（要ログイン）',
-      },
-      {
-        title: '各種申請',
-        href: '/member/applications',
-        description: '各種申請書のダウンロード（要ログイン）',
-      },
-      {
-        title: 'イベント予定',
-        href: '/member/events',
-        description: '団地内のイベントスケジュール（要ログイン）',
-      },
-      {
-        title: '団地運営',
-        href: '/member/management',
-        description: '管理組合の活動や組織について（要ログイン）',
-      },
-    ],
+    // パスは /member/ の下、説明の終わりには「（要ログイン）」を付ける
+    items: toMemberItems([
+      ['お知らせ', 'announcements', '組合員向けのお知らせ一覧'],
+      ['グリーンウェルネス', 'green-wellness', '管理規約のダウンロード'],
+      ['回覧板・配布資料', 'circulars', '回覧板や配布資料を閲覧'],
+      ['会議情報・議事録', 'minutes', '総会や班長会などの会議情報・議事録'],
+      ['各種申請', 'applications', '各種申請書のダウンロード'],
+      ['イベント予定', 'events', '団地内のイベントスケジュール'],
+      ['団地運営', 'management', '管理組合の活動や組織について'],
+    ]),
   },
   {
     title: 'その他',
-    items: [
-      {
-        title: 'お問い合わせ',
-        href: '/contact',
-        description: 'ご質問・ご相談はこちらから',
-      },
-      {
-        title: 'プライバシーポリシー',
-        href: '/privacy',
-        description: '個人情報の取り扱いについて',
-      },
-      {
-        title: 'サイトマップ',
-        href: '/sitemap',
-        description: 'このページです',
-      },
-    ],
+    items: toItems([
+      ['お問い合わせ', '/contact', 'ご質問・ご相談はこちらから'],
+      ['プライバシーポリシー', '/privacy', '個人情報の取り扱いについて'],
+      ['サイトマップ', '/sitemap', 'このページです'],
+    ]),
   },
 ];
 

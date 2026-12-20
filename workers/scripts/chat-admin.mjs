@@ -10,7 +10,7 @@
 //   npm run chat:ratings -- --days 7         集計する日数を変える
 // どれも --local を付けると、ローカルの D1（wrangler dev 用）に対して実行する。
 //
-// 保存期間を変えたら、プライバシーポリシー（src/app/privacy/page.tsx）の日数も直すこと。
+// 保存期間を変えたら、プライバシーポリシー（src/app/(site)/privacy/page.tsx）の日数も直すこと。
 // Windows でも動くよう Node で書き、wrangler はシェルを通さずに起動する。
 
 import { spawnSync } from 'node:child_process';
@@ -178,7 +178,7 @@ switch (command) {
     const days = toCount(options.rest[0], '日数', 1, 3650);
     setSetting('log_retention_days', String(days), options);
     console.log(`✅ 質問ログと評価を ${days} 日間残すようにしました`);
-    console.log('   プライバシーポリシー（src/app/privacy/page.tsx）の日数も直してください');
+    console.log('   プライバシーポリシー（src/app/(site)/privacy/page.tsx）の日数も直してください');
     break;
   }
   case 'rating':
