@@ -15,6 +15,7 @@ import {
   KohoAnnouncementPreview,
   KohoNotice,
 } from '@/types/koho';
+import { LINE_NOTICE_ENABLED } from '@/shared/constants/features';
 import KohoNoticeList from './KohoNoticeList';
 import {
   LineImage,
@@ -93,9 +94,15 @@ const SECONDARY = `${BUTTON} border-2 border-gray-500 bg-white`;
 /**
  * 「お知らせを出す」（LINE.md）。
  * kintone のお知らせ（53）に「公開」で登録し（組合員には kintone の通知が届く）、
- * 「LINE でも知らせる」なら LINE公式アカウントの友だちにタイトルとリンクを送る
+ * 「LINE でも知らせる」なら LINE公式アカウントの友だちにタイトルとリンクを送る。
+ * lineEnabled が false なら、LINE に関わる表示をすべて隠し、kintone に出すだけにする（LINE.md 11 章）
  */
-export default function KohoAnnouncementSection() {
+export default function KohoAnnouncementSection({
+  lineEnabled = LINE_NOTICE_ENABLED,
+}: {
+  /** LINE で知らせる機能を出すか。既定は shared/constants/features.ts のフラグ（テストで切り替える） */
+  lineEnabled?: boolean;
+} = {}) {
   const [notices, setNotices] = useState<KohoNotice[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -138,11 +145,12 @@ export default function KohoAnnouncementSection() {
     title: title.trim(),
     body: body.trim(),
     importance,
-    notifyLine,
+    // LINE を隠しているときは、何があっても LINE では送らない
+    notifyLine: lineEnabled && notifyLine,
   };
 
   // 「LINE でも知らせる」を外したら、画像も載せない
-  const chosenImages = notifyLine
+  const chosenImages = input.notifyLine
     ? files.filter((f) => lineImageNames.includes(f.name))
     : [];
 
@@ -168,7 +176,7 @@ export default function KohoAnnouncementSection() {
 
   const changeImportance = (value: string) => {
     setImportance(value);
-    if (!notifyTouched) setNotifyLine(defaultNotifyLine(value));
+    if (lineEnabled && !notifyTouched) setNotifyLine(defaultNotifyLine(value));
   };
 
   const toConfirm = async () => {
@@ -215,7 +223,7 @@ export default function KohoAnnouncementSection() {
       const result = await createAnnouncement(
         input,
         files,
-        notifyLine ? lineImages : []
+        input.notifyLine ? lineImages : []
       );
       const line = result.notice;
       let message =
@@ -290,7 +298,7 @@ export default function KohoAnnouncementSection() {
     notice = <p className="text-lg text-gray-600">読み込み中...</p>;
   }
 
-  const problem = preview && notifyLine ? lineProblem(preview) : null;
+  const problem = preview && input.notifyLine ? lineProblem(preview) : null;
 
   return (
     <section
@@ -303,8 +311,9 @@ export default function KohoAnnouncementSection() {
         </h2>
         <p className="text-base text-gray-600">
           ここで出したお知らせは、組合員専用ページの「お知らせ」にすぐ出て、組合員の
-          kintone にも通知が届きます。「LINE でも知らせる」を付けると、LINE
-          公式アカウントの友だちにもタイトルとリンクを送ります。
+          kintone にも通知が届きます。
+          {lineEnabled &&
+            '「LINE でも知らせる」を付けると、LINE 公式アカウントの友だちにもタイトルとリンクを送ります。'}
         </p>
       </div>
 
@@ -312,21 +321,23 @@ export default function KohoAnnouncementSection() {
         (notices && (
           <>
             <div className="bg-white border border-gray-300 rounded-2xl p-6 flex flex-col gap-5">
-              <ul className="text-base text-amber-900 bg-amber-50 rounded-lg px-4 py-3 list-disc pl-8 flex flex-col gap-1">
-                <li>
-                  LINE
-                  には本文は送りません。タイトルとお知らせのページへのリンクだけを送ります
-                </li>
-                <li>
-                  タイトルには、部屋番号・名前・金額などを書かないでください（LINE
-                  にも出ます）
-                </li>
-                <li>LINE で送ったものは、取り消せません</li>
-                <li>
-                  LINE
-                  に載せる画像は、だれでも見られるものとして扱います。名前・部屋番号・顔・車のナンバーなどが写っていないか確かめてください
-                </li>
-              </ul>
+              {lineEnabled && (
+                <ul className="text-base text-amber-900 bg-amber-50 rounded-lg px-4 py-3 list-disc pl-8 flex flex-col gap-1">
+                  <li>
+                    LINE
+                    には本文は送りません。タイトルとお知らせのページへのリンクだけを送ります
+                  </li>
+                  <li>
+                    タイトルには、部屋番号・名前・金額などを書かないでください（LINE
+                    にも出ます）
+                  </li>
+                  <li>LINE で送ったものは、取り消せません</li>
+                  <li>
+                    LINE
+                    に載せる画像は、だれでも見られるものとして扱います。名前・部屋番号・顔・車のナンバーなどが写っていないか確かめてください
+                  </li>
+                </ul>
+              )}
 
               {done && (
                 <output className="block bg-green-50 border border-green-300 text-green-900 rounded-lg p-4 text-lg">
@@ -355,7 +366,7 @@ export default function KohoAnnouncementSection() {
                     {input.body}
                   </p>
 
-                  {notifyLine ? (
+                  {!lineEnabled ? null : input.notifyLine ? (
                     <div className="flex flex-col gap-2 border-2 border-green-600 rounded-xl p-4">
                       <p className="text-lg font-bold">
                         LINE でも知らせます
@@ -427,7 +438,7 @@ export default function KohoAnnouncementSection() {
                     >
                       {busy
                         ? '送っています...'
-                        : notifyLine
+                        : input.notifyLine
                           ? '出して、LINE でも送る'
                           : '出す'}
                     </button>
@@ -518,7 +529,7 @@ export default function KohoAnnouncementSection() {
                                 （{formatSize(f.size)}）
                               </span>
                             </span>
-                            {notifyLine && isLineImageCandidate(f) && (
+                            {input.notifyLine && isLineImageCandidate(f) && (
                               <label className="ml-auto flex items-center gap-2 font-bold text-green-900">
                                 <input
                                   type="checkbox"
@@ -559,28 +570,36 @@ export default function KohoAnnouncementSection() {
                     )}
                     <span className="text-base font-normal text-gray-600">
                       PDF・Word・Excel・写真（JPG・PNG）など、どのファイルでも
-                      kintone のお知らせに付きます。LINE には、「LINE
-                      にも載せる」を付けた写真（JPG・PNG。{MAX_LINE_IMAGES}{' '}
-                      枚まで）だけを載せます。PDF
-                      などは、お知らせへのリンクから開いてもらいます。
+                      kintone のお知らせに付きます。
+                      {lineEnabled && (
+                        <>
+                          LINE には、「LINE にも載せる」を付けた写真（JPG・PNG。
+                          {MAX_LINE_IMAGES} 枚まで）だけを載せます。PDF
+                          などは、お知らせへのリンクから開いてもらいます。
+                        </>
+                      )}
                     </span>
                   </div>
-                  <label className="flex items-center gap-3 text-lg font-medium">
-                    <input
-                      type="checkbox"
-                      checked={notifyLine}
-                      onChange={(e) => {
-                        setNotifyLine(e.target.checked);
-                        setNotifyTouched(true);
-                      }}
-                      className="w-6 h-6"
-                    />
-                    <span>LINE でも知らせる</span>
-                  </label>
-                  <p className="text-base text-gray-600 -mt-2">
-                    重要度が「必須」「推奨」なら初めから付いています。細かいお知らせまで送ると、LINE
-                    をブロックされやすくなります。
-                  </p>
+                  {lineEnabled && (
+                    <>
+                      <label className="flex items-center gap-3 text-lg font-medium">
+                        <input
+                          type="checkbox"
+                          checked={notifyLine}
+                          onChange={(e) => {
+                            setNotifyLine(e.target.checked);
+                            setNotifyTouched(true);
+                          }}
+                          className="w-6 h-6"
+                        />
+                        <span>LINE でも知らせる</span>
+                      </label>
+                      <p className="text-base text-gray-600 -mt-2">
+                        重要度が「必須」「推奨」なら初めから付いています。細かいお知らせまで送ると、LINE
+                        をブロックされやすくなります。
+                      </p>
+                    </>
+                  )}
                   <button
                     type="button"
                     onClick={toConfirm}
@@ -604,7 +623,11 @@ export default function KohoAnnouncementSection() {
               )}
             </div>
 
-            <KohoNoticeList notices={notices} onSendLine={resend} />
+            <KohoNoticeList
+              notices={notices}
+              onSendLine={resend}
+              lineEnabled={lineEnabled}
+            />
           </>
         ))}
     </section>

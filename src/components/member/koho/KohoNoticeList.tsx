@@ -49,13 +49,18 @@ function jst(sqlTime: string): string {
   });
 }
 
-/** 広報ページから出したお知らせと、LINE で送ったかどうか。送っていないものは、ここから LINE で送れる */
+/**
+ * 広報ページから出したお知らせと、LINE で送ったかどうか。送っていないものは、ここから LINE で送れる。
+ * lineEnabled が false なら、LINE の状態・エラー・送るボタンを出さない（LINE.md 11 章）
+ */
 export default function KohoNoticeList({
   notices,
   onSendLine,
+  lineEnabled = true,
 }: {
   notices: KohoNotice[];
   onSendLine: (id: number) => Promise<void>;
+  lineEnabled?: boolean;
 }) {
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [sendingId, setSendingId] = useState<number | null>(null);
@@ -83,21 +88,24 @@ export default function KohoNoticeList({
       <h3 className="text-xl font-bold">ここから出したお知らせ</h3>
       <ul className="flex flex-col gap-3">
         {notices.map((n) => {
-          const label = sendButtonLabel(n);
+          const label = lineEnabled ? sendButtonLabel(n) : null;
           return (
             <li
               key={n.id}
               className="bg-white border border-gray-300 rounded-2xl p-4 flex flex-col gap-2"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`inline-block rounded-md px-2 py-0.5 text-sm font-bold ${STATUS_STYLE[n.status]}`}
-                >
-                  {noticeStatusLabel(n)}
-                </span>
+                {lineEnabled && (
+                  <span
+                    className={`inline-block rounded-md px-2 py-0.5 text-sm font-bold ${STATUS_STYLE[n.status]}`}
+                  >
+                    {noticeStatusLabel(n)}
+                  </span>
+                )}
                 <span className="text-sm text-gray-600">
                   {jst(n.createdAt)}・{n.postedBy}
-                  {n.sentBy &&
+                  {lineEnabled &&
+                    n.sentBy &&
                     n.sentBy !== n.postedBy &&
                     `（LINE: ${n.sentBy}）`}
                 </span>
@@ -108,7 +116,7 @@ export default function KohoNoticeList({
                   {n.importance}
                 </span>
               </p>
-              {n.error && n.status !== 'sent' && (
+              {lineEnabled && n.error && n.status !== 'sent' && (
                 <p className="text-base text-red-800">{n.error}</p>
               )}
               {label &&
