@@ -98,11 +98,8 @@ function UnitMap({
       {current && (
         <div className="flex flex-col gap-2">
           <span className="text-lg font-medium">部屋番号</span>
-          <div
-            className="flex flex-wrap gap-2"
-            role="group"
-            aria-label={`${current.building}号棟の部屋を選ぶ`}
-          >
+          <fieldset className="flex flex-wrap gap-2 m-0 p-0 border-0 min-w-0">
+            <legend className="sr-only">{`${current.building}号棟の部屋を選ぶ`}</legend>
             {current.units.map((unit) => (
               <ChoiceButton
                 key={unit.id}
@@ -113,7 +110,7 @@ function UnitMap({
                 {unit.room}
               </ChoiceButton>
             ))}
-          </div>
+          </fieldset>
           {roomHint && <p className="text-base text-gray-600">{roomHint}</p>}
         </div>
       )}

@@ -46,11 +46,8 @@ export default function BuildingPicker({
         <summary className="cursor-pointer text-blue-700 font-medium min-h-11 flex items-center">
           号棟の番号の一覧から選ぶ
         </summary>
-        <div
-          className="flex flex-wrap gap-2 mt-2"
-          role="group"
-          aria-label="号棟を選ぶ"
-        >
+        <fieldset className="flex flex-wrap gap-2 mt-2 p-0 border-0 min-w-0">
+          <legend className="sr-only">号棟を選ぶ</legend>
           {buildings.map((building) => (
             <ChoiceButton
               key={building}
@@ -60,7 +57,7 @@ export default function BuildingPicker({
               {building}号棟
             </ChoiceButton>
           ))}
-        </div>
+        </fieldset>
       </details>
     </div>
   );
