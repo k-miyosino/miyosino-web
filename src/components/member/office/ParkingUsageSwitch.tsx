@@ -39,7 +39,7 @@ function spaceOptionLabel(space: ParkingUsageSpace, today: string): string {
 export default function ParkingUsageSwitch({
   onChanged,
 }: Readonly<{
-  /** 切り替えたあと（予約の画面の駐車場の一覧を読み直すため） */
+  /** 切り替えたあと */
   onChanged?: () => void;
 }>) {
   const [list, setList] = useState<ParkingUsageList | null>(null);
@@ -129,7 +129,7 @@ export default function ParkingUsageSwitch({
   return (
     <section className="flex flex-col gap-5 text-gray-900">
       <div className="flex flex-col gap-1">
-        <h3 className="text-xl font-bold">駐車場の切り替え</h3>
+        <h2 className="text-2xl font-bold">駐車場を来客用にする・契約に戻す</h2>
         <p className="text-base text-gray-600">
           空いた契約駐車場を、期間を決めて来客用にします。区画と番号を選んで、日付を入れて押してください。来客用の期間が終わると、次の日の朝に用途が自動で「契約」に戻ります。
         </p>
