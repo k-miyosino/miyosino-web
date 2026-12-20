@@ -17,6 +17,7 @@ import {
   parkingStateLabel,
   searchParkings,
   splitPropertyName,
+  roomFloors,
 } from './officeUnits';
 
 function unit(
@@ -219,5 +220,49 @@ describe('氏名（full_name）を優先する', () => {
     expect(
       searchParkings(list, { building: '', room: '', name: '太郎' })
     ).toHaveLength(1);
+  });
+});
+
+describe('roomFloors', () => {
+  const room = (r: string) =>
+    ({
+      id: r,
+      name: `01-${r}`,
+      building: '1',
+      room: r,
+      owner: null,
+      ownerConflict: false,
+    }) as OfficeUnit;
+
+  it('上の行が上の階、列は下 2 桁の横の位置。ない位置は null', () => {
+    const floors = roomFloors(
+      ['101', '102', '103', '201', '203', '301'].map(room)
+    );
+    expect(floors?.map((f) => f.floor)).toEqual(['3', '2', '1']);
+    expect(floors?.[1].cells.map((u) => u?.room ?? null)).toEqual([
+      '201',
+      null,
+      '203',
+    ]);
+    expect(floors?.[0].cells.map((u) => u?.room ?? null)).toEqual([
+      '301',
+      null,
+      null,
+    ]);
+  });
+
+  it('4 桁の部屋番号は上 2 桁を階にする', () => {
+    const floors = roomFloors(['1001', '902'].map(room));
+    expect(floors?.map((f) => f.floor)).toEqual(['10', '9']);
+    expect(floors?.[1].cells.map((u) => u?.room ?? null)).toEqual([
+      null,
+      '902',
+    ]);
+  });
+
+  it('形の違う部屋番号があれば null（並べ替えない）', () => {
+    expect(roomFloors(['101', '集会所'].map(room))).toBeNull();
+    expect(roomFloors(['100'].map(room))).toBeNull();
+    expect(roomFloors([])).toBeNull();
   });
 });
