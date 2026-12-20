@@ -9,15 +9,13 @@ export type OpsRoleId = 'clerk' | 'koho' | 'it';
 
 export interface OpsRole {
   id: OpsRoleId;
-  /** 役割の名前（メニュー・カード・ログイン中の表示） */
+  /** 役割の名前（メニュー・カードの見出し・ログイン中の表示） */
   label: string;
-  /** 役割のページの見出し */
-  pageTitle: string;
   /** ページのパス（basePath なし、末尾の「/」なし） */
   href: string;
   /** カードに出す、そのページでできること */
   description: string;
-  /** メニューの印とカードの色（Tailwind のクラス。役割ごとに見分けるため） */
+  /** メニューの印とカードの見出しの背景の色（Tailwind のクラス。役割ごとに見分けるため。白い文字が読める濃さにする） */
   accent: string;
 }
 
@@ -25,7 +23,6 @@ export const OPS_ROLES: readonly OpsRole[] = [
   {
     id: 'clerk',
     label: '事務員',
-    pageTitle: '事務員',
     href: '/ops/office',
     description:
       '台帳（組合員・所有状況・駐車場の契約）を調べ、届を受け取ったら更新します。来客用・臨時駐車場の予約も受け付けます',
@@ -34,7 +31,6 @@ export const OPS_ROLES: readonly OpsRole[] = [
   {
     id: 'koho',
     label: '広報委員',
-    pageTitle: '広報委員',
     href: '/ops/koho',
     description:
       'お知らせを出す・ホームページの文章の直しを頼む・kintone と microCMS を開きます',
@@ -43,7 +39,6 @@ export const OPS_ROLES: readonly OpsRole[] = [
   {
     id: 'it',
     label: 'IT委員',
-    pageTitle: 'ホームページの運用',
     href: '/ops/it',
     description:
       'ホームページの運用で定期的に必要な作業と、サービスの状態をまとめて確かめます',
