@@ -12,6 +12,8 @@ interface Props {
   /** 選んでいる区画（null ならすべて） */
   selected: string | null;
   onSelect: (section: string) => void;
+  /** 押せない区画の読み上げに添えることば（既定は予約の画面向け） */
+  unavailableNote?: string;
 }
 
 /**
@@ -23,6 +25,7 @@ export default function ParkingSectionMap({
   available,
   selected,
   onSelect,
+  unavailableNote = '予約できる駐車場がない',
 }: Readonly<Props>) {
   const availableSet = new Set(available);
   return (
@@ -91,12 +94,13 @@ export default function ParkingSectionMap({
           const cx = x + width / 2;
           const cy = y + height / 2;
           const labelWidth = Math.max(26, section.section.length * 20 + 10);
+          const note = enabled ? '' : '（' + unavailableNote + '）';
           return (
             <g
               key={section.section}
               role="button"
               tabIndex={enabled ? 0 : -1}
-              aria-label={`区画 ${section.section}${enabled ? '' : '（予約できる駐車場がない）'}`}
+              aria-label={`区画 ${section.section}${note}`}
               aria-pressed={active}
               aria-disabled={!enabled}
               onClick={select}

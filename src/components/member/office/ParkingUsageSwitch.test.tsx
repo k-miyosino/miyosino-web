@@ -82,15 +82,10 @@ function detailOf(space: ParkingUsageSpace): ParkingUsageDetail {
   return { date: TODAY, space: { ...space, note: '' }, reservations: [] };
 }
 
-async function pick(number: string) {
+async function pick(name: string | RegExp) {
   render(<ParkingUsageSwitch />);
-  const sectionSelect = await screen.findByLabelText('区画');
-  // 駐車場のない区画（A）は出さない
-  expect(screen.queryByRole('option', { name: 'A' })).toBeNull();
-  fireEvent.change(sectionSelect, { target: { value: 'B' } });
-  fireEvent.change(screen.getByLabelText('番号'), {
-    target: { value: number },
-  });
+  fireEvent.click(await screen.findByRole('button', { name: 'B' }));
+  fireEvent.click(screen.getByRole('button', { name }));
 }
 
 beforeEach(() => {
@@ -107,24 +102,21 @@ afterEach(() => {
 });
 
 describe('駐車場の切り替え', () => {
-  it('番号のプルダウンに、いまの用途と来客用の期間が出る', async () => {
+  it('番号のボタンに、来客用の期間が出る。駐車場のない区画（A）は出さない', async () => {
     render(<ParkingUsageSwitch />);
-    fireEvent.change(await screen.findByLabelText('区画'), {
-      target: { value: 'B' },
-    });
-    expect(screen.getByRole('option', { name: '7（契約）' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'B' }));
+    expect(screen.queryByRole('button', { name: 'A' })).toBeNull();
+    expect(screen.getByRole('button', { name: '7' })).toBeTruthy();
     expect(
-      screen.getByRole('option', { name: '8（来客用 10/1〜終わり未定）' })
+      screen.getByRole('button', { name: '8 来客用 10/1〜終わり未定' })
     ).toBeTruthy();
   });
 
   it('契約の駐車場を来客用にする（はじめは終わり未定）', async () => {
     const onChanged = vi.fn();
     render(<ParkingUsageSwitch onChanged={onChanged} />);
-    fireEvent.change(await screen.findByLabelText('区画'), {
-      target: { value: 'B' },
-    });
-    fireEvent.change(screen.getByLabelText('番号'), { target: { value: '7' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'B' }));
+    fireEvent.click(screen.getByRole('button', { name: '7' }));
     fireEvent.change(await screen.findByLabelText('来客用にする最初の日'), {
       target: { value: '2026-11-01' },
     });
@@ -167,7 +159,7 @@ describe('駐車場の切り替え', () => {
     switchMock.mockRejectedValue(
       new OfficeInputError(['最後の日より後に予約が残っています: 予約番号 90'])
     );
-    await pick('8');
+    await pick(/^8 /);
     expect(
       await screen.findByText(/いまの来客用の期間は 10\/1〜終わり未定/)
     ).toBeTruthy();
@@ -198,7 +190,7 @@ describe('駐車場の切り替え', () => {
         },
       ],
     });
-    await pick('8');
+    await pick(/^8 /);
     expect(
       await screen.findByText('11/3 10:00〜12:00（予約番号 90）')
     ).toBeTruthy();
