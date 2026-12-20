@@ -184,6 +184,14 @@ describe('予約できる駐車場か', () => {
     expect(reservableError(limited, '2027-02-10T10:00', '2027-02-10T12:00')).toBeNull();
   });
 
+  it('終了日が空の期間は、開始日からずっと予約できる（終わり未定）', () => {
+    const openEnded = toSpaceView(space('B-7', '来客用', { periods: [['契約が空いた', '2027-01-01', '']] }));
+    expect(openEnded.periods).toEqual([{ label: '契約が空いた', start: '2027-01-01', end: '' }]);
+    expect(reservableError(openEnded, '2026-12-31T20:00', '2027-01-01T08:00')).toContain('2027-01-01〜終わり未定');
+    expect(reservableError(openEnded, '2027-01-01T00:00', '2027-01-01T10:00')).toBeNull();
+    expect(reservableError(openEnded, '2027-12-31T20:00', '2028-01-02T09:00')).toBeNull();
+  });
+
   it('使用停止・契約は予約できない', () => {
     expect(reservableError(toSpaceView(space('来客-3', '来客用', { availability: '使用停止' })), NOW, NOW)).toContain('使えません');
     expect(reservableError(toSpaceView(space('B-1', '契約')), NOW, NOW)).toContain('予約できる駐車場ではありません');

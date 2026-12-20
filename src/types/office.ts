@@ -211,6 +211,7 @@ export interface ParkingSection {
 export interface ParkingPeriod {
   label: string;
   start: string;
+  /** 空なら終わりは未定（開始日からずっと） */
   end: string;
 }
 

@@ -113,6 +113,15 @@ describe('予約できる日', () => {
       '予約できる期間の外'
     );
   });
+
+  it('終了日が空の期間は、開始日からずっと（終わり未定）', () => {
+    const openEnded = space({
+      periods: [{ label: '契約が空いた', start: '2027-01-01', end: '' }],
+    });
+    expect(closedReason(openEnded, '2026-12-31')).toBe('予約できる期間の外');
+    expect(closedReason(openEnded, '2027-01-01')).toBeNull();
+    expect(closedReason(openEnded, '2030-06-01')).toBeNull();
+  });
 });
 
 describe('表の帯', () => {
