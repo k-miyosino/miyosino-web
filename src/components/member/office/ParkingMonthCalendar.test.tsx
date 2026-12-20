@@ -6,7 +6,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ParkingReservation, ParkingSpace } from '@/types/office';
-import ParkingMonthCalendar from './ParkingMonthCalendar';
+import ParkingMonthCalendar, { selectableYears } from './ParkingMonthCalendar';
 
 afterEach(cleanup);
 
@@ -135,5 +135,31 @@ describe('ParkingMonthCalendar', () => {
     expect(
       screen.getByRole('button', { name: '12月24日 読み込み中' })
     ).toBeTruthy();
+  });
+
+  it('年と月をプルダウンで選んで動かす', () => {
+    const { onChangeMonth } = renderCalendar();
+    const yearSelect = screen.getByRole('combobox', { name: '年' });
+    const monthSelect = screen.getByRole('combobox', { name: '月' });
+    expect((yearSelect as HTMLSelectElement).value).toBe('2026');
+    expect((monthSelect as HTMLSelectElement).value).toBe('12');
+    fireEvent.change(monthSelect, { target: { value: '8' } });
+    fireEvent.change(yearSelect, { target: { value: '2028' } });
+    expect(onChangeMonth.mock.calls).toEqual([['2026-08'], ['2028-12']]);
+  });
+});
+
+describe('selectableYears', () => {
+  it('今日の年の前の年から 2 年後まで', () => {
+    expect(selectableYears('2026-12', '2026-12-20')).toEqual([
+      2025, 2026, 2027, 2028,
+    ]);
+  });
+
+  it('表示中の年がその外なら、そこまで広げる', () => {
+    expect(selectableYears('2030-01', '2026-12-20')).toEqual([
+      2025, 2026, 2027, 2028, 2029, 2030,
+    ]);
+    expect(selectableYears('2023-05', '2026-12-20')[0]).toBe(2023);
   });
 });

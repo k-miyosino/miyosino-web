@@ -337,7 +337,7 @@ Remove-Item Env:KINTONE_PASSWORD
 
 - 事務員専用ページに「来客用・臨時駐車場」を足す。日付を選ぶと、**駐車場 × 時間の表**（横に時間、縦に駐車場）に予約が帯で出る。空いているところを押すと予約の入力、帯を押すと変更・取り消し・受領。臨時駐車場は有効期間の日だけ表に出る
 - 窓口のタブレット（#390・7-6）でも押しやすい大きさにする
-- **画面は作成済み（2026-12）**: 事務員専用ページのメニュー「窓口で受ける」→「来客用・臨時駐車場の予約」。`src/components/member/office/` の `OfficeParkingReservationSection.tsx`（全体）・`ParkingSectionMap.tsx`（区画の地図。棟は目安として灰色）・`ParkingMonthCalendar.tsx`（月のカレンダー。最初に出す。日ごとに予約の数と空きの台数を出し、日を押すとその日の時間の表へ。「空き」はその日に予約が 1 件もない駐車場の数。予約できる駐車場がない日は灰色）・`ParkingReservationGrid.tsx`（駐車場 × 時間の表。1 日ずつ、前の日・次の日で動かす。帯は未収が青、受領済みが緑）・`ParkingReservationForm.tsx`（入力・変更・取り消し・受領）。計算は `officeReservations.ts`（料金の見込みは Worker と同じルール。保存するときの料金は画面の値を送る）
+- **画面は作成済み（2026-12）**: 事務員専用ページのメニュー「窓口で受ける」→「来客用・臨時駐車場の予約」。`src/components/member/office/` の `OfficeParkingReservationSection.tsx`（全体）・`ParkingSectionMap.tsx`（区画の地図。棟は目安として灰色）・`ParkingMonthCalendar.tsx`（月のカレンダー。最初に出す。月は前の月・次の月・今月のボタンと、年・月のプルダウンで選ぶ。日ごとに予約の数と空きの台数を出し、日を押すとその日の時間の表へ。「空き」はその日に予約が 1 件もない駐車場の数。予約できる駐車場がない日は灰色）・`ParkingReservationGrid.tsx`（駐車場 × 時間の表。1 日ずつ、前の日・次の日で動かす。帯は未収が青、受領済みが緑）・`ParkingReservationForm.tsx`（入力・変更・取り消し・受領）。計算は `officeReservations.ts`（料金の見込みは Worker と同じルール。保存するときの料金は画面の値を送る）
   - 予約者は、号棟 → 部屋を選ぶと所有中の組合員の Kintoneユーザが入る。所有中の組合員がいない・記録が重なっている住戸では入らない
   - 外部の人の予約では、事務局長の kintone ログイン名を打つ。その端末に覚えておき、次の代理予約では入っている（localStorage。事務局長が代わったら打ち直す）
   - 取り消しは 2 回押して確かめる。その日の取り消した予約は表の下にまとめて出す
