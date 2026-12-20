@@ -9,15 +9,19 @@ import {
   fetchKohoRequests,
 } from '@/repositories/koho/kohoRepository';
 import { KohoLinks, KohoNotice } from '@/types/koho';
+import { LINE_NOTICE_ENABLED } from '@/shared/constants/features';
 import { MemberIdentityCard, MenuCard, MenuGroup } from '../MemberMenu';
 import KohoAnnouncementSection from './KohoAnnouncementSection';
 import KohoRequestSection from './KohoRequestSection';
 
 type View = 'home' | 'announce' | 'request' | 'links';
 
-/** お知らせのカードに出す状態（LINE で送れていないものがあれば、その数） */
-export function announceStatus(notices: KohoNotice[] | null): string | null {
-  if (!notices) return null;
+/** お知らせのカードに出す状態（LINE で送れていないものがあれば、その数。LINE を隠しているときは出さない） */
+export function announceStatus(
+  notices: KohoNotice[] | null,
+  lineEnabled: boolean = LINE_NOTICE_ENABLED
+): string | null {
+  if (!notices || !lineEnabled) return null;
   const unsent = notices.filter(
     (n) => n.status === 'failed' || n.status === 'sending'
   ).length;
@@ -119,7 +123,7 @@ export default function KohoHome() {
       <MenuGroup title="組合員に知らせる・頼む">
         <MenuCard
           title="お知らせを出す"
-          description="組合員専用ページの「お知らせ」に出し、組合員の kintone に通知します。LINE でも知らせられます"
+          description={`組合員専用ページの「お知らせ」に出し、組合員の kintone に通知します。${LINE_NOTICE_ENABLED ? 'LINE でも知らせられます' : ''}`}
           status={noticeStatus}
           onClick={() => open('announce')}
         />
