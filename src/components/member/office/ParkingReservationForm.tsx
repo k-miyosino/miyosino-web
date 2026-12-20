@@ -148,10 +148,12 @@ export default function ParkingReservationForm({
     try {
       await cancelParkingReservation(target.reservation.id);
       onDone(`予約を取り消しました（予約番号 ${target.reservation.id}）`);
-    } catch {
-      setErrors([
-        '取り消せませんでした。時間をおいて、もう一度押してください。',
-      ]);
+    } catch (e) {
+      setErrors(
+        e instanceof OfficeInputError
+          ? e.messages
+          : ['取り消せませんでした。時間をおいて、もう一度押してください。']
+      );
     } finally {
       setSaving(false);
     }

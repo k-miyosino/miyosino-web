@@ -5,6 +5,7 @@ import {
   fetchOfficeUnits,
   fetchParkingReservations,
   fetchParkingSpaces,
+  officeLoadErrorMessage,
 } from '@/repositories/office/officeRepository';
 import {
   OfficeUnit,
@@ -55,9 +56,12 @@ export default function OfficeParkingReservationSection() {
         setDate(spaces.date);
         setUnits(unitList.units);
       })
-      .catch(() =>
+      .catch((e: unknown) =>
         setError(
-          '駐車場の一覧を読み込めませんでした。時間をおいて、もう一度開いてください。'
+          officeLoadErrorMessage(
+            e,
+            '駐車場の一覧を読み込めませんでした。時間をおいて、もう一度開いてください。'
+          )
         )
       );
   }, []);
@@ -72,13 +76,15 @@ export default function OfficeParkingReservationSection() {
         if (!cancelled)
           setLoaded({ key, reservations: data.reservations, error: null });
       })
-      .catch(() => {
+      .catch((e: unknown) => {
         if (!cancelled)
           setLoaded({
             key,
             reservations: null,
-            error:
-              '予約を読み込めませんでした。時間をおいて、もう一度開いてください。',
+            error: officeLoadErrorMessage(
+              e,
+              '予約を読み込めませんでした。時間をおいて、もう一度開いてください。'
+            ),
           });
       });
     return () => {

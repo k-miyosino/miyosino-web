@@ -1,7 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { fetchOfficeUnitDetail } from '@/repositories/office/officeRepository';
+import {
+  fetchOfficeUnitDetail,
+  officeLoadErrorMessage,
+} from '@/repositories/office/officeRepository';
 import { OfficeUnitDetail } from '@/types/office';
 import OfficeRecordForm, { RecordMode } from './OfficeRecordForm';
 import { canEditOwnership, canEditParking } from './officeRecords';
@@ -41,10 +44,13 @@ export default function OfficeUnitDetailView({
       .then((d) => {
         if (!cancelled) setData(d);
       })
-      .catch(() => {
+      .catch((e: unknown) => {
         if (!cancelled)
           setError(
-            '住戸の情報を読み込めませんでした。時間をおいて、もう一度開いてください。'
+            officeLoadErrorMessage(
+              e,
+              '住戸の情報を読み込めませんでした。時間をおいて、もう一度開いてください。'
+            )
           );
       });
     return () => {
