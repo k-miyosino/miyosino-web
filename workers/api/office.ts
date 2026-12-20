@@ -20,6 +20,9 @@
  * - POST /office/parking-reservations     駐車場を予約する（予約できる期間か・ほかの予約と重ならないかを確かめる）
  * - PATCH /office/parking-reservations/:id        予約を変える（時間・駐車場・予約者・料金・受け取りなど）
  * - POST /office/parking-reservations/:id/cancel  予約を取り消す（レコードは消さず、状態を「取り消し」にする）
+ * - GET  /office/parking-usage            来客用に切り替えられる駐車場（契約・来客用）と区画（OFFICE.md 0-9-1-2）
+ * - GET  /office/parking-usage/:id        その駐車場の切り替えの状態と、これからの予約
+ * - POST /office/parking-usage/:id        来客用にする（action: start）・来客用を終える（action: end）
  *
  * kintone へは API トークン（KINTONE_API_TOKEN_OFFICE。「アプリ ID:トークン」をカンマでつないだもの）で読み書きする。
  * 通信ごとに要るアプリのトークンだけを送る（kintone は 10 個以上つなぐと断るため。_office-tokens.ts）。
@@ -71,6 +74,7 @@ import {
   ACTIVE,
   CANCELLED,
   MEMBER_HISTORY_DAYS,
+  GUEST_CLEAR_BATCH,
   GUEST_CLEAR_LIMIT,
   expiredGuestQuery,
   guestClearBatches,
@@ -99,6 +103,19 @@ import {
   toSectionView,
   toSpaceView,
 } from './_office-parking';
+import {
+  USAGE_SPACE_FIELDS,
+  UsageSpaceRecord,
+  appendNote,
+  isSwitchListed,
+  parseUsageSwitchInput,
+  periodRows,
+  planEnd,
+  planStart,
+  revertTargets,
+  toPeriodsValue,
+  toUsageSpaceView,
+} from './_office-parking-usage';
 import {
   RecordContext,
   RecordInput,
@@ -958,6 +975,123 @@ async function handleReservationCancel(id: string, env: Env, apps: ParkingApps, 
   return jsonResponse({ ok: true, alreadyCancelled: false }, 200, origin);
 }
 
+// ---- 空いた契約駐車場を来客用にする・来客用を終える（OFFICE.md 0-9-1-2） ----
+
+/** 切り替えられる駐車場（契約・来客用）と区画 */
+async function handleUsageSpaces(env: Env, apps: ParkingApps, origin?: string): Promise<Response> {
+  const [sectionRecords, spaceRecords] = await Promise.all([
+    fetchAllRecords<ParkingSectionRecord>(env, apps.section, SECTION_FIELDS),
+    fetchAllRecords<UsageSpaceRecord>(env, apps.space, USAGE_SPACE_FIELDS, 'usage in ("契約", "来客用")'),
+  ]);
+  const today = todayJst();
+  const sections = sortSections(sectionRecords.map(toSectionView));
+  const views = spaceRecords.filter(isSwitchListed).map((r) => toUsageSpaceView(r, today));
+  // 並びは予約の一覧と同じ（区画の並び順・番号の順）
+  const order = new Map(sortSpaces(views.map((v) => ({ ...v, pricePerNight: 0 })), sections).map((v, i) => [v.id, i]));
+  views.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  return jsonResponse({ date: today, sections, spaces: views }, 200, origin);
+}
+
+/** M_駐車場を 1 件読む（備考も）。なければ null */
+async function loadUsageSpace(env: Env, apps: ParkingApps, id: string): Promise<UsageSpaceRecord | null> {
+  try {
+    const data = await kintoneSend<{ record: UsageSpaceRecord }>(env, 'GET', '/k/v1/record.json', apps.space, undefined, {
+      app: apps.space,
+      id,
+    });
+    return data.record;
+  } catch (error) {
+    if (error instanceof KintoneError && (error.status === 404 || error.status === 400)) return null;
+    throw error;
+  }
+}
+
+/** その駐車場の「予約中」の予約のうち、from の 0 時より後に終わり、to の翌日の 0 時より前に始まるもの（to が空なら終わりなし） */
+async function loadReservationsBetween(env: Env, apps: ParkingApps, code: string, from: string, to: string) {
+  const conditions = [`parking = "${code}"`, `status in ("${ACTIVE}")`, `end_at > "${jstToKintone(`${from}T00:00`)}"`];
+  if (to) conditions.push(`start_at < "${jstToKintone(`${addDays(to, 1)}T00:00`)}"`);
+  const records = await fetchAllRecords<ReservationRecord>(env, apps.reservation, RESERVATION_FIELDS, conditions.join(' and '));
+  return records.map(toReservationView).sort((a, b) => a.start.localeCompare(b.start));
+}
+
+/** 切り替えの状態と、今日からの予約（来客用を終える前に確かめるため） */
+async function handleUsageSpace(id: string, env: Env, apps: ParkingApps, origin?: string): Promise<Response> {
+  const record = await loadUsageSpace(env, apps, id);
+  if (!record || !isSwitchListed(record)) return jsonResponse({ error: 'Not found' }, 404, origin);
+  const today = todayJst();
+  const reservations = await loadReservationsBetween(env, apps, record.code.value, today, '');
+  return jsonResponse(
+    { date: today, space: { ...toUsageSpaceView(record, today), note: record.note?.value ?? '' }, reservations },
+    200,
+    origin
+  );
+}
+
+/** M_駐車場の書き込みを kintone が断ったときに、画面に出すことば */
+function usageRejectedMessage(error: KintoneError): string {
+  if (error.code === 'GAIA_CO02' || error.code === 'GAIA_CO04') {
+    return 'ほかの人が先にこの駐車場を変えました。画面を開き直して、もう一度切り替えてください';
+  }
+  if (error.status === 403) return 'M_駐車場を書き換える権限がありません。管理者に、API トークンの権限（編集）を確かめるよう頼んでください';
+  return '切り替えを保存できませんでした。管理者に相談してください';
+}
+
+async function handleUsageSwitch(
+  id: string,
+  request: Request,
+  env: Env,
+  apps: ParkingApps,
+  payload: JWTPayload,
+  origin?: string
+): Promise<Response> {
+  const parsed = parseUsageSwitchInput(await readJsonBody(request));
+  if (!parsed.ok) return invalid(parsed.errors, origin);
+  const record = await loadUsageSpace(env, apps, id);
+  if (!record || !isSwitchListed(record)) return jsonResponse({ error: 'Not found' }, 404, origin);
+  const input = parsed.value;
+  if (record.$revision.value !== input.revision) {
+    return invalid(['ほかの人が先にこの駐車場を変えました。画面を開き直して、もう一度切り替えてください'], origin);
+  }
+  const today = todayJst();
+  const view = toUsageSpaceView(record, today);
+  const rows = periodRows(record);
+  const plan =
+    input.action === 'start'
+      ? planStart(view, rows, input, today, payload.sub)
+      : planEnd(view, rows, input, today, payload.sub);
+  if (!plan.ok) return invalid(plan.errors, origin);
+  const check = plan.value.reservationCheck;
+  if (check) {
+    const left = await loadReservationsBetween(env, apps, view.code, check.from, check.to);
+    if (left.length > 0) {
+      const list = left.map((r) => `${r.start.replace('T', ' ')}〜${r.end.replace('T', ' ')}（予約番号 ${r.id}）`);
+      return invalid(
+        [`最後の日より後に予約が残っています。窓口で連絡して取り消してから、もう一度終えてください: ${list.join('、')}`],
+        origin
+      );
+    }
+  }
+  try {
+    const data = await kintoneSend<{ revision?: string }>(env, 'PUT', '/k/v1/record.json', apps.space, {
+      app: apps.space,
+      id,
+      revision: input.revision,
+      record: {
+        usage: { value: plan.value.usage },
+        periods: { value: toPeriodsValue(plan.value.rows) },
+        note: { value: appendNote(record.note?.value ?? '', plan.value.noteLine) },
+      },
+    });
+    return jsonResponse({ id, revision: String(data.revision ?? ''), usage: plan.value.usage }, 200, origin);
+  } catch (error) {
+    if (error instanceof KintoneError && [400, 403, 409].includes(error.status)) {
+      logRejected('駐車場の切り替え', error);
+      return jsonResponse({ error: 'kintone_rejected', messages: [usageRejectedMessage(error)] }, 409, origin);
+    }
+    throw error;
+  }
+}
+
 /** 予約の API の経路。予約の API でなければ null */
 async function routeParking(
   request: Request,
@@ -984,6 +1118,10 @@ async function routeParking(
     return handleReservationUpdate(match[1], request, env, apps, payload, origin);
   }
   if (match && request.method === 'POST' && match[2]) return handleReservationCancel(match[1], env, apps, origin);
+  if (request.method === 'GET' && path === '/office/parking-usage') return handleUsageSpaces(env, apps, origin);
+  const usage = /^\/office\/parking-usage\/(\d{1,10})$/.exec(path);
+  if (usage && request.method === 'GET') return handleUsageSpace(usage[1], env, apps, origin);
+  if (usage && request.method === 'POST') return handleUsageSwitch(usage[1], request, env, apps, payload, origin);
   return jsonResponse({ error: 'Not found' }, 404, origin);
 }
 
@@ -1076,6 +1214,26 @@ async function clearExpiredGuests(env: Env, apps: ParkingApps, today: string = t
   return cleared;
 }
 
+/**
+ * 空いた契約駐車場を来客用にした期間が終わったら、用途を「契約」に戻す（OFFICE.md 0-9-1-2。定期実行）。
+ * 戻すのは、来客用の駐車場で、切り替えの画面で足した期間（SWITCH_LABEL）がすべて今日より前に終わったものだけ。
+ * 備考に 1 行足す。戻した数を返す
+ */
+async function revertEndedVisitorSpaces(env: Env, apps: ParkingApps, today: string = todayJst()): Promise<number> {
+  const records = await fetchAllRecords<UsageSpaceRecord>(env, apps.space, ['$id', 'usage', 'periods', 'note'], 'usage in ("来客用")');
+  const targets = revertTargets(records, today);
+  for (let i = 0; i < targets.length; i += GUEST_CLEAR_BATCH) {
+    const batch = targets.slice(i, i + GUEST_CLEAR_BATCH);
+    try {
+      await kintoneSend(env, 'PUT', '/k/v1/records.json', apps.space, { app: apps.space, records: batch });
+    } catch (error) {
+      if (error instanceof KintoneError) logRejected('来客用の期間が終わった駐車場を契約に戻す', error);
+      throw error;
+    }
+  }
+  return targets.length;
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const path = new URL(request.url).pathname.replace(/\/$/, '');
@@ -1116,12 +1274,16 @@ export default {
     }
   },
 
-  // 定期実行: 保存期間を過ぎた来客の氏名・ナンバーを空にする（wrangler.office.toml の [triggers]）。
-  // 予約のアプリをまだ設定していなければ何もしない。失敗は投げて、Worker のエラーに数えさせる
+  // 定期実行（wrangler.office.toml の [triggers]）: 保存期間を過ぎた来客の氏名・ナンバーを空にする。
+  // 来客用の期間が終わった駐車場の用途を契約に戻す。予約のアプリをまだ設定していなければ何もしない。
+  // 片方が失敗してももう片方は動かし、失敗は最後に投げて、Worker のエラーに数えさせる
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
     const apps = parkingApps(env);
     if (!env.KINTONE_DOMAIN || !env.KINTONE_API_TOKEN_OFFICE || !apps) return;
-    const cleared = await clearExpiredGuests(env, apps);
-    console.log(`[Office] Cleared guest name and car number of ${cleared} reservations`);
+    const [guests, spaces] = await Promise.allSettled([clearExpiredGuests(env, apps), revertEndedVisitorSpaces(env, apps)]);
+    if (guests.status === 'fulfilled') console.log(`[Office] Cleared guest name and car number of ${guests.value} reservations`);
+    if (spaces.status === 'fulfilled') console.log(`[Office] Reverted ${spaces.value} visitor parking spaces to contract`);
+    const failed = [guests, spaces].find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (failed) throw failed.reason;
   },
 };

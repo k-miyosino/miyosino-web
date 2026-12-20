@@ -1,4 +1,5 @@
 import {
+  ParkingPeriod,
   ParkingReservation,
   ParkingReservationInput,
   ParkingSpace,
@@ -163,6 +164,38 @@ export function formatSpan(start: string, end: string): string {
     return `${formatLocal(start)}〜${end.slice(11)}`;
   }
   return `${formatLocal(start)}〜${formatLocal(end)}`;
+}
+
+/** 日付の表示（基準の年と同じなら '11/1'、違えば '2027/1/3'） */
+function formatDay(date: string, baseYear: string): string {
+  const [year, month, day] = date.split('-');
+  const md = `${Number(month)}/${Number(day)}`;
+  return year === baseYear ? md : `${year}/${md}`;
+}
+
+/** 有効期間の表示（'11/1〜11/30'。終了日が空なら '11/1〜終わり未定'）。基準の日と年が違う日は年も付ける */
+export function formatPeriodRange(
+  period: ParkingPeriod,
+  baseDate: string
+): string {
+  const year = baseDate.slice(0, 4);
+  const end = period.end ? formatDay(period.end, year) : '終わり未定';
+  return `${formatDay(period.start, year)}〜${end}`;
+}
+
+/**
+ * 表の駐車場の名前の下に出す有効期間（期間の行がなければ空）。その日を含む期間、なければ次の期間、なければ最後の期間
+ */
+export function periodLabel(space: ParkingSpace, date: string): string {
+  const periods = [...space.periods].sort((a, b) =>
+    a.start.localeCompare(b.start)
+  );
+  if (periods.length === 0) return '';
+  const shown =
+    periods.find((p) => p.start <= date && (p.end === '' || date <= p.end)) ??
+    periods.find((p) => p.start > date) ??
+    periods.at(-1);
+  return shown ? `期間 ${formatPeriodRange(shown, date)}` : '';
 }
 
 /** 予約を、変更の入力の初めの値にする */
