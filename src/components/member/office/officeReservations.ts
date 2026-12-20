@@ -193,3 +193,61 @@ export function spacesInSection(
     ? spaces
     : spaces.filter((s) => s.section === section);
 }
+
+/** 月（YYYY-MM）に月数を足す */
+export function addMonths(month: string, months: number): string {
+  const [year, m] = month.split('-').map(Number);
+  const index = year * 12 + (m - 1) + months;
+  const y = Math.floor(index / 12);
+  return `${String(y).padStart(4, '0')}-${String(index - y * 12 + 1).padStart(2, '0')}`;
+}
+
+/** 曜日（0 が日曜。日付は YYYY-MM-DD） */
+export function weekday(date: string): number {
+  return new Date(localMs(date)).getUTCDay();
+}
+
+/**
+ * 月のカレンダーに並べる日（日曜始まり）。その月の 1 日を含む週の日曜から、末日を含む週の土曜まで。
+ * 長さは 7 の倍数（28〜42 日。Worker の一覧の 62 日に収まる）
+ */
+export function monthCalendarDays(month: string): string[] {
+  const first = `${month}-01`;
+  const last = addDays(`${addMonths(month, 1)}-01`, -1);
+  const start = addDays(first, -weekday(first));
+  const end = addDays(last, 6 - weekday(last));
+  const days: string[] = [];
+  for (let d = start; d <= end; d = addDays(d, 1)) days.push(d);
+  return days;
+}
+
+/** カレンダーの 1 日に出す数 */
+export interface DaySummary {
+  /** その日にかかる「予約中」の予約の数 */
+  reservations: number;
+  /** その日に予約できる駐車場の数（使用停止・期間の外を除く） */
+  open: number;
+  /** 予約できる駐車場のうち、その日に予約が 1 件もないものの数 */
+  free: number;
+}
+
+/** その日の予約の数と空き（spaces は表示している区画の駐車場） */
+export function daySummary(
+  spaces: ParkingSpace[],
+  reservations: ParkingReservation[],
+  date: string
+): DaySummary {
+  const busy = new Set<string>();
+  let count = 0;
+  for (const space of spaces) {
+    const n = daySegments(reservations, space.code, date).length;
+    if (n > 0) busy.add(space.code);
+    count += n;
+  }
+  const openSpaces = spaces.filter((s) => closedReason(s, date) === null);
+  return {
+    reservations: count,
+    open: openSpaces.length,
+    free: openSpaces.filter((s) => !busy.has(s.code)).length,
+  };
+}
