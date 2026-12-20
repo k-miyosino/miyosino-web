@@ -164,3 +164,42 @@ export function memberLabel(display: string, fullName?: string): string {
 /** 所有状況の「組合員」が空で、ログイン名から補ったことを知らせることば */
 export const MISSING_MEMBER_NOTE =
   '台帳の所有の記録で「組合員」が空です（ログイン名から名前を出しています）。kintone で組合員を選び直してください';
+
+/** 部屋のボタンを並べる階の行（cells は横の位置 1, 2, … の順。その位置に部屋がなければ null） */
+export interface RoomFloor {
+  floor: string;
+  cells: (OfficeUnit | null)[];
+}
+
+/**
+ * 号棟の部屋を、建物の形に並べる（上の行が上の階）。部屋番号の 1 桁目（4 桁なら 2 桁目まで）が階、
+ * 下 2 桁が横の位置。部屋番号がその形でないものが 1 つでもあれば null（並べ替えずにそのまま出す）
+ */
+export function roomFloors(units: OfficeUnit[]): RoomFloor[] | null {
+  const parsed = units.map((unit) => {
+    const match = /^(\d{1,2})(\d{2})$/.exec(unit.room);
+    return match
+      ? { unit, floor: String(Number(match[1])), position: Number(match[2]) }
+      : null;
+  });
+  if (parsed.length === 0 || parsed.some((p) => p === null || p.position < 1))
+    return null;
+  const rooms = parsed as {
+    unit: OfficeUnit;
+    floor: string;
+    position: number;
+  }[];
+  const width = Math.max(...rooms.map((r) => r.position));
+  const floors = [...new Set(rooms.map((r) => r.floor))].sort(
+    (a, b) => Number(b) - Number(a)
+  );
+  return floors.map((floor) => {
+    const cells: (OfficeUnit | null)[] = Array.from(
+      { length: width },
+      () => null
+    );
+    for (const r of rooms)
+      if (r.floor === floor) cells[r.position - 1] = r.unit;
+    return { floor, cells };
+  });
+}
