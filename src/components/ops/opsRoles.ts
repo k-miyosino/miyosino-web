@@ -41,7 +41,7 @@ export const OPS_ROLES: readonly OpsRole[] = [
     label: 'IT委員',
     href: '/ops/it',
     description:
-      'ホームページの運用で定期的に必要な作業と、サービスの状態をまとめて確かめます',
+      'ホームページの運用、kintone のユーザーの管理、組合費収納管理アプリの運用をまとめます',
     accent: 'bg-slate-700',
   },
 ];
