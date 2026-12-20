@@ -7,6 +7,7 @@ import {
   daySegments,
   formatSpan,
   isHourFree,
+  periodLabel,
 } from './officeReservations';
 
 interface Props {
@@ -100,6 +101,11 @@ function SpaceRow({
           {space.usage}・
           {space.pricePerNight > 0 ? `1晩${space.pricePerNight}円` : '無料'}
         </span>
+        {periodLabel(space, date) && (
+          <span className="text-xs text-gray-600">
+            {periodLabel(space, date)}
+          </span>
+        )}
       </div>
       {closed ? (
         <div

@@ -709,7 +709,9 @@ describe('来客の氏名・ナンバーを空にする定期実行', () => {
   it('当たる予約がなければ書き込まない', async () => {
     const calls = stubFetch((url) => (url.host === KINTONE_DOMAIN ? json({ records: [] }) : undefined));
     await scheduled();
-    expect(calls).toHaveLength(1);
+    // 読むのは予約（151）と、来客用の期間が終わった駐車場を探す M_駐車場（118）だけ
+    expect(calls.map((c) => c.url.searchParams.get('app')).sort()).toEqual(['118', '151']);
+    expect(calls.every((c) => !c.init?.method || c.init.method === 'GET')).toBe(true);
   });
 
   it('予約のアプリをまだ設定していなければ、kintone に問い合わせない', async () => {

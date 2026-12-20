@@ -12,6 +12,9 @@ import {
   ParkingReservationInput,
   ParkingReservationList,
   ParkingSpaceList,
+  ParkingUsageDetail,
+  ParkingUsageList,
+  ParkingUsageSwitchInput,
 } from '@/types/office';
 import { getToken, silentRefresh } from '@/shared/utils/auth';
 
@@ -246,6 +249,31 @@ export async function cancelParkingReservation(id: string): Promise<void> {
   await requestOfficeApi<{ ok: boolean }>(
     `/office/parking-reservations/${encodeURIComponent(id)}/cancel`,
     { method: 'POST', body: '{}' }
+  );
+}
+
+/** 来客用に切り替えられる駐車場（契約・来客用）と区画（OFFICE.md 0-9-1-2） */
+export function fetchParkingUsageSpaces(): Promise<ParkingUsageList> {
+  return requestOfficeApi<ParkingUsageList>('/office/parking-usage');
+}
+
+/** その駐車場の切り替えの状態と、今日からの予約 */
+export function fetchParkingUsageDetail(
+  id: string
+): Promise<ParkingUsageDetail> {
+  return requestOfficeApi<ParkingUsageDetail>(
+    `/office/parking-usage/${encodeURIComponent(id)}`
+  );
+}
+
+/** 来客用にする・来客用を終える。入力の誤り・残っている予約は OfficeInputError で返る */
+export function switchParkingUsage(
+  id: string,
+  input: ParkingUsageSwitchInput
+): Promise<{ id: string; revision: string; usage: string }> {
+  return requestOfficeApi<{ id: string; revision: string; usage: string }>(
+    `/office/parking-usage/${encodeURIComponent(id)}`,
+    { method: 'POST', body: JSON.stringify(input) }
   );
 }
 
