@@ -1,6 +1,7 @@
 'use client';
 
 import { ReactNode, useEffect, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import MemberAuthWrapper from '@/components/member/MemberAuthWrapper';
@@ -114,8 +115,26 @@ function OpsFrame({ children }: { children: ReactNode }) {
               />
             </svg>
           </button>
-          <Link href="/ops" className="font-bold text-lg whitespace-nowrap">
-            組合運用ページ
+          {/* ホームページのヘッダーと同じアイコンと団地名。押すと運用ダッシュボードに戻る */}
+          <Link href="/ops" className="flex items-center gap-2 shrink-0">
+            <span className="w-7 h-7 lg:w-8 lg:h-8 rounded-lg flex items-center justify-center overflow-hidden bg-white">
+              <Image
+                src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/icon-miyosino.png`}
+                alt=""
+                width={32}
+                height={32}
+                className="w-full h-full object-contain"
+                unoptimized
+              />
+            </span>
+            <span className="flex flex-col sm:flex-row sm:items-baseline sm:gap-3 leading-tight">
+              <span className="font-bold text-base sm:text-lg lg:text-xl tracking-wide whitespace-nowrap">
+                かわつる三芳野団地
+              </span>
+              <span className="text-xs sm:text-sm text-slate-300 whitespace-nowrap">
+                組合運用ページ
+              </span>
+            </span>
           </Link>
           <div className="ml-auto flex items-center gap-3 min-w-0">
             {userName && <UserLabel name={userName} />}
