@@ -184,6 +184,7 @@ export function calculateFee(start: string, end: string, pricePerNight: string):
 export interface Period {
   label: string;
   start: string;
+  /** 空なら終わりは未定（開始日からずっと） */
   end: string;
 }
 
@@ -235,7 +236,7 @@ export function toSpaceView(record: ParkingSpaceRecord): ParkingSpaceView {
       start: row.value.period_start?.value ?? '',
       end: row.value.period_end?.value ?? '',
     }))
-    .filter((p) => isValidDate(p.start) && isValidDate(p.end) && p.start <= p.end)
+    .filter((p) => isValidDate(p.start) && (p.end === '' || (isValidDate(p.end) && p.start <= p.end)))
     .sort((a, b) => a.start.localeCompare(b.start));
   return {
     id: record.$id.value,
@@ -274,18 +275,18 @@ export function sortSpaces(spaces: ParkingSpaceView[], sections: ParkingSectionV
  * - 来客用: 有効期間の行がなければいつでも。行があれば、どれかの期間の中に収まるときだけ
  * - 臨時・事務所用: 有効期間のどれかの中に収まるときだけ（行がなければできない）
  * - 契約などほかの用途: できない
- * 期間は日付で、開始日の 0 時から終了日の翌日の 0 時まで
+ * 期間は日付で、開始日の 0 時から終了日の翌日の 0 時まで。終了日が空なら、開始日からずっと（終わり未定）
  */
 export function reservableError(space: ParkingSpaceView, start: string, end: string): string | null {
   if (!RESERVABLE_USAGES.includes(space.usage)) return `${space.name} は予約できる駐車場ではありません（用途: ${space.usage || 'なし'}）`;
   if (space.availability !== '使用可') return `${space.name} は今は使えません（${space.availability || '利用の設定なし'}）`;
   if (space.usage === '来客用' && space.periods.length === 0) return null;
   const inside = space.periods.some(
-    (p) => localMs(start) >= localMs(p.start) && localMs(end) <= localMs(addDays(p.end, 1))
+    (p) => localMs(start) >= localMs(p.start) && (p.end === '' || localMs(end) <= localMs(addDays(p.end, 1)))
   );
   if (inside) return null;
   if (space.periods.length === 0) return `${space.name} は予約できる期間が決まっていません（M_駐車場の有効期間に行を足してください）`;
-  const list = space.periods.map((p) => `${p.label || '期間'}（${p.start}〜${p.end}）`).join('、');
+  const list = space.periods.map((p) => `${p.label || '期間'}（${p.start}〜${p.end || '終わり未定'}）`).join('、');
   return `${space.name} は、予約できる期間の中だけ予約できます: ${list}`;
 }
 

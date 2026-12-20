@@ -83,14 +83,16 @@ export function estimateFee(
  * その日に、その駐車場を予約できるか。できなければ表に出す理由
  * - 使用停止なら、できない
  * - 来客用で期間の行がなければ、いつでもできる
- * - それ以外は、その日が期間のどれかに入るときだけ
+ * - それ以外は、その日が期間のどれかに入るときだけ（終了日が空の期間は、開始日からずっと）
  */
 export function closedReason(space: ParkingSpace, date: string): string | null {
   if (space.availability !== '使用可') {
     return space.availability || '使えません';
   }
   if (space.usage === '来客用' && space.periods.length === 0) return null;
-  const open = space.periods.some((p) => p.start <= date && date <= p.end);
+  const open = space.periods.some(
+    (p) => p.start <= date && (p.end === '' || date <= p.end)
+  );
   return open ? null : '予約できる期間の外';
 }
 
