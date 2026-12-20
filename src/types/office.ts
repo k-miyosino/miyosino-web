@@ -292,6 +292,45 @@ export interface ParkingReservationInput {
   revision?: string;
 }
 
+/** 来客用に切り替えられる駐車場（契約・来客用。GET /office/parking-usage。OFFICE.md 0-9-1-2） */
+export interface ParkingUsageSpace {
+  id: string;
+  /** kintone のレコードの版（切り替えるときに送る） */
+  revision: string;
+  code: string;
+  section: string;
+  number: string;
+  name: string;
+  /** 契約・来客用 */
+  usage: string;
+  availability: string;
+  periods: ParkingPeriod[];
+  /** start: 来客用にする、end: 来客用を終える、none: どちらもできない（reason に理由） */
+  mode: 'start' | 'end' | 'none';
+  /** 来客用を終えるときに書き換える期間 */
+  current: ParkingPeriod | null;
+  reason: string;
+}
+
+/** GET /office/parking-usage */
+export interface ParkingUsageList {
+  date: string;
+  sections: ParkingSection[];
+  spaces: ParkingUsageSpace[];
+}
+
+/** GET /office/parking-usage/:id（今日からの予約も付く） */
+export interface ParkingUsageDetail {
+  date: string;
+  space: ParkingUsageSpace & { note: string };
+  reservations: ParkingReservation[];
+}
+
+/** POST /office/parking-usage/:id */
+export type ParkingUsageSwitchInput =
+  | { action: 'start'; start: string; end: string; revision: string }
+  | { action: 'end'; lastDay: string; revision: string };
+
 /** 組合員が見る自分の予約（GET /office/my-parking-reservations。来客の氏名・ナンバーなどは来ない） */
 export interface MemberParkingReservation {
   id: string;
