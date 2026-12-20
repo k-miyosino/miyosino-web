@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   OfficeInputError,
   applyOfficeLedger,
@@ -13,8 +13,8 @@ import {
   OfficeLedgerType,
   OfficeUnit,
 } from '@/types/office';
-import BuildingMap from './BuildingMap';
-import { groupUnitsByBuilding, ownerName } from './officeUnits';
+import UnitPicker from './UnitPicker';
+import { ownerName } from './officeUnits';
 import {
   LedgerDraft,
   STEP_TITLES,
@@ -359,34 +359,6 @@ function LedgerDone({
   );
 }
 
-function ChoiceButton({
-  selected,
-  disabled = false,
-  onClick,
-  children,
-}: Readonly<{
-  selected: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}>) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      disabled={disabled}
-      onClick={onClick}
-      className={`min-h-14 px-5 rounded-xl border-2 text-lg font-bold transition-colors disabled:cursor-not-allowed disabled:bg-gray-100 disabled:border-gray-200 disabled:text-gray-400 ${
-        selected
-          ? 'bg-blue-700 border-blue-700 text-white'
-          : 'bg-white border-gray-300 text-gray-900 hover:border-blue-700'
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
 /**
  * 氏名の入力。ふつうは姓と名を分けて入れ、プログラムが半角の空白でつなぐ（空白の種類で迷わないように）。
  * 外国籍の方・ミドルネームがあるなど、姓と名に分けられないときは 1 つの欄に、名義変更届のとおり入れる
@@ -477,7 +449,6 @@ function UnitStep({
 }>) {
   const [units, setUnits] = useState<OfficeUnit[] | null>(null);
   const [loadError, setLoadError] = useState(false);
-  const [building, setBuilding] = useState<string | null>(null);
 
   useEffect(() => {
     fetchOfficeUnits()
@@ -485,17 +456,8 @@ function UnitStep({
       .catch(() => setLoadError(true));
   }, []);
 
-  const allGroups = useMemo(
-    () => (units ? groupUnitsByBuilding(units) : []),
-    [units]
-  );
-  // 選べるお部屋がある号棟だけを選べるようにする
   const selectable = pick === 'vacant' ? isVacant : isOwned;
-  const groups = allGroups.filter((g) => g.units.some(selectable));
   const selectedUnit = units?.find((u) => u.name === value);
-  const currentBuilding =
-    building ?? selectedUnit?.building ?? groups[0]?.building ?? null;
-  const current = groups.find((g) => g.building === currentBuilding);
 
   if (loadError) {
     return (
@@ -508,59 +470,17 @@ function UnitStep({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <span className="text-lg font-medium">
-          号棟（配置図の棟を押す）
-          {currentBuilding && (
-            <span className="ml-2 font-bold">
-              ・ いま {currentBuilding}号棟
-            </span>
-          )}
-        </span>
-        <BuildingMap
-          available={groups.map((g) => g.building)}
-          selected={currentBuilding}
-          onSelect={setBuilding}
-        />
-        <details className="text-base">
-          <summary className="cursor-pointer text-blue-700 font-medium min-h-11 flex items-center">
-            号棟の番号の一覧から選ぶ
-          </summary>
-          <div className="flex flex-wrap gap-2 mt-2">
-            {groups.map((group) => (
-              <ChoiceButton
-                key={group.building}
-                selected={group.building === currentBuilding}
-                onClick={() => setBuilding(group.building)}
-              >
-                {group.building}号棟
-              </ChoiceButton>
-            ))}
-          </div>
-        </details>
-      </div>
-      {current && (
-        <div className="flex flex-col gap-2">
-          <span className="text-lg font-medium">部屋番号</span>
-          <div className="flex flex-wrap gap-2">
-            {current.units.map((unit) => (
-              <ChoiceButton
-                key={unit.id}
-                selected={unit.name === value}
-                disabled={!selectable(unit)}
-                onClick={() => onChange(unit)}
-              >
-                {unit.room}
-              </ChoiceButton>
-            ))}
-          </div>
-          <p className="text-base text-gray-600">
-            {pick === 'vacant'
-              ? '所有している組合員がいるお部屋は、押せません（所有者が替わるときは「名義変更」を使います）'
-              : '所有している組合員がいないお部屋は、押せません（最初の所有者は「所有者を登録する」で登録します）'}
-          </p>
-        </div>
-      )}
+      <UnitPicker
+        units={units}
+        value={value}
+        selectable={selectable}
+        onChange={(unit) => unit && onChange(unit)}
+        roomHint={
+          pick === 'vacant'
+            ? '所有している組合員がいるお部屋は、押せません（所有者が替わるときは「名義変更」を使います）'
+            : '所有している組合員がいないお部屋は、押せません（最初の所有者は「所有者を登録する」で登録します）'
+        }
+      />
       {selectedUnit && (
         <p className="text-lg bg-blue-50 rounded-lg px-4 py-3">
           {selectedUnit.building}号棟 {selectedUnit.room}号室 ・ いまの組合員:{' '}

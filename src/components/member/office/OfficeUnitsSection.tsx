@@ -6,7 +6,7 @@ import {
   officeLoadErrorMessage,
 } from '@/repositories/office/officeRepository';
 import { OfficeUnits } from '@/types/office';
-import BuildingMap from './BuildingMap';
+import BuildingPicker from './BuildingPicker';
 import { groupUnitsByBuilding, ownerName } from './officeUnits';
 
 interface Props {
@@ -75,8 +75,8 @@ export default function OfficeUnitsSection({
         </p>
       </div>
 
-      <BuildingMap
-        available={groups.map((g) => g.building)}
+      <BuildingPicker
+        buildings={groups.map((g) => g.building)}
         selected={current.building}
         flagged={groups
           .filter((g) => g.conflictCount > 0)
@@ -86,39 +86,6 @@ export default function OfficeUnitsSection({
           onSelectBuilding?.(building);
         }}
       />
-
-      <details className="text-base">
-        <summary className="cursor-pointer text-blue-700 font-medium min-h-11 flex items-center">
-          号棟の番号の一覧から選ぶ
-        </summary>
-        <div
-          className="flex flex-wrap gap-2 mt-2"
-          role="group"
-          aria-label="号棟を選ぶ"
-        >
-          {groups.map((group) => {
-            const active = group.building === current.building;
-            return (
-              <button
-                key={group.building}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  setSelected(group.building);
-                  onSelectBuilding?.(group.building);
-                }}
-                className={`min-h-12 min-w-16 px-4 rounded-lg border-2 text-lg font-bold transition-colors ${
-                  active
-                    ? 'bg-blue-700 border-blue-700 text-white'
-                    : 'bg-white border-gray-300 text-gray-900 hover:border-blue-700'
-                }`}
-              >
-                {group.building}号棟
-              </button>
-            );
-          })}
-        </div>
-      </details>
 
       <h3 className="text-xl font-bold">{current.building}号棟</h3>
 
