@@ -6,16 +6,6 @@ import { redirectToLogin } from '@/shared/utils/auth';
 import FileDownloadButton from '@/components/shared/FileDownloadButton';
 import MyParkingReservations from './MyParkingReservations';
 
-/** このページから提出できるようにする予定の届出・申請（いまは準備中。押せるボタンは出さない） */
-const PLANNED_ONLINE_APPLICATIONS = [
-  '模様替え申請',
-  '不具合箇所届出',
-  'ペット飼育届出',
-  '駐車場利用申請',
-  'Kintoneパスワード初期化申請',
-  '連絡先登録・変更申請',
-] as const;
-
 export default function ApplicationsContent() {
   const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
@@ -129,20 +119,6 @@ export default function ApplicationsContent() {
                 <br />
                 左の一覧から申請書をダウンロードし、印刷・ご記入の上、管理組合事務所の窓口までお持ちください。
               </p>
-            </div>
-
-            <div>
-              <h3 className="text-sm font-semibold text-gray-700 mb-2">
-                このページからの提出（準備中）
-              </h3>
-              <p className="text-gray-600 text-sm mb-2">
-                次の届出・申請は、このページから提出できるよう準備を進めています。できるようになるまでは、紙の申請書で提出してください。
-              </p>
-              <ul className="list-disc pl-6 text-gray-600 text-sm space-y-1">
-                {PLANNED_ONLINE_APPLICATIONS.map((name) => (
-                  <li key={name}>{name}</li>
-                ))}
-              </ul>
             </div>
           </div>
         </div>

@@ -20,7 +20,9 @@ afterEach(cleanup);
 describe('届出・申請書の提出', () => {
   it('「申請する」「届出する」のボタンを出さない', async () => {
     render(<ApplicationsContent />);
-    await screen.findAllByText('ペット飼育届出');
+    // 様式はダウンロードの一覧にだけ出す（「準備中」の一覧は置かない）
+    expect(await screen.findAllByText('ペット飼育届出')).toHaveLength(1);
+    expect(screen.queryByText(/準備中/)).toBeNull();
     expect(
       screen.queryByRole('button', { name: /申請する|届出する/ })
     ).toBeNull();
