@@ -15,25 +15,24 @@ import {
   ParkingUsageSwitchInput,
 } from '@/types/office';
 import { formatJapaneseDate } from './officeLedger';
+import ParkingSpacePicker from './ParkingSpacePicker';
 import { formatPeriodRange, formatSpan } from './officeReservations';
 
-const SELECT_CLASS =
-  'min-h-12 rounded-lg border-2 border-gray-300 bg-white px-3 text-lg';
 const INPUT_CLASS = 'min-h-12 rounded-lg border-2 border-gray-300 px-3 text-lg';
 const BUTTON_CLASS =
   'min-h-12 px-6 rounded-lg bg-blue-700 text-white text-lg font-bold hover:bg-blue-800 disabled:bg-gray-400';
 
-/** 番号のプルダウンに出す、いまの状態 */
-function spaceOptionLabel(space: ParkingUsageSpace, today: string): string {
+/** 番号のボタンの下に出す、いまの状態（契約なら出さない） */
+export function spaceNote(space: ParkingUsageSpace, today: string): string {
   if (space.mode === 'end' && space.current) {
-    return `${space.number}（来客用 ${formatPeriodRange(space.current, today)}）`;
+    return `来客用 ${formatPeriodRange(space.current, today)}`;
   }
-  return `${space.number}（${space.usage}）`;
+  return space.usage === '来客用' ? '来客用' : '';
 }
 
 /**
  * 空いた契約駐車場を来客用にする・来客用を終える（OFFICE.md 0-9-1-2）。事務局員が使う。
- * 区画と番号で駐車場を選ぶと、いまの状態とこれからの予約が出る。日付を入れて押すと、Worker が M_駐車場の
+ * 地図で区画を押し、番号を押して駐車場を選ぶと、いまの状態とこれからの予約が出る。日付を入れて押すと、Worker が M_駐車場の
  * 用途と有効期間を書き換える（用途を契約に戻すのは、期間が終わったあとの定期実行）
  */
 export default function ParkingUsageSwitch({
@@ -44,7 +43,6 @@ export default function ParkingUsageSwitch({
 }>) {
   const [list, setList] = useState<ParkingUsageList | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [section, setSection] = useState('');
   const [spaceId, setSpaceId] = useState('');
   const [detail, setDetail] = useState<{
     key: string;
@@ -111,15 +109,6 @@ export default function ParkingUsageSwitch({
     return <p className="text-lg text-gray-600">読み込み中...</p>;
   }
 
-  const sections = list.sections
-    .map((s) => s.section)
-    .filter((s) => list.spaces.some((space) => space.section === s));
-  // 区画のマスタにない区画の駐車場も選べるように
-  for (const space of list.spaces) {
-    if (!sections.includes(space.section)) sections.push(space.section);
-  }
-  const spaces = list.spaces.filter((s) => s.section === section);
-
   const done = (text: string) => {
     setMessage(text);
     setReload((n) => n + 1);
@@ -131,50 +120,20 @@ export default function ParkingUsageSwitch({
       <div className="flex flex-col gap-1">
         <h2 className="text-2xl font-bold">駐車場を来客用にする・契約に戻す</h2>
         <p className="text-base text-gray-600">
-          空いた契約駐車場を、期間を決めて来客用にします。区画と番号を選んで、日付を入れて押してください。来客用の期間が終わると、次の日の朝に用途が自動で「契約」に戻ります。
+          空いた契約駐車場を、期間を決めて来客用にします。地図で区画を押し、番号を押してから、日付を入れて押してください。来客用の期間が終わると、次の日の朝に用途が自動で「契約」に戻ります。
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-4">
-        <label className="flex flex-col gap-1 text-lg font-medium">
-          <span>区画</span>
-          <select
-            className={SELECT_CLASS}
-            value={section}
-            onChange={(e) => {
-              setSection(e.target.value);
-              setSpaceId('');
-              setMessage(null);
-            }}
-          >
-            <option value="">選んでください</option>
-            {sections.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-lg font-medium">
-          <span>番号</span>
-          <select
-            className={SELECT_CLASS}
-            value={spaceId}
-            disabled={!section}
-            onChange={(e) => {
-              setSpaceId(e.target.value);
-              setMessage(null);
-            }}
-          >
-            <option value="">選んでください</option>
-            {spaces.map((s) => (
-              <option key={s.id} value={s.id}>
-                {spaceOptionLabel(s, list.date)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <ParkingSpacePicker
+        sections={list.sections}
+        spaces={list.spaces}
+        value={spaceId}
+        onChange={(space) => {
+          setSpaceId(space.id);
+          setMessage(null);
+        }}
+        detail={(space) => spaceNote(space, list.date)}
+      />
 
       {message && (
         <output className="block bg-green-50 border border-green-300 text-green-900 rounded-lg p-4 text-lg">
