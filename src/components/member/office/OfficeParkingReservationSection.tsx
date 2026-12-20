@@ -75,7 +75,7 @@ export default function OfficeParkingReservationSection() {
   // 月のカレンダーは並ぶ日（前後の月の端を含めて 28〜42 日）をまとめて読む
   const calendarDays = monthCalendarDays(month);
   const from = view === 'month' ? calendarDays[0] : date;
-  const to = view === 'month' ? calendarDays[calendarDays.length - 1] : date;
+  const to = view === 'month' ? (calendarDays.at(-1) ?? date) : date;
   const loadKey = `${from}#${to}#${reload}`;
   useEffect(() => {
     if (!master) return;
