@@ -83,6 +83,95 @@ export function lineProblem(preview: KohoAnnouncementPreview): string | null {
   return null;
 }
 
+/** 確認画面の LINE の部分（LINE で知らせるなら届く文面・人数・画像・テスト送信、知らせないならその一文） */
+function LinePreviewBox({
+  notifyLine,
+  preview,
+  lineImages,
+  problem,
+  busy,
+  testDone,
+  onTestSend,
+}: Readonly<{
+  notifyLine: boolean;
+  preview: KohoAnnouncementPreview;
+  lineImages: ResizedImage[];
+  problem: string | null;
+  busy: boolean;
+  testDone: string | null;
+  onTestSend: () => void;
+}>) {
+  if (!notifyLine) {
+    return (
+      <p className="text-lg text-gray-700">
+        LINE では送りません（kintone に登録し、組合員の kintone
+        に通知するだけです）。
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2 border-2 border-green-600 rounded-xl p-4">
+      <p className="text-lg font-bold">
+        LINE でも知らせます
+        {preview.line?.recipients != null &&
+          `（友だち 約 ${preview.line.recipients} 人）`}
+      </p>
+      {preview.line?.remaining != null && (
+        <p className="text-base text-gray-700">
+          今月の残りの通数: {preview.line.remaining} 通
+        </p>
+      )}
+      <p className="text-base text-gray-700">届く文面:</p>
+      <pre className="whitespace-pre-wrap break-all bg-green-50 rounded-lg p-3 text-base font-sans">
+        {preview.lineText}
+      </pre>
+      {lineImages.length > 0 && (
+        <>
+          <p className="text-base text-gray-700">
+            続けて届く画像（{lineImages.length} 枚）:
+          </p>
+          <ul className="flex flex-wrap gap-3">
+            {lineImages.map((image) => (
+              <li key={image.name}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- ブラウザで作った一時的な画像 */}
+                <img
+                  src={image.url}
+                  alt={`LINE に載せる画像: ${image.name}`}
+                  className="h-32 w-32 rounded-lg border border-gray-300 object-cover"
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="text-base font-bold text-red-800">
+        送ったあとは取り消せません。
+      </p>
+      {problem ? (
+        <p className="text-base text-red-800">{problem}</p>
+      ) : (
+        <button
+          type="button"
+          onClick={onTestSend}
+          disabled={busy}
+          className={`self-start ${SECONDARY}`}
+        >
+          運営の LINE にだけテスト送信
+        </button>
+      )}
+      {testDone && (
+        <output className="block text-base text-green-900">{testDone}</output>
+      )}
+    </div>
+  );
+}
+
+/** 「出す」ボタンの文字 */
+function sendButtonText(busy: boolean, notifyLine: boolean): string {
+  if (busy) return '送っています...';
+  return notifyLine ? '出して、LINE でも送る' : '出す';
+}
+
 function errorMessages(e: unknown, fallback: string): string[] {
   return e instanceof KohoRequestError ? e.messages : [fallback];
 }
@@ -366,67 +455,16 @@ export default function KohoAnnouncementSection({
                     {input.body}
                   </p>
 
-                  {!lineEnabled ? null : input.notifyLine ? (
-                    <div className="flex flex-col gap-2 border-2 border-green-600 rounded-xl p-4">
-                      <p className="text-lg font-bold">
-                        LINE でも知らせます
-                        {preview.line?.recipients != null &&
-                          `（友だち 約 ${preview.line.recipients} 人）`}
-                      </p>
-                      {preview.line?.remaining != null && (
-                        <p className="text-base text-gray-700">
-                          今月の残りの通数: {preview.line.remaining} 通
-                        </p>
-                      )}
-                      <p className="text-base text-gray-700">届く文面:</p>
-                      <pre className="whitespace-pre-wrap break-all bg-green-50 rounded-lg p-3 text-base font-sans">
-                        {preview.lineText}
-                      </pre>
-                      {lineImages.length > 0 && (
-                        <>
-                          <p className="text-base text-gray-700">
-                            続けて届く画像（{lineImages.length} 枚）:
-                          </p>
-                          <ul className="flex flex-wrap gap-3">
-                            {lineImages.map((image) => (
-                              <li key={image.name}>
-                                {/* eslint-disable-next-line @next/next/no-img-element -- ブラウザで作った一時的な画像 */}
-                                <img
-                                  src={image.url}
-                                  alt={`LINE に載せる画像: ${image.name}`}
-                                  className="h-32 w-32 rounded-lg border border-gray-300 object-cover"
-                                />
-                              </li>
-                            ))}
-                          </ul>
-                        </>
-                      )}
-                      <p className="text-base font-bold text-red-800">
-                        送ったあとは取り消せません。
-                      </p>
-                      {problem ? (
-                        <p className="text-base text-red-800">{problem}</p>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={testSend}
-                          disabled={busy}
-                          className={`self-start ${SECONDARY}`}
-                        >
-                          運営の LINE にだけテスト送信
-                        </button>
-                      )}
-                      {testDone && (
-                        <output className="block text-base text-green-900">
-                          {testDone}
-                        </output>
-                      )}
-                    </div>
-                  ) : (
-                    <p className="text-lg text-gray-700">
-                      LINE では送りません（kintone に登録し、組合員の kintone
-                      に通知するだけです）。
-                    </p>
+                  {lineEnabled && (
+                    <LinePreviewBox
+                      notifyLine={input.notifyLine}
+                      preview={preview}
+                      lineImages={lineImages}
+                      problem={problem}
+                      busy={busy}
+                      testDone={testDone}
+                      onTestSend={testSend}
+                    />
                   )}
 
                   <div className="flex flex-wrap gap-3">
@@ -436,11 +474,7 @@ export default function KohoAnnouncementSection({
                       disabled={busy || problem !== null}
                       className={PRIMARY}
                     >
-                      {busy
-                        ? '送っています...'
-                        : input.notifyLine
-                          ? '出して、LINE でも送る'
-                          : '出す'}
+                      {sendButtonText(busy, input.notifyLine)}
                     </button>
                     <button
                       type="button"
