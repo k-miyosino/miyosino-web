@@ -11,10 +11,16 @@ import {
 import { KohoLinks, KohoNotice } from '@/types/koho';
 import { LINE_NOTICE_ENABLED } from '@/shared/constants/features';
 import { MenuCard, MenuGroup } from '../MemberMenu';
+import { groupKintoneApps } from './kohoMenu';
+import {
+  KintoneAppCard,
+  KohoMemberDocs,
+  KohoSiteContent,
+} from './KohoMenuParts';
 import KohoAnnouncementSection from './KohoAnnouncementSection';
 import KohoRequestSection from './KohoRequestSection';
 
-type View = 'home' | 'announce' | 'request' | 'links';
+type View = 'home' | 'announce' | 'request' | 'site' | 'docs';
 
 /** お知らせのカードに出す状態（LINE で送れていないものがあれば、その数。LINE を隠しているときは出さない） */
 export function announceStatus(
@@ -31,6 +37,8 @@ export function announceStatus(
 /**
  * 広報ページ（KOHO.md 4・5 章、LINE.md）。
  * 事務員のページと同じく、トップにメニューを並べ、押すとその画面だけを出す。
+ * メニューは道具（kintone・microCMS）ではなく、何を直すかで分ける（KOHO.md 4 章）:
+ * 組合員に知らせる（よく使う。kintone のボタンをトップに直接出す）・ホームページの中身・組合員専用ページの資料。
  * ログイン中の人は、組合運用ページの上のバーに出すので、ここには出さない。
  * リンクの中身は koho Worker が広報委員にだけ返す
  */
@@ -97,6 +105,7 @@ export default function KohoHome() {
     setView(next);
     window.scrollTo({ top: 0 });
   };
+  const apps = groupKintoneApps(links.kintone);
 
   if (view !== 'home') {
     return (
@@ -108,148 +117,72 @@ export default function KohoHome() {
         >
           ← メニューに戻る
         </button>
-        {view === 'announce' && <KohoAnnouncementSection />}
-        {view === 'request' && <KohoRequestSection />}
-        {view === 'links' && (
-          <KohoLinkList links={links} onOpenRequest={() => open('request')} />
+        {view === 'announce' && (
+          <>
+            <KohoAnnouncementSection />
+            {apps.announcements && (
+              // 出したお知らせを直す・消すときだけ kintone を開く。新しく出すのはこの画面から（承認を通すため）
+              <div className="bg-gray-50 border border-gray-300 rounded-2xl p-6 flex flex-col gap-3">
+                <h2 className="text-xl font-bold">
+                  出したお知らせを直す・消す
+                </h2>
+                <p className="text-base text-gray-700">
+                  kintone のお知らせの一覧を開きます。{apps.announcements.note}
+                </p>
+                <a
+                  href={apps.announcements.listUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="self-start inline-flex items-center min-h-12 px-5 rounded-xl border-2 border-blue-700 text-blue-800 hover:bg-blue-50 text-lg font-bold"
+                >
+                  kintone のお知らせの一覧を開く
+                </a>
+              </div>
+            )}
+          </>
         )}
+        {view === 'request' && <KohoRequestSection />}
+        {view === 'site' && (
+          <KohoSiteContent
+            microcms={links.microcms}
+            kintoneApps={apps.site}
+            onOpenRequest={() => open('request')}
+          />
+        )}
+        {view === 'docs' && <KohoMemberDocs apps={apps.memberDocs} />}
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-8 text-gray-900">
-      <MenuGroup title="組合員に知らせる・頼む">
+      <MenuGroup title="組合員に知らせる（よく使う）">
         <MenuCard
           title="お知らせを出す"
           description={`組合員専用ページの「お知らせ」に出し、組合員の kintone に通知します。${LINE_NOTICE_ENABLED ? 'LINE でも知らせられます' : ''}`}
           status={noticeStatus}
           onClick={() => open('announce')}
         />
+        {apps.frequent.map((app) => (
+          <KintoneAppCard key={app.key} app={app} />
+        ))}
+      </MenuGroup>
+
+      <MenuGroup title="ときどき直すもの">
         <MenuCard
-          title="ページの文章を直してと頼む"
-          description="アクセスの説明や団地の紹介など、ページの文章の直しを言葉で頼みます。システム管理者が確かめてから公開します"
+          title="ホームページの中身を直す"
+          description="トップや季節の写真、コミュニティ・共有施設の紹介、団地の歴史、周辺施設、各ページの文章"
           status={requestStatus}
-          onClick={() => open('request')}
+          onClick={() => open('site')}
         />
+        {apps.memberDocs.length > 0 && (
+          <MenuCard
+            title="組合員専用ページの資料"
+            description={`${apps.memberDocs.map((app) => app.name).join('・')}（あまり変えないもの）`}
+            onClick={() => open('docs')}
+          />
+        )}
       </MenuGroup>
-
-      <MenuGroup title="自分で直す">
-        <MenuCard
-          title="kintone・microCMS を開く"
-          description="お知らせ・回覧板・行事などの kintone のアプリと、写真や紹介の文章の microCMS を開きます"
-          onClick={() => open('links')}
-        />
-      </MenuGroup>
-    </div>
-  );
-}
-
-/**
- * kintone のアプリと microCMS へのリンク。
- * どちらでも直せないもの（各ページの文章など）は、「ページの文章を直してと頼む」へ案内する
- */
-function KohoLinkList({
-  links,
-  onOpenRequest,
-}: Readonly<{ links: KohoLinks; onOpenRequest: () => void }>) {
-  return (
-    <div className="flex flex-col gap-10">
-      <section className="flex flex-col gap-4" aria-labelledby="koho-kintone">
-        <div className="flex flex-col gap-1">
-          <h2 id="koho-kintone" className="text-2xl font-bold">
-            kintone で直すもの
-          </h2>
-          <p className="text-base text-gray-600">
-            ボタンを押すと kintone の画面が新しいタブで開きます。kintone
-            に保存すると、ホームページにも出ます。
-          </p>
-        </div>
-        <ul className="grid gap-4 md:grid-cols-2">
-          {links.kintone.map((app) => (
-            <li
-              key={app.key}
-              className="bg-white border border-gray-300 rounded-2xl p-6 flex flex-col gap-3"
-            >
-              <h3 className="text-xl font-bold">{app.name}</h3>
-              <p className="text-base text-gray-700">{app.where}</p>
-              {app.note && (
-                <p className="text-base text-amber-900 bg-amber-50 rounded-lg px-3 py-2">
-                  {app.note}
-                </p>
-              )}
-              <div className="flex flex-wrap gap-3 mt-auto">
-                <a
-                  href={app.addUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center min-h-12 px-5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-lg font-bold"
-                >
-                  新しく書く
-                </a>
-                <a
-                  href={app.listUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center min-h-12 px-5 rounded-xl border-2 border-blue-700 text-blue-800 hover:bg-blue-50 text-lg font-bold"
-                >
-                  一覧を開く（直す・消す）
-                </a>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="flex flex-col gap-4" aria-labelledby="koho-microcms">
-        <div className="flex flex-col gap-1">
-          <h2 id="koho-microcms" className="text-2xl font-bold">
-            microCMS で直すもの
-          </h2>
-          <p className="text-base text-gray-600">
-            写真や紹介の文章は microCMS で直します。microCMS
-            のアカウントがない人は、システム管理者に頼んでください。
-          </p>
-        </div>
-        <div className="bg-white border border-gray-300 rounded-2xl p-6 flex flex-col gap-4">
-          <ul className="flex flex-col gap-2 text-base sm:text-lg">
-            {links.microcms.items.map((item) => (
-              <li key={item.name}>
-                <span className="font-bold">{item.name}</span>
-                <span className="text-gray-600"> … {item.where}</span>
-              </li>
-            ))}
-          </ul>
-          <a
-            href={links.microcms.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="self-start inline-flex items-center min-h-12 px-5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-lg font-bold"
-          >
-            microCMS を開く
-          </a>
-        </div>
-      </section>
-
-      <section
-        className="bg-gray-50 border border-gray-300 rounded-2xl p-6 flex flex-col gap-3"
-        aria-labelledby="koho-not-here"
-      >
-        <h2 id="koho-not-here" className="text-xl font-bold">
-          ここにないもの
-        </h2>
-        <p className="text-base sm:text-lg text-gray-700">
-          各ページの文章（アクセスの説明・団地の紹介など）や、「コミュニティ」のページのいちばん上の見出しと説明文は、kintone
-          や microCMS では直せません。
-        </p>
-        <button
-          type="button"
-          onClick={onOpenRequest}
-          className="self-start inline-flex items-center min-h-12 px-5 rounded-xl border-2 border-blue-700 text-blue-800 hover:bg-blue-50 text-lg font-bold"
-        >
-          ページの文章を直してと頼む →
-        </button>
-      </section>
     </div>
   );
 }
