@@ -45,15 +45,14 @@ export default function OpsPortalHome() {
               href={role.href}
               className="flex h-full flex-col bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-slate-300 transition overflow-hidden"
             >
-              <span className={`${role.accent} h-2`} aria-hidden="true" />
+              {/* 見出しは役割の名前だけ。役割ごとの色で塗って見分けやすくする */}
+              <span
+                className={`${role.accent} px-5 py-4 text-xl font-bold text-white`}
+              >
+                {role.label}
+              </span>
               <span className="flex flex-1 flex-col p-5">
-                <span className="text-sm text-gray-600">{role.label}</span>
-                <span className="text-xl font-bold text-gray-900 mt-1">
-                  {role.pageTitle}
-                </span>
-                <span className="text-gray-700 mt-3 flex-1">
-                  {role.description}
-                </span>
+                <span className="text-gray-700 flex-1">{role.description}</span>
                 <span className="mt-4 font-medium text-slate-800">開く →</span>
               </span>
             </Link>

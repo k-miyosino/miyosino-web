@@ -10,7 +10,7 @@ import {
 } from '@/repositories/koho/kohoRepository';
 import { KohoLinks, KohoNotice } from '@/types/koho';
 import { LINE_NOTICE_ENABLED } from '@/shared/constants/features';
-import { MemberIdentityCard, MenuCard, MenuGroup } from '../MemberMenu';
+import { MenuCard, MenuGroup } from '../MemberMenu';
 import KohoAnnouncementSection from './KohoAnnouncementSection';
 import KohoRequestSection from './KohoRequestSection';
 
@@ -30,7 +30,8 @@ export function announceStatus(
 
 /**
  * 広報ページ（KOHO.md 4・5 章、LINE.md）。
- * 事務員専用ページと同じく、トップに「ログイン中」のカードとメニューを並べ、押すとその画面だけを出す。
+ * 事務員のページと同じく、トップにメニューを並べ、押すとその画面だけを出す。
+ * ログイン中の人は、組合運用ページの上のバーに出すので、ここには出さない。
  * リンクの中身は koho Worker が広報委員にだけ返す
  */
 export default function KohoHome() {
@@ -118,8 +119,6 @@ export default function KohoHome() {
 
   return (
     <div className="flex flex-col gap-8 text-gray-900">
-      <MemberIdentityCard name={links.me.name} role="広報委員" />
-
       <MenuGroup title="組合員に知らせる・頼む">
         <MenuCard
           title="お知らせを出す"
