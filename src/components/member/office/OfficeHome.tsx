@@ -15,12 +15,20 @@ import { registerDisabledReason } from './officeLedger';
 import OfficeLedgerLogList from './OfficeLedgerLogList';
 import OfficeParkingReservationSection from './OfficeParkingReservationSection';
 import OfficeParkingSection from './OfficeParkingSection';
+import ParkingUsageSwitch from './ParkingUsageSwitch';
 import OfficeUnitDetailView from './OfficeUnitDetailView';
 import OfficeUnitsSection from './OfficeUnitsSection';
 import { MemberIdentityCard, MenuCard, MenuGroup } from '../MemberMenu';
 
 type View =
-  'home' | 'units' | 'unit' | 'parking' | 'logs' | 'ledger' | 'reservations';
+  | 'home'
+  | 'units'
+  | 'unit'
+  | 'parking'
+  | 'logs'
+  | 'ledger'
+  | 'reservations'
+  | 'parkingUsage';
 
 /** 住戸の詳細を開いた元（戻るボタンの行き先） */
 type UnitOrigin = 'units' | 'parking';
@@ -158,6 +166,7 @@ export default function OfficeHome() {
         )}
         {view === 'logs' && <OfficeLedgerLogList />}
         {view === 'reservations' && <OfficeParkingReservationSection />}
+        {view === 'parkingUsage' && <ParkingUsageSwitch />}
       </div>
     );
   }
@@ -171,6 +180,14 @@ export default function OfficeHome() {
           title="来客用・臨時駐車場の予約"
           description="来客用駐車場と、年末年始・お盆の臨時駐車場（事務所用の A・B も）の予約を受けます。予約の変更・取り消し・料金の受け取りもここで"
           onClick={() => setView('reservations')}
+        />
+      </MenuGroup>
+
+      <MenuGroup title="駐車場の設定">
+        <MenuCard
+          title="駐車場を来客用にする・契約に戻す"
+          description="契約が空いた駐車場を、期間を決めて来客用にします。来客用を終えるときもここで（期間が終わると、次の日の朝に契約に戻ります）"
+          onClick={() => setView('parkingUsage')}
         />
       </MenuGroup>
 

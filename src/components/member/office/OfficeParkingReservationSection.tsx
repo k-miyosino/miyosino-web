@@ -19,7 +19,6 @@ import ParkingReservationForm, {
 import ParkingMonthCalendar from './ParkingMonthCalendar';
 import ParkingReservationGrid from './ParkingReservationGrid';
 import ParkingSectionMap from './ParkingSectionMap';
-import ParkingUsageSwitch from './ParkingUsageSwitch';
 import {
   addDays,
   atHour,
@@ -41,7 +40,7 @@ export default function OfficeParkingReservationSection() {
   const [units, setUnits] = useState<OfficeUnit[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [date, setDate] = useState(todayJst());
-  // 最初は月のカレンダー。日を押すとその日の時間の表。「駐車場の切り替え」で空いた契約駐車場を来客用にする
+  // 最初は月のカレンダー。日を押すとその日の時間の表
   const [view, setView] = useState<View>('month');
   const [month, setMonth] = useState(todayJst().slice(0, 7));
   const [section, setSection] = useState<string | null>(null);
@@ -54,18 +53,6 @@ export default function OfficeParkingReservationSection() {
   const [reload, setReload] = useState(0);
   const [target, setTarget] = useState<ReservationFormTarget | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  // 駐車場を切り替えたら、予約できる駐車場の一覧を読み直す
-  const [spacesReload, setSpacesReload] = useState(0);
-
-  useEffect(() => {
-    if (spacesReload === 0) return;
-    fetchParkingSpaces()
-      .then(setMaster)
-      .catch(() => {
-        // 読み直せなくても、前の一覧のまま使える（開き直せば新しくなる）
-      });
-  }, [spacesReload]);
-
   useEffect(() => {
     Promise.all([fetchParkingSpaces(), fetchOfficeUnits()])
       .then(([spaces, unitList]) => {
@@ -90,7 +77,7 @@ export default function OfficeParkingReservationSection() {
   const to = view === 'month' ? (calendarDays.at(-1) ?? date) : date;
   const loadKey = `${from}#${to}#${reload}`;
   useEffect(() => {
-    if (!master || view === 'switch') return;
+    if (!master) return;
     let cancelled = false;
     const key = `${from}#${to}#${reload}`;
     fetchParkingReservations(from, to)
@@ -112,7 +99,7 @@ export default function OfficeParkingReservationSection() {
     return () => {
       cancelled = true;
     };
-  }, [master, from, to, reload, view]);
+  }, [master, from, to, reload]);
   const current = loaded?.key === loadKey ? loaded : null;
   const reservations = current?.reservations ?? null;
   const loadError = current?.error ?? null;
@@ -161,28 +148,6 @@ export default function OfficeParkingReservationSection() {
     setReload((n) => n + 1);
   };
 
-  const viewSwitch = (
-    <ViewSwitch
-      view={view}
-      onMonth={openMonth}
-      onDay={() => openDay(date)}
-      onSwitch={() => {
-        setView('switch');
-        setTarget(null);
-        setMessage(null);
-      }}
-    />
-  );
-  if (view === 'switch') {
-    return (
-      <section className="flex flex-col gap-5 text-gray-900">
-        <h2 className="text-2xl font-bold">来客用・臨時駐車場の予約</h2>
-        {viewSwitch}
-        <ParkingUsageSwitch onChanged={() => setSpacesReload((n) => n + 1)} />
-      </section>
-    );
-  }
-
   const cancelled =
     view === 'day'
       ? (reservations ?? []).filter(
@@ -225,7 +190,7 @@ export default function OfficeParkingReservationSection() {
         {section && <span className="text-lg">区画 {section} を表示中</span>}
       </div>
 
-      {viewSwitch}
+      <ViewSwitch view={view} onMonth={openMonth} onDay={() => openDay(date)} />
 
       {view === 'day' && (
         <DayPicker date={date} today={master.date} onChange={setDate} />
@@ -303,19 +268,17 @@ export default function OfficeParkingReservationSection() {
   );
 }
 
-type View = 'month' | 'day' | 'switch';
+type View = 'month' | 'day';
 
-/** 月のカレンダー・日の表・駐車場の切り替えを切り替える */
+/** 月のカレンダーと日の表を切り替える */
 function ViewSwitch({
   view,
   onMonth,
   onDay,
-  onSwitch,
 }: Readonly<{
   view: View;
   onMonth: () => void;
   onDay: () => void;
-  onSwitch: () => void;
 }>) {
   const tabClass = (active: boolean) =>
     `min-h-12 px-5 text-lg font-bold border-2 first:rounded-l-lg last:rounded-r-lg ${
@@ -341,14 +304,6 @@ function ViewSwitch({
         onClick={onDay}
       >
         日の表
-      </button>
-      <button
-        type="button"
-        aria-pressed={view === 'switch'}
-        className={tabClass(view === 'switch')}
-        onClick={onSwitch}
-      >
-        駐車場の切り替え
       </button>
     </fieldset>
   );
