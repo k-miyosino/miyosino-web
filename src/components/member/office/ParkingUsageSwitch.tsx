@@ -137,7 +137,7 @@ export default function ParkingUsageSwitch({
 
       <div className="flex flex-wrap gap-4">
         <label className="flex flex-col gap-1 text-lg font-medium">
-          区画
+          <span>区画</span>
           <select
             className={SELECT_CLASS}
             value={section}
@@ -156,7 +156,7 @@ export default function ParkingUsageSwitch({
           </select>
         </label>
         <label className="flex flex-col gap-1 text-lg font-medium">
-          番号
+          <span>番号</span>
           <select
             className={SELECT_CLASS}
             value={spaceId}
@@ -335,7 +335,7 @@ function StartForm({
       <h4 className="text-lg font-bold">来客用にする</h4>
       <div className="flex flex-wrap items-end gap-4">
         <label className="flex flex-col gap-1 text-lg font-medium">
-          来客用にする最初の日
+          <span>来客用にする最初の日</span>
           <input
             type="date"
             required
@@ -346,7 +346,7 @@ function StartForm({
           />
         </label>
         <label className="flex flex-col gap-1 text-lg font-medium">
-          来客用の最後の日
+          <span>来客用の最後の日</span>
           <input
             type="date"
             min={start}
@@ -364,7 +364,7 @@ function StartForm({
             checked={openEnded}
             onChange={(e) => setOpenEnded(e.target.checked)}
           />
-          終わりは未定
+          <span>終わりは未定</span>
         </label>
       </div>
       <Errors errors={errors} />
@@ -410,7 +410,7 @@ function EndForm({
         です。最後の日より後に予約が残っていると終えられません（窓口で連絡して取り消してから終えてください）。まだ始まっていない期間は、最初の日の前の日にすると、来客用にするのをやめます。
       </p>
       <label className="flex flex-col gap-1 text-lg font-medium w-fit">
-        来客用の最後の日
+        <span>来客用の最後の日</span>
         <input
           type="date"
           required

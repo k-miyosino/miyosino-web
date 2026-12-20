@@ -156,19 +156,27 @@ export function parseUsageSwitchInput(body: unknown): Parsed<UsageSwitchInput> {
   const revision = typeof b.revision === 'string' || typeof b.revision === 'number' ? String(b.revision) : '';
   const errors: string[] = [];
   if (!REVISION_PATTERN.test(revision)) errors.push('画面を開き直してから、もう一度切り替えてください（版がありません）');
-  if (b.action === 'start') {
-    const start = typeof b.start === 'string' ? b.start : '';
-    const end = typeof b.end === 'string' ? b.end : '';
-    if (!isValidDate(start)) errors.push('来客用にする最初の日を入れてください');
-    if (end !== '' && !isValidDate(end)) errors.push('来客用の最後の日の形が正しくありません');
-    return errors.length > 0 ? { ok: false, errors } : { ok: true, value: { action: 'start', start, end, revision } };
-  }
-  if (b.action === 'end') {
-    const lastDay = typeof b.lastDay === 'string' ? b.lastDay : '';
-    if (!isValidDate(lastDay)) errors.push('来客用の最後の日を入れてください');
-    return errors.length > 0 ? { ok: false, errors } : { ok: true, value: { action: 'end', lastDay, revision } };
-  }
+  if (b.action === 'start') return parseStartInput(b, revision, errors);
+  if (b.action === 'end') return parseEndInput(b, revision, errors);
   return { ok: false, errors: ['何をするか（来客用にする・来客用を終える）が分かりません'] };
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function parseStartInput(b: Record<string, unknown>, revision: string, errors: string[]): Parsed<UsageSwitchInput> {
+  const start = text(b.start);
+  const end = text(b.end);
+  if (!isValidDate(start)) errors.push('来客用にする最初の日を入れてください');
+  if (end !== '' && !isValidDate(end)) errors.push('来客用の最後の日の形が正しくありません');
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, value: { action: 'start', start, end, revision } };
+}
+
+function parseEndInput(b: Record<string, unknown>, revision: string, errors: string[]): Parsed<UsageSwitchInput> {
+  const lastDay = text(b.lastDay);
+  if (!isValidDate(lastDay)) errors.push('来客用の最後の日を入れてください');
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, value: { action: 'end', lastDay, revision } };
 }
 
 // ---- 書き換えの計画 ----
@@ -184,6 +192,11 @@ export interface UsagePlan {
 
 function formatPeriod(start: string, end: string): string {
   return `${start}〜${end || '終わり未定'}`;
+}
+
+/** 重なった期間の行の説明（「年末年始（2026-12-29〜2027-01-03）、…」） */
+function describeRows(rows: PeriodRow[]): string {
+  return rows.map((r) => (r.label || '期間') + '（' + formatPeriod(r.start, r.end) + '）').join('、');
 }
 
 /** この画面で足した期間がすべて今日より前に終わっていれば、用途を契約に戻してよい */
@@ -212,7 +225,7 @@ export function planStart(
   if (input.end !== '' && input.end < input.start) errors.push('来客用の最後の日は、最初の日より後にしてください');
   const overlapping = rows.filter((row) => isValidRow(row) && periodsOverlap(row, input));
   if (overlapping.length > 0) {
-    errors.push(`有効期間のほかの行と重なります: ${overlapping.map((r) => `${r.label || '期間'}（${formatPeriod(r.start, r.end)}）`).join('、')}`);
+    errors.push(`有効期間のほかの行と重なります: ${describeRows(overlapping)}`);
   }
   if (errors.length > 0) return { ok: false, errors };
   return {
@@ -249,12 +262,13 @@ export function planEnd(
   const removed = input.lastDay === dayBefore;
   const others = rows.filter((row, i) => i !== index && isValidRow(row) && periodsOverlap(row, changed));
   if (!removed && others.length > 0) {
-    errors.push(`有効期間のほかの行と重なります: ${others.map((r) => `${r.label || '期間'}（${formatPeriod(r.start, r.end)}）`).join('、')}`);
+    errors.push(`有効期間のほかの行と重なります: ${describeRows(others)}`);
   }
   if (errors.length > 0) return { ok: false, errors };
   const next = removed ? rows.filter((_, i) => i !== index) : rows.map((row, i) => (i === index ? changed : row));
   const revert = shouldRevertToContract(next, today);
-  const what = removed ? `来客用にするのをやめる（${formatPeriod(target.start, target.end)}）` : `来客用を終える ${formatPeriod(target.start, input.lastDay)}`;
+  const range = removed ? formatPeriod(target.start, target.end) : formatPeriod(target.start, input.lastDay);
+  const what = removed ? `来客用にするのをやめる（${range}）` : `来客用を終える ${range}`;
   return {
     ok: true,
     value: {

@@ -1008,8 +1008,12 @@ async function loadUsageSpace(env: Env, apps: ParkingApps, id: string): Promise<
 
 /** その駐車場の「予約中」の予約のうち、from の 0 時より後に終わり、to の翌日の 0 時より前に始まるもの（to が空なら終わりなし） */
 async function loadReservationsBetween(env: Env, apps: ParkingApps, code: string, from: string, to: string) {
-  const conditions = [`parking = "${code}"`, `status in ("${ACTIVE}")`, `end_at > "${jstToKintone(`${from}T00:00`)}"`];
-  if (to) conditions.push(`start_at < "${jstToKintone(`${addDays(to, 1)}T00:00`)}"`);
+  const after = jstToKintone(from + 'T00:00');
+  const conditions = [`parking = "${code}"`, `status in ("${ACTIVE}")`, `end_at > "${after}"`];
+  if (to) {
+    const before = jstToKintone(addDays(to, 1) + 'T00:00');
+    conditions.push(`start_at < "${before}"`);
+  }
   const records = await fetchAllRecords<ReservationRecord>(env, apps.reservation, RESERVATION_FIELDS, conditions.join(' and '));
   return records.map(toReservationView).sort((a, b) => a.start.localeCompare(b.start));
 }
@@ -1092,6 +1096,22 @@ async function handleUsageSwitch(
   }
 }
 
+/** 駐車場の切り替え（OFFICE.md 0-9-1-2）の経路 */
+async function routeParkingUsage(
+  request: Request,
+  env: Env,
+  apps: ParkingApps,
+  payload: JWTPayload,
+  path: string,
+  origin?: string
+): Promise<Response> {
+  if (request.method === 'GET' && path === '/office/parking-usage') return handleUsageSpaces(env, apps, origin);
+  const usage = /^\/office\/parking-usage\/(\d{1,10})$/.exec(path);
+  if (usage && request.method === 'GET') return handleUsageSpace(usage[1], env, apps, origin);
+  if (usage && request.method === 'POST') return handleUsageSwitch(usage[1], request, env, apps, payload, origin);
+  return jsonResponse({ error: 'Not found' }, 404, origin);
+}
+
 /** 予約の API の経路。予約の API でなければ null */
 async function routeParking(
   request: Request,
@@ -1118,10 +1138,7 @@ async function routeParking(
     return handleReservationUpdate(match[1], request, env, apps, payload, origin);
   }
   if (match && request.method === 'POST' && match[2]) return handleReservationCancel(match[1], env, apps, origin);
-  if (request.method === 'GET' && path === '/office/parking-usage') return handleUsageSpaces(env, apps, origin);
-  const usage = /^\/office\/parking-usage\/(\d{1,10})$/.exec(path);
-  if (usage && request.method === 'GET') return handleUsageSpace(usage[1], env, apps, origin);
-  if (usage && request.method === 'POST') return handleUsageSwitch(usage[1], request, env, apps, payload, origin);
+  if (path.startsWith('/office/parking-usage')) return routeParkingUsage(request, env, apps, payload, path, origin);
   return jsonResponse({ error: 'Not found' }, 404, origin);
 }
 
