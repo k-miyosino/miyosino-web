@@ -6,17 +6,23 @@ import { describe, expect, it } from 'vitest';
 import { ParkingReservation, ParkingSpace } from '@/types/office';
 import {
   addDays,
+  addMonths,
   atHour,
   closedReason,
   countNights,
   daySegments,
+  daySummary,
   defaultEnd,
   estimateFee,
+  formatPeriodRange,
   formatSpan,
   isHourFree,
+  monthCalendarDays,
+  periodLabel,
   reservationToInput,
   spacesInSection,
   todayJst,
+  weekday,
 } from './officeReservations';
 
 function space(patch: Partial<ParkingSpace> = {}): ParkingSpace {
@@ -109,6 +115,55 @@ describe('予約できる日', () => {
       '予約できる期間の外'
     );
   });
+
+  it('終了日が空の期間は、開始日からずっと（終わり未定）', () => {
+    const openEnded = space({
+      periods: [{ label: '契約が空いた', start: '2027-01-01', end: '' }],
+    });
+    expect(closedReason(openEnded, '2026-12-31')).toBe('予約できる期間の外');
+    expect(closedReason(openEnded, '2027-01-01')).toBeNull();
+    expect(closedReason(openEnded, '2030-06-01')).toBeNull();
+  });
+});
+
+describe('有効期間の表示', () => {
+  it('同じ年なら月/日、違えば年も付ける。終了日が空なら終わり未定', () => {
+    expect(
+      formatPeriodRange(
+        { label: '', start: '2026-11-01', end: '2026-11-30' },
+        '2026-11-15'
+      )
+    ).toBe('11/1〜11/30');
+    expect(
+      formatPeriodRange(
+        { label: '', start: '2026-12-29', end: '2027-01-03' },
+        '2026-12-30'
+      )
+    ).toBe('12/29〜2027/1/3');
+    expect(
+      formatPeriodRange(
+        { label: '', start: '2026-11-01', end: '' },
+        '2026-11-15'
+      )
+    ).toBe('11/1〜終わり未定');
+  });
+
+  it('表に出すのは、その日を含む期間、なければ次の期間、なければ最後の期間', () => {
+    const periods = [
+      { label: '夏', start: '2026-08-13', end: '2026-08-16' },
+      { label: '冬', start: '2026-12-29', end: '2027-01-03' },
+    ];
+    expect(periodLabel(space({ periods }), '2026-08-14')).toBe(
+      '期間 8/13〜8/16'
+    );
+    expect(periodLabel(space({ periods }), '2026-10-01')).toBe(
+      '期間 12/29〜2027/1/3'
+    );
+    expect(periodLabel(space({ periods }), '2027-02-01')).toBe(
+      '期間 2026/12/29〜1/3'
+    );
+    expect(periodLabel(space(), '2026-10-01')).toBe('');
+  });
 });
 
 describe('表の帯', () => {
@@ -183,5 +238,74 @@ describe('表示と入力', () => {
     const spaces = [space(), space({ code: 'A-A', section: 'A' })];
     expect(spacesInSection(spaces, null)).toHaveLength(2);
     expect(spacesInSection(spaces, 'A').map((s) => s.code)).toEqual(['A-A']);
+  });
+});
+
+describe('月のカレンダー', () => {
+  it('addMonths は年をまたぐ', () => {
+    expect(addMonths('2026-12', 1)).toBe('2027-01');
+    expect(addMonths('2027-01', -1)).toBe('2026-12');
+    expect(addMonths('2026-05', 12)).toBe('2027-05');
+  });
+
+  it('日曜始まりで、1 日の週から末日の週まで並べる', () => {
+    // 2026-12-01 は火曜、12-31 は木曜
+    const days = monthCalendarDays('2026-12');
+    expect(days[0]).toBe('2026-11-29');
+    expect(days.at(-1)).toBe('2027-01-02');
+    expect(days).toHaveLength(35);
+    expect(weekday(days[0])).toBe(0);
+  });
+
+  it('6 週になる月もある', () => {
+    // 2026-08-01 は土曜、08-31 は月曜
+    const days = monthCalendarDays('2026-08');
+    expect(days[0]).toBe('2026-07-26');
+    expect(days).toHaveLength(42);
+  });
+
+  it('daySummary は予約の数・予約できる台数・空きの台数を数える', () => {
+    const spaces = [
+      space({ code: 'A' }),
+      space({ code: 'B' }),
+      space({ code: 'C', availability: '使用停止' }),
+      space({
+        code: 'D',
+        usage: '臨時',
+        periods: [
+          { label: '年末年始', start: '2026-12-29', end: '2027-01-03' },
+        ],
+      }),
+    ];
+    const list = [
+      reservation('1', '2026-12-20T09:00', '2026-12-20T11:00', {
+        parking: 'A',
+      }),
+      reservation('2', '2026-12-20T13:00', '2026-12-20T15:00', {
+        parking: 'A',
+      }),
+      reservation('3', '2026-12-19T20:00', '2026-12-20T08:00', {
+        parking: 'B',
+      }),
+      reservation('4', '2026-12-20T10:00', '2026-12-20T12:00', {
+        parking: 'B',
+        status: '取り消し',
+      }),
+    ];
+    expect(daySummary(spaces, list, '2026-12-20')).toEqual({
+      reservations: 3,
+      open: 2,
+      free: 0,
+    });
+    expect(daySummary(spaces, list, '2026-12-21')).toEqual({
+      reservations: 0,
+      open: 2,
+      free: 2,
+    });
+    expect(daySummary(spaces, list, '2026-12-30')).toEqual({
+      reservations: 0,
+      open: 3,
+      free: 3,
+    });
   });
 });

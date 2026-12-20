@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   OfficeInputError,
   cancelParkingReservation,
@@ -20,7 +20,8 @@ import {
   formatSpan,
   reservationToInput,
 } from './officeReservations';
-import { groupUnitsByBuilding, ownerName } from './officeUnits';
+import UnitPicker from './UnitPicker';
+import { ownerName } from './officeUnits';
 
 /** 外部の人の予約で予約者にする事務局長のログイン名を、この端末に覚えておくキー（次の代理予約で打たずに済むように） */
 const PROXY_RESERVER_KEY = 'office.parking.proxyReserver';
@@ -148,10 +149,12 @@ export default function ParkingReservationForm({
     try {
       await cancelParkingReservation(target.reservation.id);
       onDone(`予約を取り消しました（予約番号 ${target.reservation.id}）`);
-    } catch {
-      setErrors([
-        '取り消せませんでした。時間をおいて、もう一度押してください。',
-      ]);
+    } catch (e) {
+      setErrors(
+        e instanceof OfficeInputError
+          ? e.messages
+          : ['取り消せませんでした。時間をおいて、もう一度押してください。']
+      );
     } finally {
       setSaving(false);
     }
@@ -369,15 +372,12 @@ function ReserverFields({
   units: OfficeUnit[];
   update: (patch: Partial<ParkingReservationInput>) => void;
 }>) {
-  const groups = useMemo(() => groupUnitsByBuilding(units), [units]);
   const selectedUnit = units.find((u) => u.name === input.property);
-  const [building, setBuilding] = useState(selectedUnit?.building ?? '');
-  const rooms = groups.find((g) => g.building === building)?.units ?? [];
 
-  const pickUnit = (name: string) => {
-    const unit = units.find((u) => u.name === name);
+  // 号棟を選び直したときは unit が null（住戸と予約者を空にする）
+  const pickUnit = (unit: OfficeUnit | null) => {
     update({
-      property: name,
+      property: unit?.name ?? '',
       reserver: unit?.owner && !unit.ownerConflict ? unit.owner.userCode : '',
     });
   };
@@ -435,40 +435,12 @@ function ReserverFields({
         </label>
       ) : (
         <div className="flex flex-wrap items-end gap-4">
-          <label className={labelClass}>
-            <span>号棟</span>
-            <select
-              className={inputClass}
-              value={building}
-              onChange={(e) => {
-                setBuilding(e.target.value);
-                update({ property: '', reserver: '' });
-              }}
-            >
-              <option value="">選ぶ</option>
-              {groups.map((g) => (
-                <option key={g.building} value={g.building}>
-                  {g.building}号棟
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={labelClass}>
-            <span>部屋</span>
-            <select
-              className={inputClass}
-              value={input.property}
-              disabled={!building}
-              onChange={(e) => pickUnit(e.target.value)}
-            >
-              <option value="">選ぶ</option>
-              {rooms.map((u) => (
-                <option key={u.id} value={u.name}>
-                  {u.room}号室
-                </option>
-              ))}
-            </select>
-          </label>
+          <UnitPicker
+            layout="select"
+            units={units}
+            value={input.property}
+            onChange={pickUnit}
+          />
           <ReserverNote unit={selectedUnit} reserver={input.reserver} />
         </div>
       )}

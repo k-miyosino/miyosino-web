@@ -1,7 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { fetchOfficeParking } from '@/repositories/office/officeRepository';
+import {
+  fetchOfficeParking,
+  officeLoadErrorMessage,
+} from '@/repositories/office/officeRepository';
 import { OfficeParkingList } from '@/types/office';
 import {
   EMPTY_PARKING_QUERY,
@@ -35,9 +38,12 @@ export default function OfficeParkingSection({ onOpenUnit }: Readonly<Props>) {
   useEffect(() => {
     fetchOfficeParking()
       .then(setData)
-      .catch(() =>
+      .catch((e: unknown) =>
         setError(
-          '駐車場の契約を読み込めませんでした。時間をおいて、もう一度開いてください。'
+          officeLoadErrorMessage(
+            e,
+            '駐車場の契約を読み込めませんでした。時間をおいて、もう一度開いてください。'
+          )
         )
       );
   }, []);

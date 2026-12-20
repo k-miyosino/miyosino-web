@@ -12,8 +12,11 @@ import {
   ParkingReservationInput,
   ParkingReservationList,
   ParkingSpaceList,
+  ParkingUsageDetail,
+  ParkingUsageList,
+  ParkingUsageSwitchInput,
 } from '@/types/office';
-import { getToken } from '@/shared/utils/auth';
+import { getToken, silentRefresh } from '@/shared/utils/auth';
 
 const OFFICE_API_ENDPOINT =
   process.env.NEXT_PUBLIC_OFFICE_API_URL ||
@@ -35,15 +38,47 @@ export class OfficeInputError extends Error {
   }
 }
 
-async function requestOfficeApi<T>(
-  path: string,
-  init?: RequestInit
-): Promise<T> {
-  const token = getToken();
-  if (!token) {
-    throw new Error('認証トークンがありません');
+/** ログインの期限が切れて、自動の更新もできなかったときに画面に出すことば */
+export const OFFICE_AUTH_EXPIRED_MESSAGE =
+  'ログインの期限が切れました。ページを開き直すか、ログインし直してください。';
+
+/**
+ * ログインの期限が切れて、自動で更新もできなかったとき（office Worker が 401 を返したとき）に投げる。
+ * 入力の誤りと同じく画面にそのまま出せるので OfficeInputError として扱える
+ */
+export class OfficeAuthExpiredError extends OfficeInputError {
+  constructor() {
+    super([OFFICE_AUTH_EXPIRED_MESSAGE]);
+    this.name = 'OfficeAuthExpiredError';
   }
-  const response = await fetch(`${OFFICE_API_ENDPOINT}${path}`, {
+}
+
+/** 読み込みに失敗したときに画面に出すことば。ログインの期限切れならそう伝え、ほかは fallback */
+export function officeLoadErrorMessage(
+  error: unknown,
+  fallback: string
+): string {
+  return error instanceof OfficeAuthExpiredError
+    ? OFFICE_AUTH_EXPIRED_MESSAGE
+    : fallback;
+}
+
+// 同時に何本も 401 になったときに、トークンの更新を 1 回にまとめる
+let refreshing: Promise<boolean> | null = null;
+
+function refreshTokenOnce(): Promise<boolean> {
+  refreshing ??= silentRefresh().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+function sendOfficeApi(
+  path: string,
+  token: string,
+  init?: RequestInit
+): Promise<Response> {
+  return fetch(`${OFFICE_API_ENDPOINT}${path}`, {
     ...init,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -51,6 +86,29 @@ async function requestOfficeApi<T>(
     },
     cache: 'no-store',
   });
+}
+
+/**
+ * office Worker を呼ぶ。401（事務員のトークンは 12 時間で切れる）なら、トークンを一度だけ自動で更新して
+ * やり直す（401 のとき Worker は何も書いていないので、書き込みでもやり直してよい）。
+ * 更新できなければ OfficeAuthExpiredError
+ */
+async function requestOfficeApi<T>(
+  path: string,
+  init?: RequestInit
+): Promise<T> {
+  const token = getToken();
+  if (!token) {
+    throw new OfficeAuthExpiredError();
+  }
+  let response = await sendOfficeApi(path, token, init);
+  if (response.status === 401) {
+    const refreshed = await refreshTokenOnce();
+    const newToken = refreshed ? getToken() : null;
+    if (!newToken) throw new OfficeAuthExpiredError();
+    response = await sendOfficeApi(path, newToken, init);
+    if (response.status === 401) throw new OfficeAuthExpiredError();
+  }
   if (response.status === 403) {
     throw new OfficeForbiddenError();
   }
@@ -191,6 +249,31 @@ export async function cancelParkingReservation(id: string): Promise<void> {
   await requestOfficeApi<{ ok: boolean }>(
     `/office/parking-reservations/${encodeURIComponent(id)}/cancel`,
     { method: 'POST', body: '{}' }
+  );
+}
+
+/** 来客用に切り替えられる駐車場（契約・来客用）と区画（OFFICE.md 0-9-1-2） */
+export function fetchParkingUsageSpaces(): Promise<ParkingUsageList> {
+  return requestOfficeApi<ParkingUsageList>('/office/parking-usage');
+}
+
+/** その駐車場の切り替えの状態と、今日からの予約 */
+export function fetchParkingUsageDetail(
+  id: string
+): Promise<ParkingUsageDetail> {
+  return requestOfficeApi<ParkingUsageDetail>(
+    `/office/parking-usage/${encodeURIComponent(id)}`
+  );
+}
+
+/** 来客用にする・来客用を終える。入力の誤り・残っている予約は OfficeInputError で返る */
+export function switchParkingUsage(
+  id: string,
+  input: ParkingUsageSwitchInput
+): Promise<{ id: string; revision: string; usage: string }> {
+  return requestOfficeApi<{ id: string; revision: string; usage: string }>(
+    `/office/parking-usage/${encodeURIComponent(id)}`,
+    { method: 'POST', body: JSON.stringify(input) }
   );
 }
 

@@ -1,4 +1,5 @@
 import {
+  ParkingPeriod,
   ParkingReservation,
   ParkingReservationInput,
   ParkingSpace,
@@ -83,14 +84,16 @@ export function estimateFee(
  * その日に、その駐車場を予約できるか。できなければ表に出す理由
  * - 使用停止なら、できない
  * - 来客用で期間の行がなければ、いつでもできる
- * - それ以外は、その日が期間のどれかに入るときだけ
+ * - それ以外は、その日が期間のどれかに入るときだけ（終了日が空の期間は、開始日からずっと）
  */
 export function closedReason(space: ParkingSpace, date: string): string | null {
   if (space.availability !== '使用可') {
     return space.availability || '使えません';
   }
   if (space.usage === '来客用' && space.periods.length === 0) return null;
-  const open = space.periods.some((p) => p.start <= date && date <= p.end);
+  const open = space.periods.some(
+    (p) => p.start <= date && (p.end === '' || date <= p.end)
+  );
   return open ? null : '予約できる期間の外';
 }
 
@@ -163,6 +166,38 @@ export function formatSpan(start: string, end: string): string {
   return `${formatLocal(start)}〜${formatLocal(end)}`;
 }
 
+/** 日付の表示（基準の年と同じなら '11/1'、違えば '2027/1/3'） */
+function formatDay(date: string, baseYear: string): string {
+  const [year, month, day] = date.split('-');
+  const md = `${Number(month)}/${Number(day)}`;
+  return year === baseYear ? md : `${year}/${md}`;
+}
+
+/** 有効期間の表示（'11/1〜11/30'。終了日が空なら '11/1〜終わり未定'）。基準の日と年が違う日は年も付ける */
+export function formatPeriodRange(
+  period: ParkingPeriod,
+  baseDate: string
+): string {
+  const year = baseDate.slice(0, 4);
+  const end = period.end ? formatDay(period.end, year) : '終わり未定';
+  return `${formatDay(period.start, year)}〜${end}`;
+}
+
+/**
+ * 表の駐車場の名前の下に出す有効期間（期間の行がなければ空）。その日を含む期間、なければ次の期間、なければ最後の期間
+ */
+export function periodLabel(space: ParkingSpace, date: string): string {
+  const periods = [...space.periods].sort((a, b) =>
+    a.start.localeCompare(b.start)
+  );
+  if (periods.length === 0) return '';
+  const shown =
+    periods.find((p) => p.start <= date && (p.end === '' || date <= p.end)) ??
+    periods.find((p) => p.start > date) ??
+    periods.at(-1);
+  return shown ? `期間 ${formatPeriodRange(shown, date)}` : '';
+}
+
 /** 予約を、変更の入力の初めの値にする */
 export function reservationToInput(
   r: ParkingReservation
@@ -192,4 +227,62 @@ export function spacesInSection(
   return section === null
     ? spaces
     : spaces.filter((s) => s.section === section);
+}
+
+/** 月（YYYY-MM）に月数を足す */
+export function addMonths(month: string, months: number): string {
+  const [year, m] = month.split('-').map(Number);
+  const index = year * 12 + (m - 1) + months;
+  const y = Math.floor(index / 12);
+  return `${String(y).padStart(4, '0')}-${String(index - y * 12 + 1).padStart(2, '0')}`;
+}
+
+/** 曜日（0 が日曜。日付は YYYY-MM-DD） */
+export function weekday(date: string): number {
+  return new Date(localMs(date)).getUTCDay();
+}
+
+/**
+ * 月のカレンダーに並べる日（日曜始まり）。その月の 1 日を含む週の日曜から、末日を含む週の土曜まで。
+ * 長さは 7 の倍数（28〜42 日。Worker の一覧の 62 日に収まる）
+ */
+export function monthCalendarDays(month: string): string[] {
+  const first = `${month}-01`;
+  const last = addDays(`${addMonths(month, 1)}-01`, -1);
+  const start = addDays(first, -weekday(first));
+  const end = addDays(last, 6 - weekday(last));
+  const days: string[] = [];
+  for (let d = start; d <= end; d = addDays(d, 1)) days.push(d);
+  return days;
+}
+
+/** カレンダーの 1 日に出す数 */
+export interface DaySummary {
+  /** その日にかかる「予約中」の予約の数 */
+  reservations: number;
+  /** その日に予約できる駐車場の数（使用停止・期間の外を除く） */
+  open: number;
+  /** 予約できる駐車場のうち、その日に予約が 1 件もないものの数 */
+  free: number;
+}
+
+/** その日の予約の数と空き（spaces は表示している区画の駐車場） */
+export function daySummary(
+  spaces: ParkingSpace[],
+  reservations: ParkingReservation[],
+  date: string
+): DaySummary {
+  const busy = new Set<string>();
+  let count = 0;
+  for (const space of spaces) {
+    const n = daySegments(reservations, space.code, date).length;
+    if (n > 0) busy.add(space.code);
+    count += n;
+  }
+  const openSpaces = spaces.filter((s) => closedReason(s, date) === null);
+  return {
+    reservations: count,
+    open: openSpaces.length,
+    free: openSpaces.filter((s) => !busy.has(s.code)).length,
+  };
 }
