@@ -7,6 +7,7 @@ import {
   fetchOfficeLedgerLogs,
   fetchOfficeMe,
   fetchOfficeUnits,
+  officeLoadErrorMessage,
 } from '@/repositories/office/officeRepository';
 import { OfficeLedgerType, OfficeMe } from '@/types/office';
 import OfficeLedgerForm from './OfficeLedgerForm';
@@ -55,7 +56,10 @@ export default function OfficeHome() {
         setError(
           e instanceof OfficeForbiddenError
             ? 'このページは事務員だけが使えます。事務員のアカウントでログインしてください。'
-            : '読み込みに失敗しました。時間をおいて、もう一度開いてください。'
+            : officeLoadErrorMessage(
+                e,
+                '読み込みに失敗しました。時間をおいて、もう一度開いてください。'
+              )
         );
       });
   }, []);

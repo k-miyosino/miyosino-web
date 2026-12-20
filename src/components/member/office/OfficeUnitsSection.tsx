@@ -1,7 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { fetchOfficeUnits } from '@/repositories/office/officeRepository';
+import {
+  fetchOfficeUnits,
+  officeLoadErrorMessage,
+} from '@/repositories/office/officeRepository';
 import { OfficeUnits } from '@/types/office';
 import BuildingMap from './BuildingMap';
 import { groupUnitsByBuilding, ownerName } from './officeUnits';
@@ -32,9 +35,12 @@ export default function OfficeUnitsSection({
   useEffect(() => {
     fetchOfficeUnits()
       .then(setData)
-      .catch(() =>
+      .catch((e: unknown) =>
         setError(
-          '住戸の一覧を読み込めませんでした。時間をおいて、もう一度開いてください。'
+          officeLoadErrorMessage(
+            e,
+            '住戸の一覧を読み込めませんでした。時間をおいて、もう一度開いてください。'
+          )
         )
       );
   }, []);
