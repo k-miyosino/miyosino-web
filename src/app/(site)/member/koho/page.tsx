@@ -1,25 +1,7 @@
-'use client';
+import MovedToOps from '@/components/ops/MovedToOps';
 
-import { MemberAuthWrapper, MemberPageHeader } from '@/components/member';
-import KohoHome from '@/components/member/koho/KohoHome';
-
-// 広報ページ（広報委員だけ）。リンク集は koho Worker が広報委員にだけ返す（KOHO.md）
-export default function KohoPage() {
-  return (
-    <MemberAuthWrapper>
-      <div className="min-h-screen bg-gray-50">
-        <MemberPageHeader
-          title="広報ページ"
-          description="お知らせを出す・ページの直しを頼む・どこで直すかを調べる（広報委員だけ）"
-          gradientFrom="from-emerald-700"
-          gradientTo="to-emerald-900"
-          textColor="text-emerald-100"
-          hoverTextColor="hover:text-white"
-        />
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-          <KohoHome />
-        </div>
-      </div>
-    </MemberAuthWrapper>
-  );
+// 以前の広報ページ。組合運用ページの広報委員のページ（/ops/koho/）に移した（OPS-PORTAL.md 4 章）。
+// ブックマークや古いリンクから来た人のために残し、新しい URL へ移す。2027 年の夏ごろに消す
+export default function MovedPage() {
+  return <MovedToOps to="/ops/koho/" name="広報ページ" />;
 }
