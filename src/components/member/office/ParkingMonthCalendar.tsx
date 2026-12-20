@@ -32,6 +32,61 @@ function monthLabel(month: string): string {
   return `${year}年${Number(m)}月`;
 }
 
+/** 年のプルダウンに並べる年（今日の年の前の年〜2 年後。表示中の年がその外でも入れる） */
+export function selectableYears(month: string, today: string): number[] {
+  const current = Number(today.slice(0, 4));
+  const shown = Number(month.slice(0, 4));
+  const first = Math.min(current - 1, shown);
+  const last = Math.max(current + 2, shown);
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+}
+
+const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
+
+/** 年と月を、それぞれプルダウンで選ぶ（前の月・次の月だけでなく、離れた月へもすぐ動ける） */
+function MonthSelect({
+  month,
+  today,
+  onChange,
+}: Readonly<{
+  month: string;
+  today: string;
+  onChange: (month: string) => void;
+}>) {
+  const [year, m] = month.split('-');
+  const selectClass =
+    'min-h-12 rounded-lg border-2 border-gray-300 bg-white pl-3 pr-8 text-xl font-bold hover:border-blue-700';
+  return (
+    <fieldset className="flex items-center gap-1 m-0 p-0 border-0 min-w-0">
+      <legend className="sr-only">表示する年と月</legend>
+      <select
+        aria-label="年"
+        className={selectClass}
+        value={Number(year)}
+        onChange={(e) => onChange(`${e.target.value}-${m}`)}
+      >
+        {selectableYears(month, today).map((y) => (
+          <option key={y} value={y}>
+            {y}年
+          </option>
+        ))}
+      </select>
+      <select
+        aria-label="月"
+        className={selectClass}
+        value={Number(m)}
+        onChange={(e) => onChange(`${year}-${e.target.value.padStart(2, '0')}`)}
+      >
+        {MONTHS.map((n) => (
+          <option key={n} value={n}>
+            {n}月
+          </option>
+        ))}
+      </select>
+    </fieldset>
+  );
+}
+
 function weekdayColor(day: number): string {
   if (day === 0) return 'text-red-700';
   if (day === 6) return 'text-blue-700';
@@ -68,9 +123,7 @@ export default function ParkingMonthCalendar({
         >
           ← 前の月
         </button>
-        <h3 className="text-xl font-bold min-w-32 text-center">
-          {monthLabel(month)}
-        </h3>
+        <MonthSelect month={month} today={today} onChange={onChangeMonth} />
         <button
           type="button"
           className={buttonClass}
