@@ -2,6 +2,7 @@
 
 import { ParkingReservation, ParkingSpace } from '@/types/office';
 import {
+  DaySummary,
   addMonths,
   daySummary,
   monthCalendarDays,
@@ -119,6 +120,41 @@ export default function ParkingMonthCalendar({
   );
 }
 
+/** 日の升目の読み上げのことば */
+function dayDetail(summary: DaySummary | null): string {
+  if (!summary) return '読み込み中';
+  if (summary.open === 0) return '予約できません';
+  return `予約 ${summary.reservations} 件、空き ${summary.free} 台`;
+}
+
+/** 日の升目の背景（予約できない日は灰色、前後の月の日は薄く） */
+function dayBackground(closed: boolean, inMonth: boolean): string {
+  if (closed) return 'bg-gray-100 hover:bg-gray-200';
+  if (!inMonth) return 'bg-slate-50 hover:bg-blue-50';
+  return 'bg-white hover:bg-blue-50';
+}
+
+/** 日の升目の数（予約の数と空きの台数。予約できない日はそう出す） */
+function DayCounts({ summary }: Readonly<{ summary: DaySummary }>) {
+  if (summary.open === 0) {
+    return <span className="text-sm text-gray-500">予約できません</span>;
+  }
+  return (
+    <>
+      {summary.reservations > 0 && (
+        <span className="text-sm font-bold text-blue-900 bg-blue-100 rounded px-1">
+          予約 {summary.reservations}
+        </span>
+      )}
+      <span
+        className={`text-sm ${summary.free === 0 ? 'font-bold text-red-700' : 'text-gray-700'}`}
+      >
+        空き {summary.free}台
+      </span>
+    </>
+  );
+}
+
 function DayCell({
   date,
   inMonth,
@@ -139,52 +175,26 @@ function DayCell({
   const summary = reservations ? daySummary(spaces, reservations, date) : null;
   const closed = summary !== null && summary.open === 0;
   const [, m, d] = date.split('-').map(Number);
-
-  let detail = '読み込み中';
-  if (summary && closed) detail = '予約できません';
-  else if (summary)
-    detail = `予約 ${summary.reservations} 件、空き ${summary.free} 台`;
-
-  let background = 'bg-white hover:bg-blue-50';
-  if (closed) background = 'bg-gray-100 hover:bg-gray-200';
-  else if (!inMonth) background = 'bg-slate-50 hover:bg-blue-50';
+  const numberClass = isToday
+    ? 'bg-blue-700 text-white rounded-full w-8 h-8 flex items-center justify-center'
+    : weekdayColor(weekday(date));
 
   return (
     <button
       type="button"
       onClick={onPick}
-      aria-label={`${m}月${d}日 ${detail}`}
+      aria-label={`${m}月${d}日 ${dayDetail(summary)}`}
       aria-current={isToday ? 'date' : undefined}
-      className={`min-h-24 border-b border-r border-gray-200 p-2 flex flex-col items-start gap-1 text-left outline-none focus-visible:ring-4 focus-visible:ring-blue-300 focus-visible:z-10 ${background} ${
+      className={`min-h-24 border-b border-r border-gray-200 p-2 flex flex-col items-start gap-1 text-left outline-none focus-visible:ring-4 focus-visible:ring-blue-300 focus-visible:z-10 ${dayBackground(closed, inMonth)} ${
         isSelected ? 'ring-4 ring-inset ring-orange-500' : ''
       }`}
     >
       <span
-        className={`text-lg font-bold leading-none ${
-          isToday
-            ? 'bg-blue-700 text-white rounded-full w-8 h-8 flex items-center justify-center'
-            : weekdayColor(weekday(date))
-        } ${inMonth ? '' : 'opacity-60'}`}
+        className={`text-lg font-bold leading-none ${numberClass} ${inMonth ? '' : 'opacity-60'}`}
       >
         {d === 1 ? `${m}/${d}` : d}
       </span>
-      {summary &&
-        (closed ? (
-          <span className="text-sm text-gray-500">予約できません</span>
-        ) : (
-          <>
-            {summary.reservations > 0 && (
-              <span className="text-sm font-bold text-blue-900 bg-blue-100 rounded px-1">
-                予約 {summary.reservations}
-              </span>
-            )}
-            <span
-              className={`text-sm ${summary.free === 0 ? 'font-bold text-red-700' : 'text-gray-700'}`}
-            >
-              空き {summary.free}台
-            </span>
-          </>
-        ))}
+      {summary && <DayCounts summary={summary} />}
     </button>
   );
 }
