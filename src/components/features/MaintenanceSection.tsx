@@ -8,7 +8,7 @@ import type { MaintenanceRepair } from '@/types/history';
 import { MaintenanceTimeline, repairAnchorId } from './MaintenanceTimeline';
 
 const maintenanceDescription =
-  '当団地では、長期修繕計画にもとづいて、おおむね10年前後の間隔で大規模修繕工事を行い、建物の機能と外観を保つよう努めています。';
+  '当団地では、長期修繕計画にもとづいて大規模修繕工事を行い、建物の機能と外観を保つよう努めています。';
 
 const maintenanceValueProposition =
   '傷みが大きくなる前に計画的に手を入れることで、建物を長く使い続けられる状態に保つことを目指しています。修繕の時期と費用をあらかじめ見通しておくことで、修繕積立金を計画的に準備できます。';
