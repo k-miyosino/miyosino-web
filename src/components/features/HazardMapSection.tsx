@@ -15,8 +15,10 @@ const getKawagoeMapUrl = (mapId: number, scale: number) => {
   return `https://www2.wagmap.jp/kawagoe/Map?${params.toString()}`;
 };
 
-const EARTHQUAKE_MAP_PAGE_URL =
-  'https://www.city.kawagoe.saitama.jp/kurashi/anshin/1001545/1001576/1001577.html';
+const EARTHQUAKE_MAP_LINK = {
+  label: '川越市の地震ハザードマップのページを開く',
+  url: 'https://www.city.kawagoe.saitama.jp/kurashi/anshin/1001545/1001576/1001577.html',
+};
 const HAZARD_MAP_LIST_URL =
   'https://www.city.kawagoe.saitama.jp/kurashi/anshin/1001545/1001576/index.html';
 
@@ -42,14 +44,19 @@ interface HazardMap {
   result: string;
   description: string;
   premise: string;
-  image: { file: string; width: number; height: number; alt: string };
-  legend: { color: string; label: string }[];
+  imageFile: string;
+  imageHeight: number;
+  imageAlt: string;
+  legend: [color: string, label: string][];
   link: { label: string; url: string };
 }
 
 // 地図の画像は「小江戸川越マップ」の画面から団地の周辺を切り出したもの（public/hazard-map/）。
 // 団地の場所での想定は、その地図を見て確かめた結果。地図が変わったら、画像・記述・checkedAt を一緒に直す
 const checkedAt = '2026年12月';
+
+// 地図の画像の幅は 4 枚とも同じ
+const IMAGE_WIDTH = 1050;
 
 const hazardMaps: HazardMap[] = [
   {
@@ -59,16 +66,14 @@ const hazardMaps: HazardMap[] = [
     description:
       '団地の敷地は、川があふれたときの浸水想定区域に入っていません。団地の東側を流れる小畔川の周辺では、浸水が想定されています。',
     premise: '想定し得る最大規模の大雨で、川があふれた場合の想定です。',
-    image: {
-      file: 'flood.png',
-      width: 1050,
-      height: 630,
-      alt: '川越市の洪水ハザードマップ。団地の敷地に浸水の色は付いておらず、東側の小畔川の周辺に色が付いている',
-    },
+    imageFile: 'flood.png',
+    imageHeight: 630,
+    imageAlt:
+      '川越市の洪水ハザードマップ。団地の敷地に浸水の色は付いておらず、東側の小畔川の周辺に色が付いている',
     legend: [
-      { color: '#f7f5ab', label: '0.5m未満' },
-      { color: '#ffd8c0', label: '0.5〜3m未満' },
-      { color: '#e60012', label: '家屋倒壊等氾濫想定区域（赤い斜線）' },
+      ['#f7f5ab', '0.5m未満'],
+      ['#ffd8c0', '0.5〜3m未満'],
+      ['#e60012', '家屋倒壊等氾濫想定区域（赤い斜線）'],
     ],
     link: {
       label: '川越市の洪水ハザードマップを開く',
@@ -83,15 +88,13 @@ const hazardMaps: HazardMap[] = [
       '1〜47号棟の建物の場所は、浸水が想定されていません。ただし、敷地の南側と東側の道路沿いの一部では浸水が想定されています。南側の道路や笠幡公園には、0.5m以上の浸水が想定されている所があります。大雨のときは、これらの場所に近づかないようにしてください。',
     premise:
       '1時間に153mmの大雨（想定最大規模）で、下水道や水路の排水が追いつかない場合の想定です。',
-    image: {
-      file: 'inland-flood.png',
-      width: 1050,
-      height: 770,
-      alt: '川越市の内水ハザードマップ。団地の建物に色は付いておらず、敷地の南側と東側の道路沿い、笠幡公園に浸水の色が付いている',
-    },
+    imageFile: 'inland-flood.png',
+    imageHeight: 770,
+    imageAlt:
+      '川越市の内水ハザードマップ。団地の建物に色は付いておらず、敷地の南側と東側の道路沿い、笠幡公園に浸水の色が付いている',
     legend: [
-      { color: '#f7f5ab', label: '0.5m未満' },
-      { color: '#ffd8c0', label: '0.5m以上（色が濃いほど深い）' },
+      ['#f7f5ab', '0.5m未満'],
+      ['#ffd8c0', '0.5m以上（色が濃いほど深い）'],
     ],
     link: {
       label: '川越市の内水ハザードマップを開く',
@@ -106,22 +109,17 @@ const hazardMaps: HazardMap[] = [
       '団地の場所は、倒壊する可能性のある建物の割合が1%未満の、4段階で最も低い区分です。この割合は、地域の建物の建築年数や構造などから推計されたものです。',
     premise:
       '川越市に最も影響がある「関東平野北西縁断層帯地震」が起きた場合の想定です。',
-    image: {
-      file: 'earthquake.png',
-      width: 1050,
-      height: 630,
-      alt: '川越市の地域の危険度マップ。団地とその周辺に色は付いておらず、危険度は1%未満',
-    },
+    imageFile: 'earthquake.png',
+    imageHeight: 630,
+    imageAlt:
+      '川越市の地域の危険度マップ。団地とその周辺に色は付いておらず、危険度は1%未満',
     legend: [
-      { color: '#ffffff', label: '1%未満' },
-      { color: '#c7e0a9', label: '1〜5%' },
-      { color: '#ebec2d', label: '5〜10%' },
-      { color: '#f78e6e', label: '10%以上' },
+      ['#ffffff', '1%未満'],
+      ['#c7e0a9', '1〜5%'],
+      ['#ebec2d', '5〜10%'],
+      ['#f78e6e', '10%以上'],
     ],
-    link: {
-      label: '川越市の地震ハザードマップのページを開く',
-      url: EARTHQUAKE_MAP_PAGE_URL,
-    },
+    link: EARTHQUAKE_MAP_LINK,
   },
   {
     type: '地震による液状化',
@@ -131,22 +129,17 @@ const hazardMaps: HazardMap[] = [
       '団地の中ほどを東西に通る一帯と北側の一部が「低い」、そのほかは「極めて低い」です。「高い」「やや高い」の区分に入る場所はありません。',
     premise:
       '「関東平野北西縁断層帯地震」が起きた場合に、地盤が一時的に液体のようになる危険度の予測です。',
-    image: {
-      file: 'liquefaction.png',
-      width: 1050,
-      height: 630,
-      alt: '川越市の液状化危険度マップ。団地の中ほどと北側の一部が「低い」、そのほかは「極めて低い」',
-    },
+    imageFile: 'liquefaction.png',
+    imageHeight: 630,
+    imageAlt:
+      '川越市の液状化危険度マップ。団地の中ほどと北側の一部が「低い」、そのほかは「極めて低い」',
     legend: [
-      { color: '#ffffff', label: '極めて低い' },
-      { color: '#c7e0a9', label: '低い' },
-      { color: '#f4f4ac', label: 'やや高い' },
-      { color: '#f69282', label: '高い' },
+      ['#ffffff', '極めて低い'],
+      ['#c7e0a9', '低い'],
+      ['#f4f4ac', 'やや高い'],
+      ['#f69282', '高い'],
     ],
-    link: {
-      label: '川越市の地震ハザードマップのページを開く',
-      url: EARTHQUAKE_MAP_PAGE_URL,
-    },
+    link: EARTHQUAKE_MAP_LINK,
   },
 ];
 
@@ -198,25 +191,22 @@ export function HazardMapSection() {
                     {hazard.result}
                   </p>
                   <Image
-                    src={`${SITE_CONFIG.basePath}/hazard-map/${hazard.image.file}`}
-                    alt={hazard.image.alt}
-                    width={hazard.image.width}
-                    height={hazard.image.height}
+                    src={`${SITE_CONFIG.basePath}/hazard-map/${hazard.imageFile}`}
+                    alt={hazard.imageAlt}
+                    width={IMAGE_WIDTH}
+                    height={hazard.imageHeight}
                     className="mt-4 h-auto w-full rounded-lg ring-1 ring-gray-200"
                     unoptimized
                   />
                   <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
-                    {hazard.legend.map((item) => (
-                      <li
-                        key={item.label}
-                        className="flex items-center gap-1.5"
-                      >
+                    {hazard.legend.map(([color, label]) => (
+                      <li key={label} className="flex items-center gap-1.5">
                         <span
                           aria-hidden="true"
                           className="inline-block h-3.5 w-3.5 rounded-sm ring-1 ring-gray-300"
-                          style={{ backgroundColor: item.color }}
+                          style={{ backgroundColor: color }}
                         />
-                        {item.label}
+                        {label}
                       </li>
                     ))}
                   </ul>
