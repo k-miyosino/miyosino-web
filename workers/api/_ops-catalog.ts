@@ -164,7 +164,7 @@ export const OPS_TASKS: OpsTask[] = [
     cadence: { type: 'yearly' },
     steps: [
       '川越市の「小江戸川越マップ」（洪水・内水・地域の危険度・液状化）で団地の想定が変わっていないかを見る',
-      '変わっていたら src/components/features/HazardMapSection.tsx の記述・確認した年月と、public/hazard-map/ の地図の画像を直す',
+      '変わっていたら src/components/features/HazardMapSection.tsx の記述と確認した年月を直す',
     ],
     links: [{ label: '川越市のハザードマップ', url: 'https://www.city.kawagoe.saitama.jp/kurashi/anshin/1001545/1001576/index.html' }],
   },
