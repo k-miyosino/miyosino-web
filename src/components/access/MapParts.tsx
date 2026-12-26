@@ -150,3 +150,19 @@ export function TimeBadge({
     </g>
   );
 }
+
+/** 川越の蔵造りの建物（基準は下辺の中央） */
+export function KuraIcon({ x, y }: PartProps) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <rect x={-20} y={-32} width={40} height={32} fill="#374151" />
+      <path d="M-27 -31 L-16 -46 H16 L27 -31 z" fill={mapColors.ink} />
+      <rect x={-17} y={-49} width={34} height={4} rx={2} fill="#6b7280" />
+      {[-13, 3].map((wx) => (
+        <rect key={wx} x={wx} y={-27} width={10} height={8} fill="#fef3c7" />
+      ))}
+      <rect x={-24} y={-16} width={48} height={4} fill="#6b7280" />
+      <rect x={-13} y={-10} width={26} height={10} fill="#fef3c7" />
+    </g>
+  );
+}

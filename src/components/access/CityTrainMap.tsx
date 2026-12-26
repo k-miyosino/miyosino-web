@@ -1,10 +1,11 @@
-import { mapColors, TrainIcon } from './MapParts';
+import { KuraIcon, mapColors, TrainIcon } from './MapParts';
 import { accessData } from './data';
 
 const { toCity } = accessData.train;
 
 // 左の列は乗りかえなしの行き先、右は池袋方面
 const stops = [
+  { ...toCity.kawagoe, x: 40, y: 66 },
   { ...toCity.shinjukuSanchome, x: 40, y: 268 },
   { ...toCity.shibuya, x: 40, y: 342 },
   { ...toCity.yokohama, x: 40, y: 430 },
@@ -17,7 +18,7 @@ const stops = [
 export function CityTrainMap({ className }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 400 480"
+      viewBox="0 -70 400 550"
       className={className}
       role="img"
       aria-label={`鶴ヶ島駅からの時間の目安。${stops
@@ -34,7 +35,7 @@ export function CityTrainMap({ className }: { className?: string }) {
       />
       {/* 東武東上線 */}
       <path
-        d="M40 56 V160 L110 230 H236"
+        d="M40 -20 V160 L110 230 H236"
         fill="none"
         stroke={mapColors.blue}
         strokeWidth={9}
@@ -48,19 +49,23 @@ export function CityTrainMap({ className }: { className?: string }) {
         strokeWidth={9}
       />
 
-      <TrainIcon x={290} y={62} />
+      <TrainIcon x={290} y={-12} />
+      <KuraIcon x={200} y={86} />
+      <text x={236} y={80} fontSize={16} fill={mapColors.sub}>
+        小江戸の町並み
+      </text>
       <circle
         cx={40}
-        cy={56}
+        cy={-20}
         r={13}
         fill="#ffffff"
         stroke={mapColors.blue}
         strokeWidth={6}
       />
-      <text x={64} y={64} fontSize={24} fontWeight={700} fill={mapColors.ink}>
+      <text x={64} y={-12} fontSize={24} fontWeight={700} fill={mapColors.ink}>
         鶴ヶ島駅
       </text>
-      <text x={56} y={114} fontSize={17} fontWeight={700} fill={mapColors.blue}>
+      <text x={56} y={122} fontSize={17} fontWeight={700} fill={mapColors.blue}>
         東武東上線
       </text>
       <circle

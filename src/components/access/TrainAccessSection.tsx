@@ -14,7 +14,7 @@ export function TrainAccessSection() {
             東武東上線による鉄道アクセス
           </p>
           <p className="mt-6 text-lg leading-8 text-gray-600">
-            鶴ヶ島駅からバスで約7分。池袋・渋谷・横浜へは直通電車があります。
+            鶴ヶ島駅からバスで約7分。川越・池袋・渋谷・横浜へは直通電車があります。
           </p>
         </div>
 
@@ -73,7 +73,7 @@ export function TrainAccessSection() {
 
           <div className="rounded-2xl bg-gray-50 p-3 shadow-sm ring-1 ring-gray-200 sm:p-6">
             <h3 className="text-center text-xl font-semibold text-gray-900">
-              鶴ヶ島駅から都心・横浜へ
+              鶴ヶ島駅から川越・都心・横浜へ
             </h3>
             <CityTrainMap className="mt-4 w-full" />
             <p className="mt-4 text-sm text-gray-600">
