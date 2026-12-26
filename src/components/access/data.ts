@@ -50,49 +50,56 @@ export const accessData = {
       kenO: { name: '圏央鶴ヶ島IC', road: '圏央道', time: '約5分' },
       kanetsu: { name: '鶴ヶ島IC', road: '関越道', time: '約10分' },
     },
-    // 最寄りの IC から行き先の IC までの、渋滞がないときの目安（2026年12月に確認）。
-    // 練馬・河口湖・茅ヶ崎・成田は ATIS の経路検索の「通常時間」。
-    // 軽井沢・長野・新潟・仙台は IC 間の距離から時速 80km 前後で計算したもの。
+    // 団地から目的地に着くまで（一般道を含む）の、日中の時間の目安（2026年12月に確認）。
+    // OSRM の経路計算（渋滞なし）に、東京・江の島・河口湖・成田は 3 割、ほかは 1 割の余裕を足して丸めた。休憩は含まない。
     toArea: {
-      nerima: {
-        area: '東京（練馬）',
-        time: '約20分',
-        route: '関越道 練馬ICまで 約30km',
+      tokyo: {
+        area: '東京駅',
+        time: '約1時間15分',
+        route: '関越道・首都高など',
+        distance: '約55km',
       },
-      shonan: {
-        area: '湘南（茅ヶ崎）',
-        time: '約1時間',
-        route: '圏央道 茅ヶ崎海岸ICまで 約80km',
+      enoshima: {
+        area: '江の島',
+        time: '約2時間',
+        route: '圏央道・新湘南バイパスなど',
+        distance: '約90km',
       },
       kawaguchiko: {
         area: '富士山・河口湖',
-        time: '約1時間15分',
-        route: '圏央道・中央道 河口湖ICまで 約95km',
+        time: '約2時間',
+        route: '圏央道・中央道',
+        distance: '約100km',
       },
       karuizawa: {
         area: '軽井沢',
-        time: '約1時間15分',
-        route: '関越道・上信越道 碓氷軽井沢ICまで 約100km',
+        time: '約2時間',
+        route: '関越道・上信越道',
+        distance: '約120km',
       },
       narita: {
-        area: '成田',
-        time: '約1時間30分',
-        route: '関越道・外環道・東関東道など 成田JCTまで 約120km',
+        area: '成田空港',
+        time: '約2時間30分',
+        route: '関越道・外環道・東関東道など',
+        distance: '約120km',
       },
       nagano: {
-        area: '長野',
-        time: '約2時間10分',
-        route: '関越道・上信越道 長野ICまで 約175km',
+        area: '長野駅',
+        time: '約3時間',
+        route: '関越道・上信越道',
+        distance: '約190km',
       },
       niigata: {
-        area: '新潟',
-        time: '約3時間20分',
-        route: '関越道・北陸道 新潟西ICまで 約270km',
+        area: '新潟駅',
+        time: '約4時間15分',
+        route: '関越道・北陸道',
+        distance: '約280km',
       },
       sendai: {
-        area: '仙台',
-        time: '約4時間',
-        route: '圏央道・東北道 仙台宮城ICまで 約340km',
+        area: '仙台駅',
+        time: '約5時間',
+        route: '圏央道・東北道',
+        distance: '約350km',
       },
     },
     parking: {

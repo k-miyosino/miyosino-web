@@ -32,11 +32,11 @@ export function CarAccessSection() {
 
           <div className="flex flex-col justify-center rounded-2xl bg-white p-3 shadow-sm ring-1 ring-gray-200 sm:p-6 lg:row-span-2">
             <h3 className="text-center text-xl font-semibold text-gray-900">
-              高速道路で各地へ
+              団地から各地へ（車の時間）
             </h3>
             <HighwayMap className="mt-4 w-full" />
             <p className="mt-4 text-sm text-gray-600">
-              時間は、最寄りのインターチェンジから行き先のインターチェンジなどまでの、渋滞がないときの目安です。
+              団地から目的地に着くまでの、日中の目安です。一般道の時間も含みます。渋滞や休憩で、これより長くかかることがあります。
             </p>
           </div>
 
@@ -53,7 +53,9 @@ export function CarAccessSection() {
                   </span>
                   <span className="font-bold text-green-700">{dest.time}</span>
                 </p>
-                <p className="mt-1 text-sm text-gray-600">{dest.route}</p>
+                <p className="mt-1 text-sm text-gray-600">
+                  {dest.route} {dest.distance}
+                </p>
               </li>
             ))}
           </ul>

@@ -9,10 +9,10 @@ const areas = [
   { ...toArea.niigata, x: 194, y: 36, dot: [194, 68] },
   { ...toArea.sendai, x: 334, y: 60, dot: [334, 92] },
   { ...toArea.karuizawa, x: 62, y: 190, dot: [100, 158] },
-  { ...toArea.nerima, x: 270, y: 372, dot: [250, 340] },
+  { ...toArea.tokyo, x: 270, y: 372, dot: [250, 340] },
   { ...toArea.narita, x: 334, y: 264, dot: [334, 296] },
   { ...toArea.kawaguchiko, x: 66, y: 400, dot: [66, 368] },
-  { ...toArea.shonan, x: 170, y: 476, dot: [150, 444] },
+  { ...toArea.enoshima, x: 170, y: 476, dot: [150, 444] },
 ];
 
 const roadNames = [
@@ -31,7 +31,7 @@ export function HighwayMap({ className }: { className?: string }) {
       viewBox="0 0 400 510"
       className={className}
       role="img"
-      aria-label={`最寄りのインターチェンジからの時間の目安。${areas
+      aria-label={`団地からの車での時間の目安。${areas
         .map((a) => `${a.area}まで${a.time}`)
         .join('、')}`}
     >
