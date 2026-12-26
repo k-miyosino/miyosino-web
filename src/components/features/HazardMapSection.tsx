@@ -45,18 +45,16 @@ interface HazardMap {
   description: string;
   premise: string;
   imageFile: string;
+  imageWidth: number;
   imageHeight: number;
   imageAlt: string;
   legend: [color: string, label: string][];
   link: { label: string; url: string };
 }
 
-// 地図の画像は「小江戸川越マップ」の画面から団地の周辺を切り出したもの（public/hazard-map/）。
+// 地図の画像は「小江戸川越マップ」で団地の周辺を保存したもの（public/hazard-map/）。
 // 団地の場所での想定は、その地図を見て確かめた結果。地図が変わったら、画像・記述・checkedAt を一緒に直す
 const checkedAt = '2026年12月';
-
-// 地図の画像の幅は 4 枚とも同じ
-const IMAGE_WIDTH = 1050;
 
 const hazardMaps: HazardMap[] = [
   {
@@ -67,7 +65,8 @@ const hazardMaps: HazardMap[] = [
       '団地の敷地は、川があふれたときの浸水想定区域に入っていません。団地の東側を流れる小畔川の周辺では、浸水が想定されています。',
     premise: '想定し得る最大規模の大雨で、川があふれた場合の想定です。',
     imageFile: 'flood.png',
-    imageHeight: 630,
+    imageWidth: 1330,
+    imageHeight: 843,
     imageAlt:
       '川越市の洪水ハザードマップ。団地の敷地に浸水の色は付いておらず、東側の小畔川の周辺に色が付いている',
     legend: [
@@ -89,7 +88,8 @@ const hazardMaps: HazardMap[] = [
     premise:
       '1時間に153mmの大雨（想定最大規模）で、下水道や水路の排水が追いつかない場合の想定です。',
     imageFile: 'inland-flood.png',
-    imageHeight: 770,
+    imageWidth: 1330,
+    imageHeight: 843,
     imageAlt:
       '川越市の内水ハザードマップ。団地の建物に色は付いておらず、敷地の南側と東側の道路沿い、笠幡公園に浸水の色が付いている',
     legend: [
@@ -110,6 +110,7 @@ const hazardMaps: HazardMap[] = [
     premise:
       '川越市に最も影響がある「関東平野北西縁断層帯地震」が起きた場合の想定です。',
     imageFile: 'earthquake.png',
+    imageWidth: 1050,
     imageHeight: 630,
     imageAlt:
       '川越市の地域の危険度マップ。団地とその周辺に色は付いておらず、危険度は1%未満',
@@ -130,6 +131,7 @@ const hazardMaps: HazardMap[] = [
     premise:
       '「関東平野北西縁断層帯地震」が起きた場合に、地盤が一時的に液体のようになる危険度の予測です。',
     imageFile: 'liquefaction.png',
+    imageWidth: 1050,
     imageHeight: 630,
     imageAlt:
       '川越市の液状化危険度マップ。団地の中ほどと北側の一部が「低い」、そのほかは「極めて低い」',
@@ -172,11 +174,12 @@ export function HazardMapSection() {
 
         <div className="mx-auto mt-16 max-w-6xl">
           <p className="mb-6 text-sm text-gray-600">
-            地図の中央付近の「＋」印が団地の場所です。
+            地図の「かわつる三芳野」と書かれた所が団地です。地図を押すと、大きく表示します。
           </p>
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
             {hazardMaps.map((hazard) => {
               const style = hazardLevelStyles[hazard.level];
+              const imageUrl = `${SITE_CONFIG.basePath}/hazard-map/${hazard.imageFile}`;
               return (
                 <div
                   key={hazard.type}
@@ -190,14 +193,24 @@ export function HazardMapSection() {
                   >
                     {hazard.result}
                   </p>
-                  <Image
-                    src={`${SITE_CONFIG.basePath}/hazard-map/${hazard.imageFile}`}
-                    alt={hazard.imageAlt}
-                    width={IMAGE_WIDTH}
-                    height={hazard.imageHeight}
-                    className="mt-4 h-auto w-full rounded-lg ring-1 ring-gray-200"
-                    unoptimized
-                  />
+                  <a
+                    href={imageUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-4 block"
+                  >
+                    <Image
+                      src={imageUrl}
+                      alt={hazard.imageAlt}
+                      width={hazard.imageWidth}
+                      height={hazard.imageHeight}
+                      className="h-auto w-full rounded-lg ring-1 ring-gray-200"
+                      unoptimized
+                    />
+                    <span className="sr-only">
+                      （新しいタブで大きく表示します）
+                    </span>
+                  </a>
                   <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
                     {hazard.legend.map(([color, label]) => (
                       <li key={label} className="flex items-center gap-1.5">
@@ -235,7 +248,7 @@ export function HazardMapSection() {
               土砂災害：川越市の土砂災害警戒区域は本庁地区にだけ指定されていて、団地は区域に入っていません。
             </p>
             <p>
-              出典：川越市「小江戸川越マップ」（地図は団地の周辺を切り出して掲載）。ハザードマップは一定の条件での想定で、実際の災害では想定と異なることがあります。また、見直されることがあるため、最新の情報は
+              出典：川越市「小江戸川越マップ」（地図は団地の周辺を掲載）。ハザードマップは一定の条件での想定で、実際の災害では想定と異なることがあります。また、見直されることがあるため、最新の情報は
               <a
                 href={HAZARD_MAP_LIST_URL}
                 target="_blank"
