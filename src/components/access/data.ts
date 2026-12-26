@@ -12,40 +12,103 @@ export const accessData = {
       time: '約7分',
       stop: '川鶴センター下車',
     },
-    toCity: [
-      { destination: '池袋', time: '約45分', route: '東武東上線直通' },
-      { destination: '新宿', time: '約55分', route: '池袋経由' },
-      { destination: '渋谷', time: '約60分', route: '池袋・新宿経由' },
-      { destination: '東京', time: '約70分', route: '池袋経由' },
-    ],
+    // 鶴ヶ島駅からの時間の目安（乗換案内の検索結果を 5 分単位に丸めたもの。川越は 7〜9 分なので約8分とした。2026年12月に確認）
+    toCity: {
+      kawagoe: {
+        destination: '川越',
+        time: '約8分',
+        route: '東武東上線で直通',
+      },
+      ikebukuro: {
+        destination: '池袋',
+        time: '約45分',
+        route: '東武東上線で直通',
+      },
+      shinjukuSanchome: {
+        destination: '新宿三丁目',
+        time: '約50分',
+        route: '副都心線直通',
+      },
+      shibuya: { destination: '渋谷', time: '約55分', route: '副都心線直通' },
+      yokohama: {
+        destination: '横浜',
+        time: '約80分',
+        route: '副都心線・東急東横線直通',
+      },
+      shinjuku: {
+        destination: '新宿',
+        time: '約55分',
+        route: '池袋でJR線に乗りかえ',
+      },
+      tokyo: {
+        destination: '東京',
+        time: '約70分',
+        route: '池袋で丸ノ内線に乗りかえ',
+      },
+    },
   },
   car: {
     title: '車の場合',
-    description: '関越道・圏央道からアクセス可能',
-    highways: [
-      {
-        name: '圏央鶴ヶ島インターチェンジ',
-        route: '圏央道',
-        time: '約5分',
-        destinations: [
-          { area: '信州方面', description: '長野・松本・諏訪湖' },
-          { area: '日本海側', description: '新潟・富山・金沢' },
-          { area: '東北方面', description: '仙台・山形・福島' },
-          { area: '神奈川方面', description: '横浜・川崎・厚木' },
-        ],
+    description:
+      '圏央道と関越道、2つの高速道路のインターチェンジが近くにあります',
+    interchanges: {
+      kenO: { name: '圏央鶴ヶ島IC', road: '圏央道', time: '約5分' },
+      kanetsu: { name: '鶴ヶ島IC', road: '関越道', time: '約10分' },
+    },
+    // 団地から目的地に着くまで（一般道を含む）の、空いているときの時間の目安（2026年12月に確認）。
+    // 渋滞で大きく延びるので、必ず「〜」を付けて言い切らない。
+    // OSRM の経路計算（渋滞なし）に、東京・江の島・河口湖・成田・軽井沢は 2 割、ほかは 1 割を足して丸めた。
+    // 2 割は、川越から練馬までの Google マップの時間（空いているとき 39 分）との差に合わせたもの。休憩は含まない。
+    toArea: {
+      tokyo: {
+        area: '東京駅',
+        time: '1時間10分〜',
+        route: '関越道・首都高など',
+        distance: '約55km',
       },
-      {
-        name: '鶴ヶ島インターチェンジ',
-        route: '関越自動車道',
-        time: '約10分',
-        destinations: [
-          { area: '信州方面', description: '長野・軽井沢・草津' },
-          { area: '日本海側', description: '新潟・上越・糸魚川' },
-          { area: '東北方面', description: '仙台・郡山・会津' },
-          { area: '関東方面', description: '東京・埼玉・群馬' },
-        ],
+      enoshima: {
+        area: '江の島',
+        time: '2時間〜',
+        route: '圏央道・新湘南バイパスなど',
+        distance: '約90km',
       },
-    ],
+      kawaguchiko: {
+        area: '富士山・河口湖',
+        time: '2時間〜',
+        route: '圏央道・中央道',
+        distance: '約100km',
+      },
+      karuizawa: {
+        area: '軽井沢',
+        time: '2時間〜',
+        route: '関越道・上信越道',
+        distance: '約120km',
+      },
+      narita: {
+        area: '成田空港',
+        time: '2時間15分〜',
+        route: '関越道・外環道・東関東道など',
+        distance: '約120km',
+      },
+      nagano: {
+        area: '長野駅',
+        time: '3時間〜',
+        route: '関越道・上信越道',
+        distance: '約190km',
+      },
+      niigata: {
+        area: '新潟駅',
+        time: '4時間15分〜',
+        route: '関越道・北陸道',
+        distance: '約280km',
+      },
+      sendai: {
+        area: '仙台駅',
+        time: '5時間〜',
+        route: '圏央道・東北道',
+        distance: '約350km',
+      },
+    },
     parking: {
       resident: '住民用共用駐車場：387台（有料）',
       dayVisitor: '日中用来客駐車場：5台（無料・届出制）',
