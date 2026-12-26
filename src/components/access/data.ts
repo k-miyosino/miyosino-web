@@ -50,54 +50,56 @@ export const accessData = {
       kenO: { name: '圏央鶴ヶ島IC', road: '圏央道', time: '約5分' },
       kanetsu: { name: '鶴ヶ島IC', road: '関越道', time: '約10分' },
     },
-    // 団地から目的地に着くまで（一般道を含む）の、日中の時間の目安（2026年12月に確認）。
-    // OSRM の経路計算（渋滞なし）に、東京・江の島・河口湖・成田は 3 割、ほかは 1 割の余裕を足して丸めた。休憩は含まない。
+    // 団地から目的地に着くまで（一般道を含む）の、空いているときの時間の目安（2026年12月に確認）。
+    // 渋滞で大きく延びるので、必ず「〜」を付けて言い切らない。
+    // OSRM の経路計算（渋滞なし）に、東京・江の島・河口湖・成田・軽井沢は 2 割、ほかは 1 割を足して丸めた。
+    // 2 割は、川越から練馬までの Google マップの時間（空いているとき 39 分）との差に合わせたもの。休憩は含まない。
     toArea: {
       tokyo: {
         area: '東京駅',
-        time: '約1時間15分',
+        time: '1時間10分〜',
         route: '関越道・首都高など',
         distance: '約55km',
       },
       enoshima: {
         area: '江の島',
-        time: '約2時間',
+        time: '2時間〜',
         route: '圏央道・新湘南バイパスなど',
         distance: '約90km',
       },
       kawaguchiko: {
         area: '富士山・河口湖',
-        time: '約2時間',
+        time: '2時間〜',
         route: '圏央道・中央道',
         distance: '約100km',
       },
       karuizawa: {
         area: '軽井沢',
-        time: '約2時間',
+        time: '2時間〜',
         route: '関越道・上信越道',
         distance: '約120km',
       },
       narita: {
         area: '成田空港',
-        time: '約2時間30分',
+        time: '2時間15分〜',
         route: '関越道・外環道・東関東道など',
         distance: '約120km',
       },
       nagano: {
         area: '長野駅',
-        time: '約3時間',
+        time: '3時間〜',
         route: '関越道・上信越道',
         distance: '約190km',
       },
       niigata: {
         area: '新潟駅',
-        time: '約4時間15分',
+        time: '4時間15分〜',
         route: '関越道・北陸道',
         distance: '約280km',
       },
       sendai: {
         area: '仙台駅',
-        time: '約5時間',
+        time: '5時間〜',
         route: '圏央道・東北道',
         distance: '約350km',
       },

@@ -32,11 +32,17 @@ export function CarAccessSection() {
 
           <div className="flex flex-col justify-center rounded-2xl bg-white p-3 shadow-sm ring-1 ring-gray-200 sm:p-6 lg:row-span-2">
             <h3 className="text-center text-xl font-semibold text-gray-900">
-              団地から各地へ（車の時間）
+              団地から各地へ
             </h3>
+            <p className="mt-1 text-center text-base text-gray-700">
+              道路が空いているときの車の時間です
+            </p>
             <HighwayMap className="mt-4 w-full" />
-            <p className="mt-4 text-sm text-gray-600">
-              団地から目的地に着くまでの、日中の目安です。一般道の時間も含みます。渋滞や休憩で、これより長くかかることがあります。
+            <p className="mt-4 text-base font-medium text-gray-900">
+              東京方面は渋滞することが多く、上の時間より大幅に長くかかることがあります。ほかの方面も、休日や連休は時間に余裕をもってお出かけください。
+            </p>
+            <p className="mt-2 text-sm text-gray-600">
+              団地から目的地に着くまでの目安で、一般道の時間を含み、休憩は含みません。
             </p>
           </div>
 

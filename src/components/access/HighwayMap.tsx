@@ -31,7 +31,7 @@ export function HighwayMap({ className }: { className?: string }) {
       viewBox="0 0 400 510"
       className={className}
       role="img"
-      aria-label={`団地からの車での時間の目安。${areas
+      aria-label={`団地から車での、道路が空いているときの時間の目安。${areas
         .map((a) => `${a.area}まで${a.time}`)
         .join('、')}`}
     >
