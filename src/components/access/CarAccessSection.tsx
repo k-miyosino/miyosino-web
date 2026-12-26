@@ -1,3 +1,5 @@
+import { HighwayMap } from './HighwayMap';
+import { InterchangeRouteMap } from './InterchangeRouteMap';
 import { accessData } from './data';
 
 export function CarAccessSection() {
@@ -12,71 +14,57 @@ export function CarAccessSection() {
             高速道路による車アクセス
           </p>
           <p className="mt-6 text-lg leading-8 text-gray-600">
-            関越道・圏央道から約10分の好立地。駐車場も完備しています。お車でお越しの際は、敷地内の来客用駐車場をご利用ください。
+            圏央道と関越道、2つの高速道路のインターチェンジまで車で約5〜10分。敷地内に住民用の駐車場もあります。お車でお越しの際は、来客用駐車場（届出制）をご利用ください。
           </p>
         </div>
 
-        {/* 車アクセス詳細 */}
-        <div className="mx-auto mt-16 max-w-2xl">
-          <div className="rounded-2xl bg-green-50 p-8 shadow-sm border-2 border-green-200">
-            <div className="flex items-center gap-x-3 mb-6">
-              <div className="h-8 w-8 bg-green-700 rounded-lg flex items-center justify-center">
-                <svg
-                  className="h-5 w-5 text-white"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path d="M8 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM15 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z" />
-                  <path d="M3 4a1 1 0 00-1 1v10a1 1 0 001 1h1.05a2.5 2.5 0 014.9 0H10a1 1 0 001-1V5a1 1 0 00-1-1H3zM14 7a1 1 0 00-1 1v6.05A2.5 2.5 0 0115.95 16H17a1 1 0 001-1V8a1 1 0 00-1-1h-3z" />
-                </svg>
-              </div>
-              <h3 className="text-xl font-semibold leading-8 tracking-tight text-gray-900">
-                {accessData.car.title}
-              </h3>
-            </div>
-
-            <p className="text-sm text-gray-600 mb-6">
+        {/* インターチェンジから団地まで・各地への図 */}
+        <div className="-mx-3 mt-12 grid grid-cols-1 gap-8 sm:mx-auto sm:max-w-xl lg:max-w-none lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
+          <div className="rounded-2xl bg-green-50 p-3 shadow-sm ring-1 ring-green-200 sm:p-6">
+            <h3 className="text-center text-xl font-semibold text-gray-900">
+              インターチェンジから団地まで
+            </h3>
+            <InterchangeRouteMap className="mt-4 w-full" />
+            <p className="mt-4 text-center text-base text-gray-700">
               {accessData.car.description}
             </p>
-
-            {/* 高速道路アクセス詳細 */}
-            <div className="space-y-6 mb-6">
-              {accessData.car.highways.map((highway, index) => (
-                <div key={index} className="bg-white rounded-lg p-6">
-                  <div className="text-center mb-4">
-                    <p className="text-xl font-bold text-gray-900">
-                      {highway.name}
-                    </p>
-                    <p className="text-sm text-gray-600 mt-1">
-                      {highway.route}から車で{highway.time}
-                    </p>
-                  </div>
-
-                  {/* 行き先情報 */}
-                  <div className="mb-4">
-                    <h4 className="text-sm font-semibold text-gray-700 mb-3 text-center">
-                      各地へのアクセス
-                    </h4>
-                    <div className="grid grid-cols-2 gap-3">
-                      {highway.destinations.map((dest, destIndex) => (
-                        <div
-                          key={destIndex}
-                          className="text-center p-3 bg-gray-50 rounded-lg"
-                        >
-                          <p className="text-sm font-medium text-gray-900">
-                            {dest.area}
-                          </p>
-                          <p className="text-xs text-gray-600 mt-1">
-                            {dest.description}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
+
+          <div className="flex flex-col justify-center rounded-2xl bg-white p-3 shadow-sm ring-1 ring-gray-200 sm:p-6 lg:row-span-2">
+            <h3 className="text-center text-xl font-semibold text-gray-900">
+              団地から各地へ
+            </h3>
+            <p className="mt-1 text-center text-base text-gray-700">
+              道路が空いているときの車の時間です
+            </p>
+            <HighwayMap className="mt-4 w-full" />
+            <p className="mt-4 text-base font-medium text-gray-900">
+              圏央道と関越道の両方が使えるので、海にも山にも、都心を通らずに出かけられます。東京方面は渋滞が多く、時間帯によっては図の時間より大幅に長くかかります。都心への通勤・通学には、電車も便利です。
+            </p>
+            <p className="mt-2 text-sm text-gray-600">
+              団地から目的地に着くまでの目安で、一般道の時間を含み、休憩は含みません。
+            </p>
+          </div>
+
+          {/* 各地への経路と距離 */}
+          <ul className="grid grid-cols-1 content-start gap-3 sm:grid-cols-2">
+            {Object.values(accessData.car.toArea).map((dest) => (
+              <li
+                key={dest.area}
+                className="rounded-lg bg-white p-4 ring-1 ring-gray-200"
+              >
+                <p className="flex items-baseline justify-between gap-2">
+                  <span className="font-semibold text-gray-900">
+                    {dest.area}
+                  </span>
+                  <span className="font-bold text-green-700">{dest.time}</span>
+                </p>
+                <p className="mt-1 text-sm text-gray-600">
+                  {dest.route} {dest.distance}
+                </p>
+              </li>
+            ))}
+          </ul>
         </div>
 
         {/* 駐車場情報 */}
