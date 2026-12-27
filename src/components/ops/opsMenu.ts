@@ -14,6 +14,8 @@ export interface OpsMenuItem {
   label: string;
   /** ページのパス（basePath なし、末尾の「/」なし） */
   href: string;
+  /** このメニューから開く、別のパスのページ */
+  subPaths?: readonly string[];
   /** このページで使う操作 */
   operations: readonly OperationId[];
   /** メニューの印の色（Tailwind のクラス） */
@@ -22,15 +24,11 @@ export interface OpsMenuItem {
 
 export const OPS_MENU: readonly OpsMenuItem[] = [
   {
-    label: 'お知らせ',
-    href: '/ops/notice',
-    operations: ['announcements'],
-    accent: 'bg-amber-600',
-  },
-  {
-    label: '組合員向けの発信',
+    label: '組合員への発信',
     href: '/ops/publish',
+    subPaths: ['/ops/notice'],
     operations: [
+      'announcements',
       'events',
       'circulars',
       'minutes',
@@ -71,8 +69,10 @@ export function menuForOperations(
 /** パス（usePathname の値。basePath なし）が、どのメニューのページか。ダッシュボードや知らないパスは undefined */
 export function findMenuForPath(pathname: string): OpsMenuItem | undefined {
   const path = pathname.replace(/\/+$/, '');
-  return OPS_MENU.find(
-    (item) => path === item.href || path.startsWith(`${item.href}/`)
+  return OPS_MENU.find((item) =>
+    [item.href, ...(item.subPaths ?? [])].some(
+      (href) => path === href || path.startsWith(`${href}/`)
+    )
   );
 }
 

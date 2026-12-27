@@ -16,7 +16,7 @@ type View = 'site' | 'request';
 
 /**
  * ホームページの編集（/ops/koho/。以前の広報委員のページ。KOHO.md 4・5 章）。
- * だれでも見られるページの写真・紹介・文章を直す。お知らせと組合員向けの発信は、別のメニュー（OPS-PORTAL.md 2-4）。
+ * だれでも見られるページの写真・紹介・文章を直す。お知らせなどは、別のメニュー「組合員への発信」（OPS-PORTAL.md 2-4）。
  * リンクの中身は koho Worker が広報委員にだけ返す
  */
 export default function KohoHome() {

@@ -16,14 +16,9 @@ const labels = (flags: Parameters<typeof allowedOperations>[0]) =>
 
 describe('menuForOperations', () => {
   it('使える仕事だけを、決まった順に並べる', () => {
-    expect(labels({ clerk: true })).toEqual([
-      'お知らせ',
-      '組合員向けの発信',
-      '台帳の管理',
-    ]);
+    expect(labels({ clerk: true })).toEqual(['組合員への発信', '台帳の管理']);
     expect(labels({ koho: true })).toEqual([
-      'お知らせ',
-      '組合員向けの発信',
+      '組合員への発信',
       'ホームページの編集',
     ]);
     expect(labels({ admin: true })).toEqual(['システム管理']);
@@ -37,7 +32,8 @@ describe('menuForOperations', () => {
 describe('findMenuForPath', () => {
   it('メニューのページと、その下のパスを見分ける（末尾の「/」は無視する）', () => {
     expect(findMenuForPath('/ops/office/')?.label).toBe('台帳の管理');
-    expect(findMenuForPath('/ops/publish')?.label).toBe('組合員向けの発信');
+    expect(findMenuForPath('/ops/publish')?.label).toBe('組合員への発信');
+    expect(findMenuForPath('/ops/notice/')?.label).toBe('組合員への発信');
     expect(findMenuForPath('/ops/it/detail/')?.label).toBe('システム管理');
   });
 

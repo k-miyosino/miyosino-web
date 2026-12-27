@@ -15,7 +15,7 @@ const MEMBER_OPERATIONS = [
 ];
 
 describe('allowedOperations', () => {
-  it('事務員は、お知らせ・組合員向けの発信・台帳（ホームページの中身・言葉で頼むは使えない）', () => {
+  it('事務員は、組合員への発信・台帳（ホームページの中身・言葉で頼むは使えない）', () => {
     expect(allowedOperations({ clerk: true })).toEqual([
       ...MEMBER_OPERATIONS,
       'ledger',
@@ -24,7 +24,7 @@ describe('allowedOperations', () => {
     ]);
   });
 
-  it('広報委員は、お知らせ・組合員向けの発信・ホームページの中身・言葉で頼む（台帳は使えない）', () => {
+  it('広報委員は、組合員への発信・ホームページの中身・言葉で頼む（台帳は使えない）', () => {
     expect(allowedOperations({ koho: true })).toEqual([
       ...MEMBER_OPERATIONS,
       'siteContent',
