@@ -37,6 +37,8 @@ const meeting = (overrides: Partial<KohoMeeting> = {}): KohoMeeting => ({
   venue: '集会所ホール',
   hasAudio: true,
   hasMinutes: false,
+  noAudio: false,
+  noMinutes: false,
   ...overrides,
 });
 
@@ -167,6 +169,7 @@ describe('会議情報', () => {
           meeting({ id: 'future', start: '2027-01-10T10:00' }),
           meeting({ id: 'waiting' }),
           meeting({ id: 'done', hasMinutes: true }),
+          meeting({ id: 'none', noMinutes: true }),
           meeting({ id: 'old', start: '2026-06-01T10:00' }),
         ],
         '2027-01-05'

@@ -9,6 +9,7 @@ import {
   KohoCirculars,
   KohoMeeting,
   KohoMeetingEvent,
+  KohoMeetingFileKind,
   KohoMinutes,
 } from '@/types/koho';
 
@@ -143,6 +144,8 @@ export interface MeetingDraft {
   audio: File[];
   minutes: File[];
   materials: MaterialDraft[];
+  /** ないと分かっているもの */
+  none: KohoMeetingFileKind[];
 }
 
 export const EMPTY_MEETING: MeetingDraft = {
@@ -156,6 +159,7 @@ export const EMPTY_MEETING: MeetingDraft = {
   audio: [],
   minutes: [],
   materials: [],
+  none: [],
 };
 
 const PAST_DAYS = 365;
@@ -226,6 +230,12 @@ export function meetingErrors(
 
 const WAITING_DAYS = 120;
 
+/** その会議に、まだ付いていないもの。「なし」の印があるものは待たない */
+export const missingKinds = (meeting: KohoMeeting): KohoMeetingFileKind[] => [
+  ...(meeting.hasMinutes || meeting.noMinutes ? [] : (['minutes'] as const)),
+  ...(meeting.hasAudio || meeting.noAudio ? [] : (['audio'] as const)),
+];
+
 /** 音声か議事録がまだない、最近の会議（新しい順）。議事録は会議のあと何日もたってからできるため */
 export function meetingsWaitingFiles(
   meetings: readonly KohoMeeting[],
@@ -234,7 +244,7 @@ export function meetingsWaitingFiles(
   const from = addDays(today, -WAITING_DAYS);
   return meetings.filter(
     (m) =>
-      (!m.hasMinutes || !m.hasAudio) &&
+      missingKinds(m).length > 0 &&
       datePart(m.start) >= from &&
       datePart(m.start) <= today
   );

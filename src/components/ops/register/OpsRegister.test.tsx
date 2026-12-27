@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   fetchKohoMinutes: vi.fn(),
   addKohoMeeting: vi.fn(),
   attachKohoMeetingFile: vi.fn(),
+  markKohoMeetingNone: vi.fn(),
   uploadKohoFile: vi.fn(),
   fetchKohoLinks: vi.fn(),
 }));
@@ -69,6 +70,8 @@ beforeEach(() => {
         venue: '集会所ホール',
         hasAudio: true,
         hasMinutes: false,
+        noAudio: false,
+        noMinutes: false,
       },
     ],
     events: [
@@ -80,6 +83,7 @@ beforeEach(() => {
     ],
     categories: ['自治会', '管理組合'],
     venues: ['集会所ホール', '会議室'],
+    canMarkNone: true,
   });
   api.uploadKohoFile.mockImplementation(async (_app: string, file: File) => {
     return `key-${file.name}`;
@@ -181,6 +185,7 @@ describe('会議情報を登録する', () => {
     expect(valueOf(/^場所/)).toBe('会議室');
     pick('音声のファイルを選ぶ', mp3);
     pick('資料のファイルを選ぶ', pdf);
+    fireEvent.click(screen.getByLabelText('この会議に議事録はない'));
     type('「回覧.pdf」の資料名', '次第');
     press('この内容で登録する');
     expect(
@@ -198,7 +203,18 @@ describe('会議情報を登録する', () => {
       audio: ['key-会議.mp3'],
       minutes: [],
       materials: [{ title: '次第', fileKey: 'key-回覧.pdf' }],
+      none: ['minutes'],
     });
+  });
+
+  it('議事録がない会議は、「なし」にして候補から外せる', async () => {
+    render(<OpsMinutesHome />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /議事録を足す/ })
+    );
+    press('「議事録なし」にする');
+    expect(await screen.findByText(/議事録なしにしました/)).toBeTruthy();
+    expect(api.markKohoMeetingNone).toHaveBeenCalledWith('7', 'minutes');
   });
 
   it('登録してある会議に、議事録をあとから足す', async () => {

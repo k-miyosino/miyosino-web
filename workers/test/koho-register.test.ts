@@ -36,6 +36,9 @@ const found = (records: object[]) => (url: URL) =>
   url.pathname.endsWith('/records.json') ? json({ records }) : undefined;
 const added = (url: URL, init?: RequestInit) =>
   init?.method === 'POST' && url.pathname.endsWith('/record.json') ? json({ id: '99' }) : undefined;
+const noFiles = {
+  options: { 音声なし: { label: '音声なし', index: '0' }, 議事録なし: { label: '議事録なし', index: '1' } },
+};
 const fileForm = () => {
   const form = new FormData();
   form.append('file', new File(['pdf'], '資料.pdf'));
@@ -162,6 +165,33 @@ describe('会議情報', () => {
     });
   });
 
+  it('ないと分かっている議事録には、印を付けて登録する。ファイルと両方は断る', async () => {
+    const calls = stubFetch(found([]), added);
+    expect((await send('POST', '/koho/minutes', { ...meeting, none: ['minutes'] })).status).toBe(201);
+    expect(sentBody(calls[1]).record.noFiles).toEqual({ value: ['議事録なし'] });
+    expect((await send('POST', '/koho/minutes', { ...meeting, none: ['audio'] })).status).toBe(400);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('登録してある会議に「なし」の印を付ける。もう片方の印は残し、ファイルがあれば断る', async () => {
+    const read = (minutes: object[]) => (_: URL, init?: RequestInit) =>
+      init?.method
+        ? undefined
+        : json({ record: { $revision: { value: '4' }, minutes: { value: minutes }, noFiles: { value: ['音声なし'] } } });
+    const calls = stubFetch(read([]), () => json({ revision: '5' }));
+    expect((await send('POST', '/koho/minutes/5/none', { kind: 'minutes' })).status).toBe(200);
+    expect(sentBody(calls[1])).toEqual({
+      app: '48',
+      id: '5',
+      revision: '4',
+      record: { noFiles: { value: ['音声なし', '議事録なし'] } },
+    });
+    const again = stubFetch(read([{ fileKey: 'old' }]));
+    expect((await send('POST', '/koho/minutes/5/none', { kind: 'minutes' })).status).toBe(409);
+    expect((await send('POST', '/koho/minutes/5/none', { kind: 'x' })).status).toBe(400);
+    expect(again).toHaveLength(1);
+  });
+
   it('一覧は、音声・議事録があるかと、つなぐ予定・選択肢を返す', async () => {
     stubFetch(
       (url) => {
@@ -177,20 +207,22 @@ describe('会議情報', () => {
                   venue: { value: '集会所' },
                   audio: { value: [{ fileKey: 'x' }] },
                   minutes: { value: [] },
+                  noFiles: { value: ['議事録なし'] },
                 },
               ],
             })
           : json({ records: [{ title: { value: '理事会の予定' }, startDateTime: { value: '2027-01-09T10:00:00Z' }, venue: { value: '' } }] });
       },
-      () => json({ properties: { category: { options: { 理事会: { label: '理事会', index: '0' } } }, venue: {} } })
+      () => json({ properties: { category: { options: { 理事会: { label: '理事会', index: '0' } } }, venue: {}, noFiles } })
     );
     expect(await (await send('GET', '/koho/minutes')).json()).toEqual({
       meetings: [
-        { id: '5', title: '理事会', category: '理事会', start: '2027-01-09T19:00', venue: '集会所', hasAudio: true, hasMinutes: false },
+        { id: '5', title: '理事会', category: '理事会', start: '2027-01-09T19:00', venue: '集会所', hasAudio: true, hasMinutes: false, noAudio: false, noMinutes: true },
       ],
       events: [{ title: '理事会の予定', start: '2027-01-09T19:00', venue: '' }],
       categories: ['理事会'],
       venues: [],
+      canMarkNone: true,
     });
   });
 

@@ -186,6 +186,8 @@ export interface KohoMinutes {
   categories: string[];
   /** 場所の選択肢。kintone で選択肢の項目でなければ空 */
   venues: string[];
+  /** 「音声なし」「議事録なし」の印を付けられるか（kintone に項目があるか） */
+  canMarkNone: boolean;
 }
 
 export interface KohoMeeting {
@@ -196,6 +198,9 @@ export interface KohoMeeting {
   venue: string;
   hasAudio: boolean;
   hasMinutes: boolean;
+  /** ない会議の印 */
+  noAudio: boolean;
+  noMinutes: boolean;
 }
 
 /** 会議とつなぐ予定（イベントアプリ） */
@@ -216,6 +221,8 @@ export interface KohoMeetingInput {
   audio: string[];
   minutes: string[];
   materials: { title: string; fileKey: string }[];
+  /** ないと分かっているもの */
+  none: KohoMeetingFileKind[];
 }
 
 /** あとから足せるファイル */

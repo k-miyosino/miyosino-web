@@ -10,7 +10,7 @@ import {
   addKohoMeeting,
   fetchKohoMinutes,
 } from '@/repositories/koho/kohoRepository';
-import { KohoMinutes } from '@/types/koho';
+import { KohoMeetingFileKind, KohoMinutes } from '@/types/koho';
 import MeetingFileAdder from './MeetingFileAdder';
 import {
   DoneNotice,
@@ -67,6 +67,7 @@ export default function OpsMinutesHome() {
           <>
             <MeetingFileAdder
               meetings={meetingsWaitingFiles(data.meetings, today)}
+              canMarkNone={data.canMarkNone}
               onAdded={finished}
             />
             <MeetingForm
@@ -114,6 +115,30 @@ function MeetingForm({
     setDraft({ ...next, ...Object.fromEntries(proposal) });
   };
 
+  // ファイルを選んだら、「なし」のチェックは外す
+  const without = (kind: KohoMeetingFileKind) =>
+    draft.none.filter((k) => k !== kind);
+  /** ファイルを選んでいないときだけ出す「なし」のチェック */
+  const none = (kind: KohoMeetingFileKind, label: string) =>
+    data.canMarkNone &&
+    draft[kind].length === 0 && (
+      <label className="-mt-4 min-h-12 self-start flex items-center gap-3 text-base">
+        <input
+          type="checkbox"
+          className="w-6 h-6 accent-ops"
+          checked={draft.none.includes(kind)}
+          onChange={(e) =>
+            change({
+              none: e.target.checked
+                ? [...draft.none, kind]
+                : draft.none.filter((k) => k !== kind),
+            })
+          }
+        />
+        この会議に{label}はない
+      </label>
+    );
+
   async function handleSubmit(e: SyntheticEvent) {
     e.preventDefault();
     const title = draft.title.trim();
@@ -140,6 +165,7 @@ function MeetingForm({
         audio,
         minutes,
         materials,
+        none: draft.none,
       });
     });
     if (ok) onRegistered(title);
@@ -248,15 +274,17 @@ function MeetingForm({
         accept={AUDIO_TYPES}
         files={draft.audio}
         multiple
-        onChange={(audio) => change({ audio })}
+        onChange={(audio) => change({ audio, none: without('audio') })}
       />
+      {none('audio', '音声')}
       <FileField
         label="議事録"
         hint="まだなければ、あとから足せます。"
         accept={DOCUMENT_TYPES}
         files={draft.minutes}
-        onChange={(minutes) => change({ minutes })}
+        onChange={(minutes) => change({ minutes, none: without('minutes') })}
       />
+      {none('minutes', '議事録')}
       <FileField
         label="資料"
         accept={DOCUMENT_TYPES}

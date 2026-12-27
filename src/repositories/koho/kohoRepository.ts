@@ -318,6 +318,9 @@ export const attachKohoMeetingFile = (
   kind: KohoMeetingFileKind,
   fileKey: string
 ) => postRegister(`/koho/minutes/${id}/files`, { kind, fileKey });
+/** 音声か議事録がない会議の印を付ける */
+export const markKohoMeetingNone = (id: string, kind: KohoMeetingFileKind) =>
+  postRegister(`/koho/minutes/${id}/none`, { kind });
 
 /**
  * ファイルを 1 つ送り、レコードに付けるための fileKey を受け取る。

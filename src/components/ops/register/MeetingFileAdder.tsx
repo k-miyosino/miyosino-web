@@ -4,10 +4,13 @@ import { useState } from 'react';
 import { datePart, dayLabel } from '@/components/ops/events/eventDraft';
 import { ErrorList } from '@/components/ops/formParts';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/ops/opsButtons';
-import { attachKohoMeetingFile } from '@/repositories/koho/kohoRepository';
+import {
+  attachKohoMeetingFile,
+  markKohoMeetingNone,
+} from '@/repositories/koho/kohoRepository';
 import { KohoMeeting, KohoMeetingFileKind } from '@/types/koho';
 import { FileField } from './RegisterParts';
-import { AUDIO_TYPES, DOCUMENT_TYPES } from './registerDraft';
+import { AUDIO_TYPES, DOCUMENT_TYPES, missingKinds } from './registerDraft';
 import { useSubmit } from './useRegister';
 
 const KINDS: Record<KohoMeetingFileKind, { label: string; accept: string }> = {
@@ -23,9 +26,11 @@ interface Target {
 /** 登録してある会議に、まだない議事録か音声を足す。議事録は、会議のあと何日もたってからできるため */
 export default function MeetingFileAdder({
   meetings,
+  canMarkNone,
   onAdded,
 }: Readonly<{
   meetings: KohoMeeting[];
+  canMarkNone: boolean;
   onAdded: (message: string) => void;
 }>) {
   const [target, setTarget] = useState<Target | null>(null);
@@ -67,6 +72,7 @@ export default function MeetingFileAdder({
               <AddFile
                 key={target.kind}
                 target={target}
+                canMarkNone={canMarkNone}
                 onCancel={() => setTarget(null)}
                 onAdded={(message) => {
                   setTarget(null);
@@ -81,17 +87,14 @@ export default function MeetingFileAdder({
   );
 }
 
-const missingKinds = (meeting: KohoMeeting): KohoMeetingFileKind[] => [
-  ...(meeting.hasMinutes ? [] : (['minutes'] as const)),
-  ...(meeting.hasAudio ? [] : (['audio'] as const)),
-];
-
 function AddFile({
   target: { meeting, kind },
+  canMarkNone,
   onCancel,
   onAdded,
 }: Readonly<{
   target: Target;
+  canMarkNone: boolean;
   onCancel: () => void;
   onAdded: (message: string) => void;
 }>) {
@@ -107,6 +110,11 @@ function AddFile({
         attachKohoMeetingFile(meeting.id, kind, await upload(file))
     );
     if (ok) onAdded(`「${meeting.title}」に${label}を足しました`);
+  }
+
+  async function markNone() {
+    const ok = await submit([], () => markKohoMeetingNone(meeting.id, kind));
+    if (ok) onAdded(`「${meeting.title}」を、${label}なしにしました`);
   }
 
   return (
@@ -136,6 +144,20 @@ function AddFile({
           やめる
         </button>
       </div>
+      {canMarkNone && (
+        <p className="text-base">
+          この会議に{label}がないときは、
+          <button
+            type="button"
+            disabled={saving}
+            className="min-h-11 text-ops font-bold underline"
+            onClick={() => void markNone()}
+          >
+            「{label}なし」にする
+          </button>
+          と、この一覧に出なくなります。
+        </p>
+      )}
       <output className="block text-lg font-bold empty:hidden wrap-anywhere">
         {progress}
       </output>

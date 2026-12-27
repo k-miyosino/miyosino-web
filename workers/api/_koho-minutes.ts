@@ -5,6 +5,7 @@
  * - POST /koho/minutes/files      ファイルを 1 つ kintone に送り、fileKey を受け取る
  * - POST /koho/minutes            会議を登録する
  * - POST /koho/minutes/:id/files  登録してある会議に、まだない音声か議事録を足す（上書きはしない）
+ * - POST /koho/minutes/:id/none   音声か議事録が「ない会議」の印を付ける
  *
  * 記録は kintone の会議情報アプリ（48）だけに置く。会議は、予定（イベントアプリ 49）を名前で参照する（ルックアップ）ので、
  * 2 つのアプリのトークンをつないで使う。直す・消すのは kintone の画面でする
@@ -35,6 +36,11 @@ const MINUTES_APP_ID = '48';
 export const MAX_MEETING_TITLE = 100;
 const MAX_MEETING_FILES = 10;
 
+/** 音声・議事録がない会議の印（チェックボックス）。kintone に項目がなければ、印を付けるボタンを出さない */
+const NONE_FIELD = 'noFiles';
+const NONE_OPTIONS = { audio: '音声なし', minutes: '議事録なし' } as const;
+type FileKind = keyof typeof NONE_OPTIONS;
+
 const FIELD_NAMES: Record<string, string> = {
   title: '会議名',
   category: 'カテゴリ',
@@ -45,6 +51,7 @@ const FIELD_NAMES: Record<string, string> = {
   audio: '音声',
   minutes: '議事録',
   materials: '資料',
+  noFiles: '音声・議事録なし',
 };
 
 export interface MeetingInput {
@@ -58,6 +65,8 @@ export interface MeetingInput {
   audio: string[];
   minutes: string[];
   materials: { title: string; fileKey: string }[];
+  /** ないと分かっているもの */
+  none: FileKind[];
 }
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; errors: string[] };
@@ -65,6 +74,7 @@ type Parsed<T> = { ok: true; value: T } | { ok: false; errors: string[] };
 const asRecord = (body: unknown) =>
   (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
 const asText = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+const asKind = (value: unknown): FileKind | null => (value === 'audio' || value === 'minutes' ? value : null);
 const asKeys = (value: unknown) => (Array.isArray(value) ? value.map(asText).filter(Boolean) : []);
 
 export function parseMeeting(body: unknown): Parsed<MeetingInput> {
@@ -81,6 +91,7 @@ export function parseMeeting(body: unknown): Parsed<MeetingInput> {
     materials: (Array.isArray(input.materials) ? input.materials : [])
       .map(asRecord)
       .map((m) => ({ title: asText(m.title), fileKey: asText(m.fileKey) })),
+    none: asKeys(input.none).map(asKind).filter((kind) => kind !== null),
   };
   const errors: string[] = [];
   if (!value.event) errors.push('予定を選んでください');
@@ -92,6 +103,9 @@ export function parseMeeting(body: unknown): Parsed<MeetingInput> {
   if (!isLocalDate(value.publishDate)) errors.push('公開日を選んでください');
   if (!value.venue) errors.push('場所を選んでください');
   if (value.minutes.length > 1) errors.push('議事録は 1 つまでです');
+  for (const kind of value.none) {
+    if (value[kind].length > 0) errors.push(`${FIELD_NAMES[kind]}のファイルと「${NONE_OPTIONS[kind]}」は、どちらかにしてください`);
+  }
   if (value.materials.some((m) => !m.fileKey)) errors.push('資料のファイルを選んでください');
   if (Math.max(value.audio.length, value.materials.length) > MAX_MEETING_FILES) {
     errors.push(`音声と資料は、それぞれ ${MAX_MEETING_FILES} 個までです`);
@@ -120,10 +134,13 @@ export function meetingRecord(input: MeetingInput): KintoneRecord {
           },
         }
       : {}),
+    ...(input.none.length > 0 ? { [NONE_FIELD]: { value: input.none.map((kind) => NONE_OPTIONS[kind]) } } : {}),
   };
 }
 
 const hasFile = (field: KintoneField) => Array.isArray(field?.value) && field.value.length > 0;
+
+const checked = (field: KintoneField) => (Array.isArray(field?.value) ? (field.value as string[]) : []);
 
 async function handleList(config: KintoneAccess, origin?: string): Promise<Response> {
   const [meetings, events, fields] = await Promise.all([
@@ -141,6 +158,8 @@ async function handleList(config: KintoneAccess, origin?: string): Promise<Respo
         venue: text(record.venue),
         hasAudio: hasFile(record.audio),
         hasMinutes: hasFile(record.minutes),
+        noAudio: checked(record[NONE_FIELD]).includes(NONE_OPTIONS.audio),
+        noMinutes: checked(record[NONE_FIELD]).includes(NONE_OPTIONS.minutes),
       })),
       events: events.map((record) => ({
         title: text(record.title),
@@ -149,6 +168,7 @@ async function handleList(config: KintoneAccess, origin?: string): Promise<Respo
       })),
       categories: choices(fields.category),
       venues: choices(fields.venue),
+      canMarkNone: Object.values(NONE_OPTIONS).every((option) => choices(fields[NONE_FIELD]).includes(option)),
     },
     200,
     origin
@@ -183,7 +203,7 @@ async function handleAttach(
   origin?: string
 ): Promise<Response> {
   const input = asRecord(await request.json().catch(() => null));
-  const kind = input.kind === 'audio' || input.kind === 'minutes' ? input.kind : null;
+  const kind = asKind(input.kind);
   const fileKey = asText(input.fileKey);
   if (!kind || !fileKey) {
     return jsonResponse({ error: 'invalid', messages: ['ファイルを選んでください'] }, 400, origin);
@@ -210,7 +230,37 @@ async function handleAttach(
   return jsonResponse({ id }, 200, origin);
 }
 
-const ATTACH = /^\/koho\/minutes\/(\d+)\/files$/;
+async function handleNone(
+  request: Request,
+  config: KintoneAccess,
+  id: string,
+  origin?: string
+): Promise<Response> {
+  const kind = asKind(asRecord(await request.json().catch(() => null)).kind);
+  if (!kind) return jsonResponse({ error: 'invalid', messages: ['音声か議事録を選んでください'] }, 400, origin);
+  const { record } = await kintone<{ record: KintoneRecord }>(
+    config,
+    `record.json?app=${MINUTES_APP_ID}&id=${id}`
+  );
+  if (hasFile(record[kind])) {
+    const messages = [`この会議には、もう${FIELD_NAMES[kind]}があります`];
+    return jsonResponse({ error: 'duplicate', messages }, 409, origin);
+  }
+  // もう片方の印を消さないように、今の印に足す
+  const value = [...new Set([...checked(record[NONE_FIELD]), NONE_OPTIONS[kind]])];
+  await kintone(config, 'record.json', {
+    method: 'PUT',
+    body: JSON.stringify({
+      app: MINUTES_APP_ID,
+      id,
+      revision: text(record.$revision),
+      record: { [NONE_FIELD]: { value } },
+    }),
+  });
+  return jsonResponse({ id }, 200, origin);
+}
+
+const ON_MEETING = /^\/koho\/minutes\/(\d+)\/(files|none)$/;
 
 function route(request: Request, path: string, config: KintoneAccess, origin?: string): Promise<Response> | null {
   const { method } = request;
@@ -218,7 +268,8 @@ function route(request: Request, path: string, config: KintoneAccess, origin?: s
   if (method !== 'POST') return null;
   if (path === '/koho/minutes') return handleAdd(request, config, origin);
   if (path === '/koho/minutes/files') return handleUpload(request, config, origin);
-  return handleAttach(request, config, ATTACH.exec(path)?.[1] ?? '', origin);
+  const [, id = '', action] = ON_MEETING.exec(path) ?? [];
+  return (action === 'none' ? handleNone : handleAttach)(request, config, id, origin);
 }
 
 /** /koho/minutes… に答える。権限（minutes 操作）は koho.ts で確かめてある */
@@ -229,7 +280,7 @@ export async function handleMinutes(
   auth: JWTPayload,
   origin?: string
 ): Promise<Response> {
-  if (path !== '/koho/minutes' && path !== '/koho/minutes/files' && !ATTACH.test(path)) {
+  if (path !== '/koho/minutes' && path !== '/koho/minutes/files' && !ON_MEETING.test(path)) {
     return jsonResponse({ error: 'Not found' }, 404, origin);
   }
   if (!config) {
