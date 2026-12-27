@@ -5,7 +5,8 @@ node_modules
 .git
 .gitignore
 README.md
-# .env.localは開発環境で必要なので除外しない
+# 秘密情報はイメージに入れない（.env.local は docker-compose.yml の volumes でコンテナから見える）
+.env*
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

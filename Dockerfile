@@ -19,8 +19,8 @@ COPY --chown=node:node package*.json ./
 # 依存関係をインストール
 RUN npm ci
 
-# アプリケーションのソースコードをコピー
-COPY --chown=node:node . .
+# ソースコードはイメージに入れない（.env.local などの秘密情報が残らないようにするため）。
+# 動かすときに docker-compose.yml の volumes で /app に重ねる
 
 # ポート3000を公開
 EXPOSE 3000
