@@ -27,7 +27,7 @@ import { MEMBER_MENU, MemberIcon, findMemberMenu } from './memberMenu';
 
 /**
  * 組合員専用ページ（/member/）の外枠。すべてのページに、青いバー（団地名・ログイン中の人・ログアウト）とメニューを出す。
- * メニューは、パソコンでは上（スクロールしても残る）、スマホ・タブレットでは画面の下に置く
+ * バーはスクロールしても上に残る。メニューは、パソコンではバーの下（同じく残る）、スマホ・タブレットでは画面の下に置く
  */
 export default function MemberShell({
   children,
@@ -94,7 +94,7 @@ function MemberFrame({ children }: Readonly<{ children: ReactNode }>) {
   return (
     // --chat-bottom: チャットのボタンを、下のメニューに重ならない高さに上げる（ChatWidget）
     <div className="min-h-screen bg-slate-100 text-gray-900 flex flex-col max-lg:[--chat-bottom:calc(5rem+env(safe-area-inset-bottom))]">
-      <header className="relative z-40 bg-blue-800 text-white">
+      <header className="sticky top-0 z-40 bg-blue-800 text-white">
         <div className="max-w-7xl mx-auto flex items-center gap-3 h-14 px-4 sm:px-6 lg:px-8">
           <Link href="/member" className="flex items-center gap-2 shrink-0">
             <span className="w-8 h-8 rounded-lg overflow-hidden bg-white">
@@ -149,7 +149,7 @@ function MemberFrame({ children }: Readonly<{ children: ReactNode }>) {
         {openPanel === 'account' && (
           <div
             id="member-account"
-            className="lg:hidden absolute inset-x-0 top-14 flex flex-col gap-3 bg-blue-800 border-t border-blue-600 shadow-lg p-4"
+            className="lg:hidden absolute inset-x-0 top-14 max-h-[calc(100dvh-3.5rem)] overflow-y-auto flex flex-col gap-3 bg-blue-800 border-t border-blue-600 shadow-lg p-4"
           >
             {userName && <UserLabel name={userName} />}
             {roles.length > 0 && (
@@ -174,7 +174,7 @@ function MemberFrame({ children }: Readonly<{ children: ReactNode }>) {
 
       <nav
         aria-label="組合員専用ページのメニュー"
-        className="hidden lg:block sticky top-0 z-30 bg-white border-b border-slate-300 shadow-sm"
+        className="hidden lg:block sticky top-14 z-30 bg-white border-b border-slate-300 shadow-sm"
       >
         <ul className="max-w-7xl mx-auto flex px-5">
           {MEMBER_MENU.map(({ href, label, icon: Icon }) => (
