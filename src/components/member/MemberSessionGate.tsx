@@ -20,11 +20,13 @@ export default function MemberSessionGate({
   useEffect(() => {
     if (ready) return;
     let cancelled = false;
-    silentRefresh().then((refreshed) => {
-      if (cancelled) return;
-      if (refreshed) setReady(true);
-      else redirectToLogin();
-    });
+    silentRefresh()
+      .catch(() => false)
+      .then((refreshed) => {
+        if (cancelled) return;
+        if (refreshed) setReady(true);
+        else redirectToLogin();
+      });
     return () => {
       cancelled = true;
     };

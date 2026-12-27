@@ -55,8 +55,9 @@ export const MEMBER_MENU: readonly MemberMenuItem[] = [
   },
 ];
 
-/** パス（usePathname の値。末尾に「/」が付く）が、どのメニューのページか */
+/** パス（usePathname の値。末尾の「/」はあってもなくてもよい）が、どのメニューのページか */
 export function findMemberMenu(pathname: string): MemberMenuItem | undefined {
-  const path = pathname.replace(/\/+$/, '');
-  return MEMBER_MENU.find((item) => item.href === path);
+  return MEMBER_MENU.find(
+    ({ href }) => pathname === href || pathname === `${href}/`
+  );
 }
