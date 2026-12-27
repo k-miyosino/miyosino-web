@@ -320,7 +320,7 @@ function send(res, status, body, extraHeaders = {}) {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
     'Cache-Control': 'no-store',
     ...extraHeaders,
   });
@@ -567,6 +567,59 @@ async function handleKohoAnnouncements(req, res, path) {
     return true;
   }
   return false;
+}
+
+/** 練習用の予定。今月と去年の同じ月に、いくつか入れておく */
+const thisMonth = todayJst().slice(0, 7);
+const lastYearMonth = `${Number(thisMonth.slice(0, 4)) - 1}${thisMonth.slice(4)}`;
+const PRACTICE_OWNERS = [
+  { code: 'practice-board', name: '理事会' },
+  { code: 'practice-jichikai', name: '自治会' },
+];
+const practiceEvent = (id, title, start, end, venue, category, owner, description = '') => ({
+  id: String(id), revision: '1', title, start, end, venue, category, owners: [PRACTICE_OWNERS[owner]], description,
+});
+let practiceEvents = [
+  practiceEvent(1, `${Number(thisMonth.slice(5))}月 理事会`, `${thisMonth}-12T10:00`, `${thisMonth}-12T12:00`, '集会所ホール', '会議', 0),
+  practiceEvent(2, `もちつき大会${thisMonth.slice(0, 4)}`, `${thisMonth}-20T09:30`, `${thisMonth}-20T13:00`, '中央広場', '行事', 1, '<div><b>雨天中止</b></div><div>参加費は無料です。</div>'),
+  practiceEvent(3, `防災用品の展示${thisMonth.slice(0, 4)}`, `${thisMonth}-20T00:00`, `${thisMonth}-22T00:00`, '集会所ロビー', '行事', 1),
+  practiceEvent(4, `クリーン活動${lastYearMonth.slice(0, 4)}`, `${lastYearMonth}-26T09:00`, `${lastYearMonth}-26T10:30`, '中央広場', '清掃', 1, '<div>軍手を持ってきてください。</div>'),
+  practiceEvent(5, `もちつき大会${lastYearMonth.slice(0, 4)}`, `${lastYearMonth}-21T09:30`, `${lastYearMonth}-21T13:00`, '中央広場', '行事', 1),
+];
+let practiceEventId = practiceEvents.length;
+
+/** 予定のカレンダーの API（workers/api/_koho-events.ts と同じ形。入力の確かめは画面の側だけ）。扱ったら true */
+async function handleKohoEvents(req, res, path) {
+  const match = /^\/koho\/events(?:\/(\d+))?$/.exec(path);
+  if (!match) return false;
+  const current = practiceEvents.find((e) => e.id === match[1]);
+  if (match[1] && !current) {
+    send(res, 409, { error: 'gone', messages: ['この予定は、もう消されています。画面を読み込み直してください'] });
+  } else if (req.method === 'GET') {
+    send(res, 200, {
+      listUrl: 'https://example.cybozu.com/k/49/',
+      events: practiceEvents,
+      venues: ['集会所ホール', '集会所ロビー', '中央広場'],
+      categories: ['行事', '会議', '清掃'],
+      owners: PRACTICE_OWNERS,
+      required: [],
+    });
+  } else if (req.method === 'DELETE') {
+    practiceEvents = practiceEvents.filter((e) => e !== current);
+    send(res, 200, { ok: true });
+  } else {
+    const input = (await readBody(req)) ?? {};
+    const event = {
+      ...input,
+      id: current?.id ?? String(++practiceEventId),
+      revision: String(Number(current?.revision ?? 0) + 1),
+      owners: PRACTICE_OWNERS.filter((o) => input.owners.includes(o.code)),
+      description: input.description?.replaceAll('\n', '<br>') ?? current?.description ?? '',
+    };
+    practiceEvents = [event, ...practiceEvents.filter((e) => e !== current)];
+    send(res, current ? 200 : 201, { event });
+  }
+  return true;
 }
 
 function handleKoho(req, res, path) {
@@ -870,6 +923,7 @@ const server = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, null);
   if (handleCommon(req, res, url, path) || handleKoho(req, res, path)) return;
   if (await handleKohoRequests(req, res, path)) return;
+  if (await handleKohoEvents(req, res, path)) return;
   if (await handleKohoAnnouncements(req, res, path)) return;
   if (await handleOffice(req, res, url, path)) return;
   return send(res, 404, { error: 'Not found' });

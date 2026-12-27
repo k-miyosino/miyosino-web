@@ -1,6 +1,9 @@
 import {
   KohoAnnouncementInput,
   KohoAnnouncementPreview,
+  KohoEvent,
+  KohoEventInput,
+  KohoEvents,
   KohoImportLog,
   KohoLinks,
   KohoNotice,
@@ -239,4 +242,40 @@ export async function fetchImportLog(): Promise<KohoImportLog> {
     throw new Error(`読み込みに失敗しました（${response.status}）`);
   }
   return (await response.json()) as KohoImportLog;
+}
+
+// ---- 予定のカレンダー（OPS-PORTAL.md 2-5） ----
+
+/** 予定の全部と選択肢。トークンがまだない・Worker がまだ新しくなっていなければ KohoNotConfiguredError */
+export async function fetchKohoEvents(): Promise<KohoEvents> {
+  const response = await requestKoho('/koho/events');
+  if (response.status === 404) throw new KohoNotConfiguredError();
+  if (!response.ok) await throwWithMessages(response, '読み込めませんでした');
+  return (await response.json()) as KohoEvents;
+}
+
+/** 登録する。current があれば、その予定を直す */
+export async function saveKohoEvent(
+  input: KohoEventInput,
+  current: KohoEvent | null
+): Promise<KohoEvent> {
+  const response = await requestKoho(
+    current ? `/koho/events/${current.id}` : '/koho/events',
+    {
+      method: current ? 'PUT' : 'POST',
+      body: JSON.stringify(
+        current ? { ...input, revision: current.revision } : input
+      ),
+    }
+  );
+  if (!response.ok) await throwWithMessages(response, '保存できませんでした');
+  return ((await response.json()) as { event: KohoEvent }).event;
+}
+
+export async function deleteKohoEvent(event: KohoEvent): Promise<void> {
+  const response = await requestKoho(
+    `/koho/events/${event.id}?revision=${event.revision}`,
+    { method: 'DELETE' }
+  );
+  if (!response.ok) await throwWithMessages(response, '消せませんでした');
 }
