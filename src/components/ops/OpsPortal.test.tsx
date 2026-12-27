@@ -110,40 +110,20 @@ describe('ダッシュボード', () => {
     expect(overviewMock).not.toHaveBeenCalled();
   });
 
-  it('事務員には自動登録の結果を出し、失敗の理由も出す。アクセス解析は出さない', async () => {
+  it('自動登録のエラーは「確かめてほしいこと」で知らせ、結果のページへつなぐ', async () => {
     flags.clerk = true;
     importLogMock.mockResolvedValue({
       listUrl,
       runs: [run({ result: 'エラーあり', rejected: 1, errors: '名前が違う' })],
     });
     render(<OpsPortalHome />);
-    expect(await screen.findByText('エラーあり')).toBeTruthy();
-    expect(screen.getByText('名前が違う')).toBeTruthy();
-    // いちばん上の「確かめてほしいこと」にも出す
-    expect(screen.getByText('確かめてほしいこと 1 件')).toBeTruthy();
-    expect(
-      screen.getByRole('link', { name: /自動登録で 1 件登録できませんでした/ })
-    ).toBeTruthy();
-    expect(screen.queryByText(/新しい記録がありません/)).toBeNull();
-    expect(screen.queryByText('アクセス解析')).toBeNull();
-  });
-
-  it('自動登録の記録が途切れていれば知らせる。トークンがなければ準備中と出す', async () => {
-    flags.clerk = true;
-    importLogMock.mockResolvedValue({
-      listUrl,
-      runs: [run({ runAt: '2026-01-01T00:00:00Z' })],
+    const link = await screen.findByRole('link', {
+      name: /自動登録で 1 件登録できませんでした/,
     });
-    render(<OpsPortalHome />);
-    expect(
-      await screen.findByText(
-        /自動登録を動かしているパソコンが止まっていないか/
-      )
-    ).toBeTruthy();
-    cleanup();
-    importLogMock.mockRejectedValue(new KohoNotConfiguredError());
-    render(<OpsPortalHome />);
-    expect(await screen.findByText(/準備がまだできていません/)).toBeTruthy();
+    expect(link.textContent).toContain('名前が違う');
+    expect(link.getAttribute('href')).toMatch(/^\/ops\/publish\/?$/);
+    expect(screen.queryByText('自動登録の結果')).toBeNull();
+    expect(screen.queryByText('アクセス解析')).toBeNull();
   });
 
   it('システム管理には、アクセス解析を出す', async () => {
@@ -254,5 +234,56 @@ describe('組合員への発信', () => {
     render(<OpsPublishHome />);
     expect(await screen.findByText(/読み込みに失敗しました/)).toBeTruthy();
     expect(screen.getByRole('link', { name: /お知らせを出す/ })).toBeTruthy();
+  });
+
+  describe('自動登録の結果', () => {
+    beforeEach(() => {
+      linksMock.mockResolvedValue({
+        kintone: [
+          app('minutes', '会議情報'),
+          app('applications', '届出・申請書'),
+        ],
+      });
+    });
+
+    it('資料・予定と、あまり変えないものの間に出す', async () => {
+      flags.clerk = true;
+      importLogMock.mockResolvedValue({
+        listUrl,
+        runs: [
+          run({ result: 'エラーあり', rejected: 1, errors: '名前が違う' }),
+        ],
+      });
+      render(<OpsPublishHome />);
+      expect(await screen.findByText('名前が違う')).toBeTruthy();
+      expect(screen.queryByText(/新しい記録がありません/)).toBeNull();
+      expect(
+        screen
+          .getAllByRole('heading', { level: 2 })
+          .map((heading) => heading.textContent)
+      ).toEqual(['資料・予定', '自動登録の結果', 'あまり変えないもの']);
+    });
+
+    it('記録が途切れていれば知らせる。トークンがなければ準備中と出す', async () => {
+      flags.clerk = true;
+      importLogMock.mockResolvedValue({
+        listUrl,
+        runs: [run({ runAt: '2026-01-01T00:00:00Z' })],
+      });
+      render(<OpsPublishHome />);
+      expect(await screen.findByText(/新しい記録がありません/)).toBeTruthy();
+      cleanup();
+      importLogMock.mockRejectedValue(new KohoNotConfiguredError());
+      render(<OpsPublishHome />);
+      expect(await screen.findByText(/準備がまだできていません/)).toBeTruthy();
+    });
+
+    it('広報委員には出さず、問い合わせもしない', async () => {
+      flags.koho = true;
+      render(<OpsPublishHome />);
+      await screen.findByRole('heading', { name: '会議情報' });
+      expect(screen.queryByText('自動登録の結果')).toBeNull();
+      expect(importLogMock).not.toHaveBeenCalled();
+    });
   });
 });

@@ -35,7 +35,7 @@ export const OPERATION_ROLES = {
   system: ['admin'],
   /** ダッシュボードの「発信の状況」（組合員専用ページに出ているもの。組合員ならだれでも読める API を使う） */
   publishStatus: ['clerk', 'koho', 'admin'],
-  /** ダッシュボードの「自動登録の結果」（kintone のアプリ 152 を見られる役割と合わせる） */
+  /** 「組合員への発信」の自動登録の結果と、ダッシュボードの「確かめてほしいこと」（kintone のアプリ 152 を見られる役割と合わせる） */
   importLog: ['clerk', 'admin'],
   /** ダッシュボードの「アクセス解析」（Looker Studio の共有が特定のユーザーなので、システム管理だけ） */
   analytics: ['admin'],
