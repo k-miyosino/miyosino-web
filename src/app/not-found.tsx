@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Metadata } from 'next';
-import { Header, Footer } from '@/components';
+import { SiteShell } from '@/components';
 
 export const metadata: Metadata = {
   title: 'ページが見つかりません | かわつる三芳野団地',
@@ -10,8 +10,7 @@ export const metadata: Metadata = {
 // ルートの not-found はルートの外枠（layout.tsx）だけで出るので、ホームページのヘッダー・フッターをここで付ける
 export default function NotFound() {
   return (
-    <>
-      <Header />
+    <SiteShell>
       <main className="min-h-screen bg-gray-50 flex items-center justify-center px-4 py-20">
         <div className="max-w-2xl text-center">
           <p className="text-6xl font-bold text-green-600 mb-4">404</p>
@@ -39,7 +38,6 @@ export default function NotFound() {
           </div>
         </div>
       </main>
-      <Footer />
-    </>
+    </SiteShell>
   );
 }

@@ -1,4 +1,3 @@
-import type { ComponentType } from 'react';
 import {
   BookOpenIcon,
   BuildingOffice2Icon,
@@ -9,23 +8,10 @@ import {
   PencilSquareIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
-
-export type MemberIcon = ComponentType<{
-  className?: string;
-  'aria-hidden'?: 'true';
-}>;
-
-export interface MemberMenuItem {
-  label: string;
-  /** スマホの下のメニューに出す短い名前。なければ「メニュー」の中に入れる */
-  tabLabel?: string;
-  /** ページのパス（basePath なし、末尾の「/」なし） */
-  href: string;
-  icon: MemberIcon;
-}
+import { type MenuItem, findMenuItem } from '@/components/layout/menuItem';
 
 /** 組合員専用ページのメニュー。パソコンでは上、スマホ・タブレットでは画面の下に出す */
-export const MEMBER_MENU: readonly MemberMenuItem[] = [
+export const MEMBER_MENU: readonly MenuItem[] = [
   { label: 'ホーム', tabLabel: 'ホーム', href: '/member', icon: HomeIcon },
   {
     label: 'お知らせ',
@@ -55,9 +41,6 @@ export const MEMBER_MENU: readonly MemberMenuItem[] = [
   },
 ];
 
-/** パス（usePathname の値。末尾の「/」はあってもなくてもよい）が、どのメニューのページか */
-export function findMemberMenu(pathname: string): MemberMenuItem | undefined {
-  return MEMBER_MENU.find(
-    ({ href }) => pathname === href || pathname === `${href}/`
-  );
+export function findMemberMenu(pathname: string): MenuItem | undefined {
+  return findMenuItem(MEMBER_MENU, pathname);
 }

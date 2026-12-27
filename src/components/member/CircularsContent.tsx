@@ -94,7 +94,7 @@ export default function CircularsContent() {
       }
     }
 
-    loadData();
+    void loadData();
   }, []);
 
   // 年と月の一覧を取得
