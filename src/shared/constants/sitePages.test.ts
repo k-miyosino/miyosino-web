@@ -42,7 +42,13 @@ describe('SITE_PAGES', () => {
   });
 
   it('組合運用ページ（/ops/ とその下）は一覧に入れない（チャットに案内させない）', () => {
-    for (const path of ['/ops', '/ops/office', '/ops/koho', '/ops/it']) {
+    for (const path of [
+      '/ops',
+      '/ops/office',
+      '/ops/koho',
+      '/ops/it',
+      '/ops/notice',
+    ]) {
       expect(findSitePage(path)).toBeUndefined();
     }
     expect(PUBLIC_PAGES.some((path) => path.startsWith('/ops'))).toBe(false);

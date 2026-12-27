@@ -1,4 +1,9 @@
 import { isKohoMember, isOfficeClerk, isOpsAdmin } from '@/shared/utils/auth';
+import {
+  OperationId,
+  OpsRoleFlags,
+  allowedOperations,
+} from '@/shared/permissions/opsOperations';
 
 /**
  * 組合運用ページ（/ops/）の役割と、役割ごとのページ（OPS-PORTAL.md 2 章）。
@@ -60,13 +65,50 @@ export function rolesFromFlags(flags: {
   return OPS_ROLES.filter((role) => has[role.id]);
 }
 
-/** ログイン中の人が持っている役割（画面の側だけで JWT を読む。署名は確かめない） */
-export function currentOpsRoles(): OpsRole[] {
-  return rolesFromFlags({
+function currentFlags(): Required<OpsRoleFlags> {
+  return {
     clerk: isOfficeClerk(),
     koho: isKohoMember(),
     admin: isOpsAdmin(),
-  });
+  };
+}
+
+/** ログイン中の人が持っている役割（画面の側だけで JWT を読む。署名は確かめない） */
+export function currentOpsRoles(): OpsRole[] {
+  return rolesFromFlags(currentFlags());
+}
+
+/** ログイン中の人が使える操作（対応表は shared/permissions/opsOperations.ts） */
+export function currentOperations(): OperationId[] {
+  return allowedOperations(currentFlags());
+}
+
+/** 専用のページがある操作。使える人のメニューとダッシュボードに出す */
+export interface OpsOperationPage {
+  id: OperationId;
+  label: string;
+  href: string;
+  description: string;
+}
+
+export const OPS_OPERATION_PAGES: readonly OpsOperationPage[] = [
+  {
+    id: 'announcements',
+    label: 'お知らせを出す',
+    href: '/ops/notice',
+    description:
+      '組合員専用ページの「お知らせ」に出し、組合員の kintone に通知します',
+  },
+];
+
+/** パスがどの操作のページか。操作のページでなければ undefined */
+export function findOperationForPath(
+  pathname: string
+): OpsOperationPage | undefined {
+  const path = pathname.replace(/\/+$/, '');
+  return OPS_OPERATION_PAGES.find(
+    (page) => path === page.href || path.startsWith(`${page.href}/`)
+  );
 }
 
 /** パス（usePathname の値。basePath なし）が、どの役割のページか。ダッシュボード（/ops/）や知らないパスは undefined */

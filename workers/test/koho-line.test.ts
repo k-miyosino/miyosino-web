@@ -291,10 +291,20 @@ describe('LINE の返事の読み方', () => {
 });
 
 describe('POST /koho/announcements', () => {
-  it('広報委員でなければ 403。kintone にも LINE にも通信しない', async () => {
+  it('事務員も出せる。だれが出したかを記録する', async () => {
+    fakeServices();
+    const { db } = fakeNoticesDb();
+    const token = await makeToken({ clerk: true, name: '事務 一郎' });
+    const response = await koho.fetch(await postForm(input, [], token), makeEnv(db));
+    expect(response.status).toBe(201);
+    const { notice } = (await response.json()) as { notice: { postedBy: string } };
+    expect(notice.postedBy).toBe('事務 一郎');
+  });
+
+  it('事務員でも広報委員でもなければ 403。kintone にも LINE にも通信しない', async () => {
     const calls = fakeServices();
     const { db } = fakeNoticesDb();
-    const response = await koho.fetch(await postForm(input, [], await makeToken({ clerk: true })), makeEnv(db));
+    const response = await koho.fetch(await postForm(input, [], await makeToken({ admin: true })), makeEnv(db));
     expect(response.status).toBe(403);
     expect(calls).toHaveLength(0);
   });

@@ -1,8 +1,10 @@
 /**
  * 広報ページのリンク集の中身（KOHO.md 4 章）。
- * ページの HTML はだれでも取得できるので、ここに書いて miyosino-koho が広報委員にだけ返す。
+ * ページの HTML はだれでも取得できるので、ここに書いて miyosino-koho が、使える役割の人にだけ返す。
  * アプリ ID は、ホームページの各 Worker（announcements.ts など）が読んでいるアプリと合わせる。
  */
+
+import { OperationId } from '../../src/shared/permissions/opsOperations';
 
 export interface KohoKintoneApp {
   key: string;
@@ -31,17 +33,23 @@ export interface KohoCatalogEnv {
 
 interface AppDefinition {
   key: string;
+  /** このアプリを開ける操作（opsOperations.ts の表で、使える役割が決まる） */
+  operation: OperationId;
   name: string;
   appId: string | undefined;
   where: string;
   note?: string;
 }
 
-/** kintone のアプリ（アプリ ID が分からないものは出さない） */
-export function buildKintoneApps(env: KohoCatalogEnv): KohoKintoneApp[] {
+/** kintone のアプリのうち、使える操作のもの（アプリ ID が分からないものは出さない） */
+export function buildKintoneApps(
+  env: KohoCatalogEnv,
+  can: (operation: OperationId) => boolean
+): KohoKintoneApp[] {
   const definitions: AppDefinition[] = [
     {
       key: 'announcements',
+      operation: 'announcements',
       name: 'お知らせ',
       appId: '53',
       where: '組合員専用ページのトップと「お知らせ」に、日付の新しい順に出ます',
@@ -49,30 +57,35 @@ export function buildKintoneApps(env: KohoCatalogEnv): KohoKintoneApp[] {
     },
     {
       key: 'circulars',
+      operation: 'circulars',
       name: '回覧板・配布資料',
       appId: '54',
       where: '組合員専用ページの「回覧板・配布資料」に出ます',
     },
     {
       key: 'events',
+      operation: 'events',
       name: 'イベント',
       appId: '49',
       where: '組合員専用ページの「イベント情報」に出ます',
     },
     {
       key: 'greenwellness',
+      operation: 'greenwellness',
       name: 'グリーンウェルネス',
       appId: '51',
       where: '組合員専用ページの「グリーンウェルネス」に出ます',
     },
     {
       key: 'minutes',
+      operation: 'minutes',
       name: '会議情報',
       appId: '48',
       where: '組合員専用ページの「会議情報」に、議事録として出ます',
     },
     {
       key: 'applications',
+      operation: 'applications',
       name: '届出・申請書',
       appId: '56',
       where: '組合員専用ページの「各種申請」に、ダウンロードできる様式として出ます',
@@ -80,12 +93,14 @@ export function buildKintoneApps(env: KohoCatalogEnv): KohoKintoneApp[] {
     },
     {
       key: 'history',
+      operation: 'siteContent',
       name: '団地の歴史',
       appId: env.KINTONE_APP_ID_HISTORY,
       where: '団地のあゆみ・修繕の履歴として、だれでも見られるページに出ます',
     },
     {
       key: 'places',
+      operation: 'siteContent',
       name: '周辺施設',
       appId: env.KINTONE_APP_ID_PLACES,
       where: 'だれでも見られる「周辺施設」のページに出ます',
@@ -94,6 +109,7 @@ export function buildKintoneApps(env: KohoCatalogEnv): KohoKintoneApp[] {
   ];
 
   return definitions
+    .filter((d) => can(d.operation))
     .filter((d): d is AppDefinition & { appId: string } => /^\d+$/.test(d.appId ?? ''))
     .map((d) => ({
       key: d.key,
