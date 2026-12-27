@@ -1,4 +1,5 @@
 import OpsPublishHome from '@/components/ops/OpsPublishHome';
+import OpsPageTitle from '@/components/ops/OpsPageTitle';
 import { opsPortalMetadata } from '@/shared/metadata';
 
 export const metadata = opsPortalMetadata('組合員への発信');
@@ -7,7 +8,7 @@ export const metadata = opsPortalMetadata('組合員への発信');
 export default function OpsPublishPage() {
   return (
     <div className="max-w-6xl space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">組合員への発信</h1>
+      <OpsPageTitle href="/ops/publish" />
       <OpsPublishHome />
     </div>
   );

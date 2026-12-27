@@ -23,11 +23,11 @@ export default function OpsChatSection({
   onReviewRecorded: () => void;
 }>) {
   const { data, error } = chat;
-  if (error) return <p className="text-sm text-red-700">{error}</p>;
-  if (!data) return <p className="text-sm text-gray-500">読み込み中...</p>;
+  if (error) return <p className="text-base text-red-700">{error}</p>;
+  if (!data) return <p className="text-base text-gray-500">読み込み中...</p>;
   if (!data.available || !data.settings) {
     return (
-      <p className="text-sm text-gray-600">
+      <p className="text-base text-gray-600">
         チャットのデータベースにつながっていません
       </p>
     );
@@ -50,7 +50,7 @@ export default function OpsChatSection({
   return (
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-3">
-        <div className="bg-white rounded-lg border border-gray-200 p-4 text-sm space-y-1">
+        <div className="bg-white rounded-2xl border border-slate-300 p-4 text-base space-y-1">
           <h3 className="font-medium text-gray-900 mb-2">設定</h3>
           <p>
             チャット：
@@ -69,7 +69,7 @@ export default function OpsChatSection({
             {settings.limitTotal} 回
           </p>
         </div>
-        <div className="bg-white rounded-lg border border-gray-200 p-4 text-sm">
+        <div className="bg-white rounded-2xl border border-slate-300 p-4 text-base">
           <h3 className="font-medium text-gray-900 mb-2">直近7日の回数</h3>
           {daily.length === 0 ? (
             <p className="text-gray-600">記録なし</p>
@@ -84,7 +84,7 @@ export default function OpsChatSection({
             </ul>
           )}
         </div>
-        <div className="bg-white rounded-lg border border-gray-200 p-4 text-sm space-y-1">
+        <div className="bg-white rounded-2xl border border-slate-300 p-4 text-base space-y-1">
           <h3 className="font-medium text-gray-900 mb-2">利用料の目安</h3>
           {estimate && (
             <>

@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { MenuGroup } from '@/components/member/MemberMenu';
+import {
+  ArchiveBoxIcon,
+  ChevronRightIcon,
+  FolderOpenIcon,
+  MegaphoneIcon,
+} from '@heroicons/react/24/outline';
+import { IconTile, MenuGroup } from '@/components/member/MemberMenu';
 import { KintoneAppCard } from '@/components/member/koho/KohoMenuParts';
 import { groupKintoneApps } from '@/components/member/koho/kohoMenu';
 import { fetchKohoLinks } from '@/repositories/koho/kohoRepository';
@@ -34,14 +40,16 @@ export default function OpsPublishHome() {
     <div className="flex flex-col gap-8 text-gray-900">
       <Link
         href="/ops/notice"
-        className="block bg-white border-2 border-blue-700 hover:bg-blue-50 rounded-2xl p-6 transition-colors"
+        className="flex items-center gap-4 rounded-2xl bg-ops hover:bg-ops-strong text-white p-4 sm:p-5 transition-colors"
       >
-        <span className="block text-2xl font-bold text-blue-800">
-          お知らせを出す →
+        <IconTile icon={MegaphoneIcon} />
+        <span className="flex-1 min-w-0">
+          <span className="block text-xl font-bold">お知らせを出す</span>
+          <span className="block text-base leading-snug mt-0.5">
+            断水や行事の案内など。直す・消すのもここから
+          </span>
         </span>
-        <span className="block mt-2 text-base text-gray-600">
-          断水や行事の案内などを組合員に知らせます。出したお知らせを直す・消すのもここからです。
-        </span>
+        <ChevronRightIcon className="w-7 h-7 shrink-0" aria-hidden="true" />
       </Link>
       {failed && (
         <p className="bg-yellow-50 border border-yellow-300 text-yellow-900 rounded-lg p-6 text-lg">
@@ -60,13 +68,17 @@ function KintoneMenu({ apps }: Readonly<{ apps: KohoKintoneApp[] }>) {
   const grouped = groupKintoneApps(apps);
   return (
     <>
-      <MenuGroup title="資料・予定">
+      <MenuGroup title="資料・予定" icon={FolderOpenIcon} layout="cards">
         {grouped.frequent.map((app) => (
           <KintoneAppCard key={app.key} app={app} />
         ))}
       </MenuGroup>
       {grouped.memberDocs.length > 0 && (
-        <MenuGroup title="あまり変えないもの">
+        <MenuGroup
+          title="あまり変えないもの"
+          icon={ArchiveBoxIcon}
+          layout="cards"
+        >
           {grouped.memberDocs.map((app) => (
             <KintoneAppCard key={app.key} app={app} />
           ))}

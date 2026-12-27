@@ -144,7 +144,7 @@ export default function KohoRequestList({
 
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-xl font-bold">これまでの依頼</h3>
+      <h3 className="text-lg font-bold">これまでの依頼</h3>
       {requests.length === 0 && (
         <p className="text-base text-gray-600">まだ依頼はありません。</p>
       )}

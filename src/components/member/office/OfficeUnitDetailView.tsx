@@ -105,7 +105,7 @@ export default function OfficeUnitDetailView({
   return (
     <section className="flex flex-col gap-6 text-gray-900">
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold">
+        <h2 className="text-xl font-bold">
           {unit.building}号棟 {unit.room}号室
           <span className="ml-3 text-lg font-normal text-gray-600">
             （{unit.name}）
@@ -177,7 +177,7 @@ export default function OfficeUnitDetailView({
 
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-xl font-bold">駐車場の契約</h3>
+          <h3 className="text-lg font-bold">駐車場の契約</h3>
           {parkings !== null && owner && (
             <button
               type="button"
@@ -275,7 +275,7 @@ export default function OfficeUnitDetailView({
       </section>
 
       <section className="flex flex-col gap-3">
-        <h3 className="text-xl font-bold">所有の記録</h3>
+        <h3 className="text-lg font-bold">所有の記録</h3>
         {ownerships.length === 0 ? (
           <p className="text-base text-gray-600">所有の記録はありません。</p>
         ) : (

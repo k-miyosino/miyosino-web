@@ -38,7 +38,7 @@ const INPUT_CLASS =
   'w-full text-lg border-2 border-gray-300 rounded-lg px-4 py-3 focus:border-blue-700 focus:outline-none';
 const LABEL_CLASS = 'flex flex-col gap-2 text-lg font-medium';
 const PRIMARY_BUTTON =
-  'text-xl font-bold min-h-14 px-10 rounded-xl bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50';
+  'text-lg font-bold min-h-12 px-10 rounded-xl bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50';
 
 /** 上に出す手続きの名前 */
 const FORM_TITLES: Record<OfficeLedgerType, string> = {
@@ -151,7 +151,7 @@ export default function OfficeLedgerForm({ type, onDone }: Readonly<Props>) {
         <p className="text-base text-gray-600">
           {FORM_TITLES[type]} ・ いま {stepIndex + 1} / {steps.length}
         </p>
-        <h2 className="text-2xl font-bold">{STEP_TITLES[step]}</h2>
+        <h2 className="text-xl font-bold">{STEP_TITLES[step]}</h2>
       </div>
 
       <div className="bg-white border border-gray-300 rounded-2xl p-6 sm:p-8 flex flex-col gap-6">
@@ -251,7 +251,7 @@ export default function OfficeLedgerForm({ type, onDone }: Readonly<Props>) {
           type="button"
           onClick={goBack}
           disabled={sending}
-          className="text-xl font-bold min-h-14 px-6 rounded-xl border-2 border-gray-500 bg-white hover:bg-gray-50 disabled:opacity-50"
+          className="text-lg font-bold min-h-12 px-6 rounded-xl border-2 border-gray-500 bg-white hover:bg-gray-50 disabled:opacity-50"
         >
           {stepIndex === 0 ? 'やめる' : '← 戻る'}
         </button>
@@ -323,9 +323,9 @@ function LedgerDone({
   return (
     <section className="flex flex-col gap-6 text-gray-900">
       <div className="bg-green-50 border-2 border-green-700 rounded-2xl p-6 sm:p-8 flex flex-col gap-3">
-        <h2 className="text-2xl font-bold">台帳に反映しました</h2>
+        <h2 className="text-xl font-bold">台帳に反映しました</h2>
         <p className="text-xl">
-          記録番号 <span className="text-3xl font-bold">{result.logId}</span>
+          記録番号 <span className="text-2xl font-bold">{result.logId}</span>
         </p>
         <p className="text-lg">
           紙の届の上の余白に、この記録番号を書いて保管してください。まちがえたときは、今日のうちなら「今日の更新」から取り消せます。
@@ -333,7 +333,7 @@ function LedgerDone({
       </div>
       {notices.length > 0 && (
         <div className="bg-white border border-gray-300 rounded-2xl p-6 flex flex-col gap-3">
-          <h3 className="text-xl font-bold">知らせること</h3>
+          <h3 className="text-lg font-bold">知らせること</h3>
           <ul className="list-disc pl-6 flex flex-col gap-2 text-lg">
             {notices.map((notice) => (
               <li key={notice}>{notice}</li>
@@ -351,7 +351,7 @@ function LedgerDone({
       <button
         type="button"
         onClick={onDone}
-        className="self-start text-xl font-bold min-h-14 px-8 rounded-xl bg-blue-700 text-white hover:bg-blue-800"
+        className="self-start text-lg font-bold min-h-12 px-8 rounded-xl bg-blue-700 text-white hover:bg-blue-800"
       >
         メニューに戻る
       </button>
