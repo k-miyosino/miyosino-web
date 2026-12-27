@@ -102,7 +102,7 @@ export default function ContactFormSection() {
       }
     };
 
-    fetchSiteKey();
+    void fetchSiteKey();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

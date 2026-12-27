@@ -348,7 +348,7 @@ export default function MinutesContent() {
       }
     }
 
-    loadData();
+    void loadData();
   }, []);
 
   // 年が変わって、その年にない月が選ばれていたら月を直す

@@ -109,7 +109,7 @@ export default function MemberAuthWrapper({
       }
     }
 
-    verifyAuth();
+    void verifyAuth();
   }, []);
 
   if (isLoading) {

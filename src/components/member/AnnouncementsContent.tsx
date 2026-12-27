@@ -123,7 +123,7 @@ export default function AnnouncementsContent({
       }
     };
 
-    loadYearMonths();
+    void loadYearMonths();
   }, []);
 
   // 年と月の一覧を取得
@@ -190,7 +190,7 @@ export default function AnnouncementsContent({
       }
     };
 
-    loadAnnouncements();
+    void loadAnnouncements();
   }, [selectedYear, selectedMonth]);
 
   // 年が変わって、その年にない月が選ばれていたら月を直す

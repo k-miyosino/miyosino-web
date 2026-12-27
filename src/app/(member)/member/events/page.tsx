@@ -42,7 +42,7 @@ export default function EventsPage() {
       }
     };
 
-    loadEvents();
+    void loadEvents();
   }, []);
 
   return (
