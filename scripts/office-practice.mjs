@@ -884,6 +884,10 @@ async function handleOffice(req, res, url, path) {
     else send(res, 200, unitDetail(unit));
     return true;
   }
+  if (path === '/office/dues' && req.method === 'GET') {
+    send(res, 200, practiceDues());
+    return true;
+  }
   if (path === '/office/parking' && req.method === 'GET') {
     const date = todayJst();
     const parkings = PARKINGS.map((p) => parkingView(p, date)).toSorted(
@@ -915,6 +919,70 @@ async function handleOffice(req, res, url, path) {
     return true;
   }
   return false;
+}
+
+// ---- 引落の状況（今月は結果待ち、前の月までは結果が入っている形。数字も住戸も架空） ----
+
+function practiceDues() {
+  const today = todayJst();
+  const monthAgo = (n) => {
+    const total = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1 - n;
+    return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
+  };
+  // [何か月前か, まだ入金がない額, まだ入金がない戸数, 引落が終わった時点の戸数（1 か月分・2 か月分・3 か月分以上）]
+  const past = [
+    [12, 0, 0, 4, 0, 0],
+    [11, 0, 0, 5, 1, 0],
+    [10, 0, 0, 3, 1, 0],
+    [9, 0, 0, 4, 0, 0],
+    [8, 0, 0, 6, 0, 0],
+    [7, 0, 0, 4, 1, 0],
+    [6, 0, 0, 4, 0, 0],
+    [5, 28500, 1, 5, 0, 0],
+    [4, 28500, 1, 4, 2, 0],
+    [3, 51500, 2, 4, 1, 1],
+    [2, 80000, 3, 5, 1, 1],
+    [1, 206000, 8, 5, 1, 2],
+  ];
+  const billed = 12650000;
+  const month = (n, unpaid, unpaidCount, hasResult) => ({
+    month: monthAgo(n),
+    count: 500,
+    billed,
+    createdOn: `${monthAgo(n)}-05`,
+    hasResult,
+    transferDate: hasResult ? `${monthAgo(n)}-28` : null,
+    paid: hasResult ? billed - unpaid : 0,
+    transferCount: hasResult ? 497 - unpaidCount : 0,
+    counterCount: hasResult ? 3 : 0,
+    unpaidCount: hasResult ? unpaidCount : 500,
+    unpaid: hasResult ? unpaid : billed,
+  });
+  const unit = (propertyName, fullName, count, fee, result) => ({
+    key: propertyName,
+    propertyName,
+    member: `${propertyName}${fullName}`,
+    fullName,
+    months: Array.from({ length: count }, (_, i) => monthAgo(count - i)),
+    amount: fee * count,
+    result,
+  });
+  return {
+    available: true,
+    currentMonth: today.slice(0, 7),
+    months: [...past.map(([n, unpaid, count]) => month(n, unpaid, count, true)), month(0, 0, 0, false)],
+    unpaid: [
+      unit('03-201', '見本 一郎', 5, 28500, '資金不足'),
+      unit('12-104', '見本 二郎', 3, 23000, '取引なし'),
+      unit('07-302', '見本 三郎', 2, 28500, '資金不足'),
+      unit('01-402', '見本 四郎', 1, 28500, '資金不足'),
+      unit('05-103', '見本 五郎', 1, 23000, '資金不足'),
+      unit('08-501', '見本 六郎', 1, 23000, ''),
+      unit('10-203', '見本 七郎', 1, 28500, '資金不足'),
+      unit('15-304', '見本 八郎', 1, 23000, '資金不足'),
+    ],
+    trend: past.map(([n, , , one, two, threeOrMore]) => ({ month: monthAgo(n), one, two, threeOrMore })),
+  };
 }
 
 const server = createServer(async (req, res) => {

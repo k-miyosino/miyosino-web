@@ -9,6 +9,7 @@
  * - GET  /office/units                    住戸の一覧と、今日の時点で所有中の組合員
  * - GET  /office/units/:物件名             住戸の詳細（所有の記録・月額・その住戸の組合員の駐車場の契約）
  * - GET  /office/parking                  駐車場の契約の一覧（終わったもの・無効のものも含む。画面で絞る）
+ * - GET  /office/dues                     引落の状況（T_請求の月ごとの請求・入金と、未入金の住戸。見るだけ。OPS-PORTAL.md 2-2）
  * - POST /office/ledger/preview           名義変更・氏名の変更・所有者の登録で、台帳がどう変わるか（書き込まない。確認画面用）
  * - POST /office/ledger                   名義変更・氏名の変更を台帳に反映する（1 回の bulkRequest。更新記録も残す）
  * - POST /office/records/preview          所有状況・駐車場の契約の登録・更新で、台帳がどう変わるか（書き込まない）
@@ -50,6 +51,7 @@ import {
   indexMembers,
   todayJst,
 } from './_office';
+import { BILLING_FIELDS, BillingRecord, billingQueries, buildDues } from './_office-dues';
 import {
   BulkRequest,
   LOG_FIELDS,
@@ -141,6 +143,10 @@ interface Env {
   KINTONE_APP_ID_PARKING_SECTION?: string; // M_駐車区画
   KINTONE_APP_ID_PARKING_SPACE?: string; // M_駐車場
   KINTONE_APP_ID_PARKING_RESERVATION?: string; // 駐車場予約
+  // 引落の状況（OPS-PORTAL.md 2-2）。どちらかが未設定なら、画面に「準備がまだ」と出す
+  KINTONE_APP_ID_BILLING?: string; // T_請求
+  // T_請求の閲覧だけのトークン。書き込みのトークンのまとまり（KINTONE_API_TOKEN_OFFICE）には混ぜない
+  KINTONE_BILLING_READ_TOKEN?: string;
 }
 
 // 利用者を識別できなかったときの sub（auth.ts と同じ）。だれが操作したかを残せないので受けない
@@ -315,7 +321,8 @@ async function fetchAllRecords<T>(
   env: Env,
   appId: string,
   fields: string[],
-  condition = ''
+  condition = '',
+  token = apiToken(env, appId, false)
 ): Promise<T[]> {
   const all: T[] = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
@@ -327,7 +334,7 @@ async function fetchAllRecords<T>(
     );
     fields.forEach((field, i) => url.searchParams.set(`fields[${i}]`, field));
     const response = await fetch(url.toString(), {
-      headers: { 'X-Cybozu-API-Token': apiToken(env, appId, false) },
+      headers: { 'X-Cybozu-API-Token': token },
     });
     if (!response.ok) throw await kintoneFailure(response, appId);
     const data = (await response.json()) as { records: T[] };
@@ -461,6 +468,20 @@ async function handleParking(env: Env, origin?: string): Promise<Response> {
     fetchMemberIndex(env),
   ]);
   return jsonResponse({ date, available: true, parkings: buildParkings(records, date, members) }, 200, origin);
+}
+
+/** 引落の状況（見るだけ）。T_請求のアプリかトークンを設定していなければ available: false */
+async function handleDues(env: Env, origin?: string): Promise<Response> {
+  const { KINTONE_APP_ID_BILLING: app, KINTONE_BILLING_READ_TOKEN: token } = env;
+  if (!app || !token) return jsonResponse({ available: false }, 200, origin);
+  const today = todayJst();
+  const [members, ...records] = await Promise.all([
+    fetchMemberIndex(env),
+    ...billingQueries(today.slice(0, 7)).map((query) =>
+      fetchAllRecords<BillingRecord>(env, app, BILLING_FIELDS, query, token)
+    ),
+  ]);
+  return jsonResponse({ available: true, ...buildDues(records.flat(), today, members) }, 200, origin);
 }
 
 const OWNERSHIP_FIELDS = [
@@ -1173,6 +1194,9 @@ async function route(
   }
   if (request.method === 'GET' && path === '/office/parking') {
     return handleParking(env, origin);
+  }
+  if (request.method === 'GET' && path === '/office/dues') {
+    return handleDues(env, origin);
   }
   const parking = await routeParking(request, env, payload, path, origin);
   if (parking) return parking;
