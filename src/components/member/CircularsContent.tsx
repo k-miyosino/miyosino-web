@@ -181,8 +181,8 @@ export default function CircularsContent() {
             {!loading &&
               !error &&
               (categories.length > 0 || years.length > 0) && (
-                <div className="lg:w-64 flex-shrink-0">
-                  <div className="bg-gray-50 rounded-lg p-4 sticky top-34 space-y-6">
+                <div className="lg:w-52 xl:w-64 flex-shrink-0">
+                  <div className="bg-gray-50 rounded-lg p-4 sticky top-20 space-y-6">
                     {/* カテゴリフィルタ（上） */}
                     {categories.length > 0 && (
                       <div>
@@ -309,12 +309,12 @@ export default function CircularsContent() {
                       </div>
 
                       {/* 二列目: タイトルとダウンロードボタン */}
-                      <div className="flex flex-col md:flex-row md:items-center md:justify-between">
+                      <div className="flex flex-col md:max-lg:flex-row xl:flex-row md:max-lg:items-center xl:items-center md:justify-between">
                         <h3 className="font-semibold text-gray-900 flex-1">
                           {circular.title}
                         </h3>
                         {circular.file?.fileKey ? (
-                          <div className="flex gap-2 mt-4 md:mt-0 md:ml-4 flex-shrink-0">
+                          <div className="flex gap-2 mt-4 md:max-lg:mt-0 xl:mt-0 md:max-lg:ml-4 xl:ml-4 flex-shrink-0">
                             <button
                               onClick={() =>
                                 setPreviewFile({

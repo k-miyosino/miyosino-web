@@ -371,8 +371,8 @@ export default function MinutesContent() {
           <div className="flex flex-col lg:flex-row gap-6">
             {/* フィルタ（左側） */}
             {(yearMonths.length > 0 || categories.length > 0) && (
-              <div className="lg:w-64 flex-shrink-0">
-                <div className="bg-gray-50 rounded-lg p-4 sticky top-34 space-y-6">
+              <div className="lg:w-52 xl:w-64 flex-shrink-0">
+                <div className="bg-gray-50 rounded-lg p-4 sticky top-20 space-y-6">
                   {/* カテゴリフィルタ */}
                   {categories.length > 0 && (
                     <div>

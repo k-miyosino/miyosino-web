@@ -115,8 +115,8 @@ export default function MemberHome() {
         </ul>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3 items-start">
-        <div className="lg:col-span-2 grid gap-4">
+      <div className="grid gap-4 xl:grid-cols-3 items-start">
+        <div className="xl:col-span-2 grid gap-4">
           <HomeCard
             title="お知らせ"
             icon={MegaphoneIcon}
@@ -173,7 +173,7 @@ export default function MemberHome() {
           </div>
         </div>
 
-        <div className="grid gap-4">
+        <div className="grid gap-4 items-start md:max-xl:grid-cols-[repeat(auto-fit,minmax(18rem,1fr))]">
           <HomeCard
             title="これからのイベント"
             icon={CalendarDaysIcon}
