@@ -22,7 +22,7 @@ export function HistorySection() {
         setLoading(false);
       }
     };
-    loadHistory();
+    void loadHistory();
   }, []);
 
   if (!sectionMeta) {

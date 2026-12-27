@@ -9,14 +9,18 @@ RUN apt-get update && apt-get install -y git sudo && rm -rf /var/lib/apt/lists/*
 # 作業ディレクトリを設定
 WORKDIR /app
 
+# root ではなく、イメージに入っている一般ユーザー（node）で動かす
+RUN chown node:node /app
+USER node
+
 # package.jsonとpackage-lock.jsonをコピー
-COPY package*.json ./
+COPY --chown=node:node package*.json ./
 
 # 依存関係をインストール
 RUN npm ci
 
 # アプリケーションのソースコードをコピー
-COPY . .
+COPY --chown=node:node . .
 
 # ポート3000を公開
 EXPOSE 3000
