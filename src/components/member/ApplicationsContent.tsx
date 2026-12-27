@@ -44,7 +44,7 @@ export default function ApplicationsContent() {
       }
     };
 
-    loadApplications();
+    void loadApplications();
   }, []);
 
   return (
