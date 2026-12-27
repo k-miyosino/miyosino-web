@@ -3,18 +3,22 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   fetchOfficeParking,
+  fetchOfficeUnits,
   officeLoadErrorMessage,
 } from '@/repositories/office/officeRepository';
-import { OfficeParkingList } from '@/types/office';
+import { OfficeParkingList, OfficeUnit } from '@/types/office';
+import BuildingPicker from './BuildingPicker';
+import RoomButtons from './RoomButtons';
 import {
   EMPTY_PARKING_QUERY,
-  ParkingFilter,
+  ParkingListState,
   ParkingQuery,
   filterParkings,
   formatPeriod,
   formatYen,
+  groupUnitsByBuilding,
   personName,
-  parkingBuildings,
+  parkingQueryLabel,
   parkingStateLabel,
   searchParkings,
 } from './officeUnits';
@@ -22,22 +26,34 @@ import {
 interface Props {
   /** 住戸の詳細を開く */
   onOpenUnit: (propertyName: string) => void;
+  /** 一覧の出し方（終わった契約も出すか・絞り込みの条件） */
+  list: ParkingListState;
+  onListChange: (list: ParkingListState) => void;
 }
 
 /**
  * 駐車場の契約の一覧（事務員専用ページ。見るだけ）。
  * 既定は今日続いている契約だけ。「終わった契約も出す」で、終わったもの・無効のものも並べる。
- * 号棟・部屋・契約者の氏名で絞り込める
+ * 号棟（配置図）・部屋（ボタン）・契約者の氏名で絞り込める
  */
-export default function OfficeParkingSection({ onOpenUnit }: Readonly<Props>) {
+export default function OfficeParkingSection({
+  onOpenUnit,
+  list,
+  onListChange,
+}: Readonly<Props>) {
+  const { filter, query } = list;
+  const setQuery = (next: ParkingQuery) =>
+    onListChange({ ...list, query: next });
   const [data, setData] = useState<OfficeParkingList | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<ParkingFilter>('current');
-  const [query, setQuery] = useState<ParkingQuery>(EMPTY_PARKING_QUERY);
+  const [units, setUnits] = useState<OfficeUnit[]>([]);
 
   useEffect(() => {
-    fetchOfficeParking()
-      .then(setData)
+    Promise.all([fetchOfficeParking(), fetchOfficeUnits()])
+      .then(([parking, office]) => {
+        setData(parking);
+        setUnits(office.units);
+      })
       .catch((e: unknown) =>
         setError(
           officeLoadErrorMessage(
@@ -53,12 +69,18 @@ export default function OfficeParkingSection({ onOpenUnit }: Readonly<Props>) {
     [data, filter]
   );
   const rows = useMemo(() => searchParkings(shown, query), [shown, query]);
-  const buildings = useMemo(
-    () => (data ? parkingBuildings(data.parkings) : []),
-    [data]
+  const groups = useMemo(() => groupUnitsByBuilding(units), [units]);
+  // いま出している契約のある住戸だけを押せるようにする
+  const contracted = useMemo(
+    () => new Set(shown.map((p) => p.propertyName)),
+    [shown]
   );
-  const searching =
-    query.building !== '' || query.room !== '' || query.name !== '';
+  const buildings = groups
+    .filter((g) => g.units.some((u) => contracted.has(u.name)))
+    .map((g) => g.building);
+  const building = groups.find((g) => g.building === query.building);
+  const selectedUnit = building?.units.find((u) => u.room === query.room);
+  const condition = parkingQueryLabel(query);
 
   if (error) {
     return (
@@ -105,7 +127,7 @@ export default function OfficeParkingSection({ onOpenUnit }: Readonly<Props>) {
             key={value}
             type="button"
             aria-pressed={filter === value}
-            onClick={() => setFilter(value)}
+            onClick={() => onListChange({ ...list, filter: value })}
             className={`min-h-12 px-4 rounded-lg border-2 text-lg font-bold transition-colors ${
               filter === value
                 ? 'bg-blue-700 border-blue-700 text-white'
@@ -117,65 +139,88 @@ export default function OfficeParkingSection({ onOpenUnit }: Readonly<Props>) {
         ))}
       </div>
 
-      <fieldset className="bg-gray-50 border border-gray-300 rounded-2xl p-4 flex flex-col gap-3">
+      <fieldset className="bg-gray-50 border border-gray-300 rounded-2xl p-4 flex flex-col gap-4 min-w-0">
         <legend className="px-2 text-lg font-bold">絞り込む</legend>
-        <div className="flex flex-wrap items-end gap-4">
-          <label className="flex flex-col gap-1 text-base">
-            号棟
-            <select
-              value={query.building}
-              onChange={(e) => setQuery({ ...query, building: e.target.value })}
-              className="min-h-12 px-3 rounded-lg border-2 border-gray-300 bg-white text-lg"
-            >
-              <option value="">すべて</option>
-              {buildings.map((b) => (
-                <option key={b} value={b}>
-                  {b}号棟
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-base">
-            部屋の番号
-            <input
-              type="text"
-              inputMode="numeric"
-              value={query.room}
-              onChange={(e) => setQuery({ ...query, room: e.target.value })}
-              placeholder="例: 101"
-              className="min-h-12 w-32 px-3 rounded-lg border-2 border-gray-300 bg-white text-lg"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-base">
-            契約者の氏名
-            <input
-              type="search"
-              value={query.name}
-              onChange={(e) => setQuery({ ...query, name: e.target.value })}
-              placeholder="例: 田中"
-              className="min-h-12 w-56 px-3 rounded-lg border-2 border-gray-300 bg-white text-lg"
-            />
-          </label>
-          {searching && (
+        <div className="flex flex-wrap items-center gap-4 min-h-12">
+          <p className="text-lg" aria-live="polite">
+            {condition ? (
+              <>
+                <span className="font-bold">{condition}</span> の契約:{' '}
+                {rows.length} 件（全部で {shown.length} 件）
+              </>
+            ) : (
+              `すべての契約 ${shown.length} 件を出しています。`
+            )}
+          </p>
+          {condition && (
             <button
               type="button"
               onClick={() => setQuery(EMPTY_PARKING_QUERY)}
               className="min-h-12 px-4 rounded-lg border-2 border-gray-300 bg-white text-lg font-bold hover:border-blue-700"
             >
-              条件を消す
+              絞り込みをやめる
             </button>
           )}
         </div>
-        <p className="text-base text-gray-700" aria-live="polite">
-          {searching
-            ? `${shown.length} 件のうち ${rows.length} 件が合っています。`
-            : `${shown.length} 件を出しています。`}
-        </p>
+        <div className="grid gap-5 xl:grid-cols-2 items-start">
+          <BuildingPicker
+            buildings={buildings}
+            selected={query.building || null}
+            onSelect={(building) =>
+              setQuery({
+                ...query,
+                building: building === query.building ? '' : building,
+                room: '',
+              })
+            }
+            unavailableNote="契約がない"
+            showLabel
+          />
+          <div className="flex flex-col gap-5 min-w-0">
+            <label className="flex flex-col gap-1 text-lg font-medium">
+              契約者の氏名
+              <input
+                type="search"
+                value={query.name}
+                onChange={(e) => setQuery({ ...query, name: e.target.value })}
+                placeholder="例: 田中"
+                className="min-h-12 w-full max-w-sm px-3 rounded-lg border-2 border-gray-300 bg-white text-lg font-normal"
+              />
+            </label>
+            <div className="flex flex-col gap-2">
+              <span className="text-lg font-medium">部屋番号</span>
+              {building ? (
+                <>
+                  <RoomButtons
+                    building={building.building}
+                    units={building.units}
+                    value={selectedUnit?.name ?? ''}
+                    onChange={(unit) =>
+                      setQuery({
+                        ...query,
+                        room: unit.room === query.room ? '' : unit.room,
+                      })
+                    }
+                    selectable={(unit) => contracted.has(unit.name)}
+                  />
+                  <p className="text-base text-gray-600">
+                    灰色の部屋には契約がありません。選んだ部屋をもう一度押すと、
+                    {building.building}号棟のすべてに戻ります。
+                  </p>
+                </>
+              ) : (
+                <p className="text-base text-gray-600">
+                  配置図の棟を押すと、部屋を選べます。
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
       </fieldset>
 
       {rows.length === 0 ? (
         <p className="text-lg text-gray-600">
-          {searching ? '条件に合う契約はありません。' : '契約はありません。'}
+          {condition ? '条件に合う契約はありません。' : '契約はありません。'}
         </p>
       ) : (
         <div className="bg-white border border-gray-300 rounded-2xl overflow-x-auto">

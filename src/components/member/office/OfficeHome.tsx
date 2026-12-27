@@ -15,6 +15,7 @@ import { registerDisabledReason } from './officeLedger';
 import OfficeLedgerLogList from './OfficeLedgerLogList';
 import OfficeParkingReservationSection from './OfficeParkingReservationSection';
 import OfficeParkingSection from './OfficeParkingSection';
+import { INITIAL_PARKING_LIST, ParkingListState } from './officeUnits';
 import ParkingUsageSwitch from './ParkingUsageSwitch';
 import OfficeUnitDetailView from './OfficeUnitDetailView';
 import OfficeUnitsSection from './OfficeUnitsSection';
@@ -49,6 +50,9 @@ export default function OfficeHome() {
   const [unitName, setUnitName] = useState<string | null>(null);
   const [unitOrigin, setUnitOrigin] = useState<UnitOrigin>('units');
   const [building, setBuilding] = useState<string | null>(null);
+  // 駐車場の契約の一覧の絞り込み（住戸の詳細から戻ったときに、同じ一覧を出す。メニューから開くと元に戻す）
+  const [parkingList, setParkingList] =
+    useState<ParkingListState>(INITIAL_PARKING_LIST);
   // 台帳を更新する手続き（メニューで選ぶ）
   const [ledgerType, setLedgerType] = useState<OfficeLedgerType>('名義変更');
 
@@ -162,7 +166,11 @@ export default function OfficeHome() {
           <OfficeUnitDetailView key={unitName} propertyName={unitName} />
         )}
         {view === 'parking' && (
-          <OfficeParkingSection onOpenUnit={openUnit('parking')} />
+          <OfficeParkingSection
+            onOpenUnit={openUnit('parking')}
+            list={parkingList}
+            onListChange={setParkingList}
+          />
         )}
         {view === 'logs' && <OfficeLedgerLogList />}
         {view === 'reservations' && <OfficeParkingReservationSection />}
@@ -210,7 +218,10 @@ export default function OfficeHome() {
         <MenuCard
           title="駐車場の契約を見る・直す"
           description="契約中の駐車場の一覧を見ます（終わった契約も出せます）。住戸を押すと、その住戸の画面で契約の登録・終了・修正ができます"
-          onClick={() => setView('parking')}
+          onClick={() => {
+            setParkingList(INITIAL_PARKING_LIST);
+            setView('parking');
+          }}
         />
         <MenuCard
           title="駐車場を来客用にする・契約に戻す"

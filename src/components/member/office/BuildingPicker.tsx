@@ -13,11 +13,13 @@ interface Props {
   flagged?: string[];
   /** 「号棟（配置図の棟を押す）・ いま ○号棟」の見出しを出す */
   showLabel?: boolean;
+  /** 配置図の押せない棟の読み上げに添えることば（既定は「台帳にない」） */
+  unavailableNote?: string;
 }
 
 /**
  * 号棟を選ぶ（事務員専用ページ）。団地の配置図で棟を押すか、たたんである号棟の番号の一覧から選ぶ。
- * 住戸と組合員の一覧・号棟と部屋を選ぶ部品（UnitPicker）で使う
+ * 住戸と組合員の一覧・駐車場の契約の一覧・号棟と部屋を選ぶ部品（UnitPicker）で使う
  */
 export default function BuildingPicker({
   buildings,
@@ -25,6 +27,7 @@ export default function BuildingPicker({
   onSelect,
   flagged,
   showLabel = false,
+  unavailableNote,
 }: Readonly<Props>) {
   return (
     <div className="flex flex-col gap-2">
@@ -40,6 +43,7 @@ export default function BuildingPicker({
         available={buildings}
         selected={selected}
         flagged={flagged}
+        unavailableNote={unavailableNote}
         onSelect={onSelect}
       />
       <details className="text-base">
