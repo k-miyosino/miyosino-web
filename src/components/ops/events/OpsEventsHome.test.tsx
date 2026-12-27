@@ -223,9 +223,9 @@ describe('予定のカレンダー', () => {
     render(<OpsEventsHome />);
     expect(await screen.findByText(/準備がまだできていません/)).toBeTruthy();
     expect(
-      (await screen.findByRole('link', { name: '新しく書く' })).getAttribute(
-        'href'
-      )
-    ).toBe('https://example.cybozu.com/k/49/edit');
+      (
+        await screen.findByRole('link', { name: /kintone を開く/ })
+      ).getAttribute('href')
+    ).toBe('https://example.cybozu.com/k/49/');
   });
 });

@@ -146,8 +146,8 @@ function OtherDocs({ apps }: Readonly<{ apps: KohoKintoneApp[] }>) {
         </MenuGroup>
       )}
       <p className="text-base text-gray-600">
-        資料と、あまり変えないものは、kintone
-        の画面が新しいタブで開きます。kintone
+        「kintone
+        を開く」を押すと、新しいタブで一覧が開きます。新しく足すときは、一覧の右上の「＋」を押します。kintone
         に保存すると、組合員専用ページにも出ます。
       </p>
     </>
