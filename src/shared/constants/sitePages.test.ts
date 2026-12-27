@@ -49,6 +49,8 @@ describe('SITE_PAGES', () => {
       '/ops/it',
       '/ops/notice',
       '/ops/publish',
+      '/ops/circulars',
+      '/ops/minutes',
     ]) {
       expect(findSitePage(path)).toBeUndefined();
     }

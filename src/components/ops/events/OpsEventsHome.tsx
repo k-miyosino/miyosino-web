@@ -8,23 +8,16 @@ import {
   ColorScheme,
   DEFAULT_COLOR,
 } from '@/components/member/colorSchemes';
-import { KintoneAppCard } from '@/components/member/koho/KohoMenuParts';
-import { groupKintoneApps } from '@/components/member/koho/kohoMenu';
 import { todayJst } from '@/components/member/office/officeReservations';
+import KintoneFallback from '@/components/ops/KintoneFallback';
 import { SECONDARY_BUTTON } from '@/components/ops/opsButtons';
 import {
   KohoNotConfiguredError,
   deleteKohoEvent,
   fetchKohoEvents,
-  fetchKohoLinks,
   saveKohoEvent,
 } from '@/repositories/koho/kohoRepository';
-import {
-  KohoEvent,
-  KohoEventInput,
-  KohoEvents,
-  KohoKintoneApp,
-} from '@/types/koho';
+import { KohoEvent, KohoEventInput, KohoEvents } from '@/types/koho';
 import { CalendarView, weekDays } from './calendarView';
 import EventCalendarNav from './EventCalendarNav';
 import EventDayPanel from './EventDayPanel';
@@ -214,7 +207,11 @@ export default function OpsEventsHome() {
           </button>
         </div>
       )}
-      {state === 'notConfigured' && <NotConfigured />}
+      {state === 'notConfigured' && (
+        <KintoneFallback appKey="events">
+          カレンダーの準備がまだできていません
+        </KintoneFallback>
+      )}
 
       {data && editing && (
         <EventForm
@@ -314,35 +311,4 @@ function colorsByCategory(events: KohoEvent[]) {
       ? DEFAULT_COLOR
       : COLOR_SCHEMES[index % COLOR_SCHEMES.length];
   };
-}
-
-/** API トークンがまだないとき。今までどおり kintone で登録できるようにしておく */
-function NotConfigured() {
-  const [app, setApp] = useState<KohoKintoneApp | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    fetchKohoLinks()
-      .then((links) => {
-        if (!cancelled) setApp(groupKintoneApps(links.kintone).events);
-      })
-      .catch(() => {
-        // kintone を開くカードが出ないだけ
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  return (
-    <>
-      <p className="bg-gray-100 rounded-2xl p-5 text-base text-gray-700">
-        カレンダーの準備がまだできていません（システム管理者の設定が要ります）。それまでは、kintone
-        で登録してください。
-      </p>
-      {app && (
-        <div className="max-w-xl">
-          <KintoneAppCard app={app} />
-        </div>
-      )}
-    </>
-  );
 }

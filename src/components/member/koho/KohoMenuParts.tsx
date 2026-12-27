@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import {
   ArrowTopRightOnSquareIcon,
   CalendarDaysIcon,
@@ -9,10 +10,11 @@ import {
   HeartIcon,
   MapPinIcon,
   PhotoIcon,
+  PlusIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import { IconTile } from '@/components/member/MemberMenu';
-import { PRIMARY_BUTTON } from '@/components/ops/opsButtons';
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/ops/opsButtons';
 import type { OpsIcon } from '@/components/ops/opsMenu';
 import { KohoKintoneApp, KohoMicrocms } from '@/types/koho';
 
@@ -32,28 +34,51 @@ const APP_ICONS: Record<string, OpsIcon> = {
 
 /**
  * kintone のアプリの一覧を、新しいタブで開くボタン。押す前に kintone が開くと分かるよう、文字は「kintone を開く」だけにする。
- * 足す・直す・消すのは、どれも開いた kintone の画面でする
+ * 登録の画面があるもの（registerHref）は、そちらを主なボタンにして、kintone は枠だけにする
  */
-function KintoneButton({ app }: Readonly<{ app: KohoKintoneApp }>) {
+function KintoneButtons({
+  app,
+  registerHref,
+}: Readonly<{ app: KohoKintoneApp; registerHref?: string }>) {
   return (
-    <a
-      href={app.listUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={`mt-auto ${PRIMARY_BUTTON}`}
-    >
-      kintone を開く
-      <span className="sr-only">（{app.name}。新しいタブ）</span>
-      <ArrowTopRightOnSquareIcon
-        className="w-5 h-5 shrink-0"
-        aria-hidden="true"
-      />
-    </a>
+    <div className="mt-auto flex flex-col gap-3">
+      {registerHref && (
+        <Link href={registerHref} className={PRIMARY_BUTTON}>
+          <PlusIcon className="w-5 h-5 shrink-0" aria-hidden="true" />
+          <span>
+            新しく登録する
+            <span className="sr-only">（{app.name}）</span>
+          </span>
+        </Link>
+      )}
+      <a
+        href={app.listUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={registerHref ? SECONDARY_BUTTON : PRIMARY_BUTTON}
+      >
+        <span>
+          kintone を開く
+          <span className="sr-only">（{app.name}。新しいタブ）</span>
+        </span>
+        <ArrowTopRightOnSquareIcon
+          className="w-5 h-5 shrink-0"
+          aria-hidden="true"
+        />
+      </a>
+    </div>
   );
 }
 
 /** kintone のアプリ 1 つのカード（名前・どこに出るか・注意・ボタン） */
-export function KintoneAppCard({ app }: Readonly<{ app: KohoKintoneApp }>) {
+export function KintoneAppCard({
+  app,
+  registerHref,
+}: Readonly<{
+  app: KohoKintoneApp;
+  /** 組合運用ページの中の、登録の画面 */
+  registerHref?: string;
+}>) {
   return (
     <div className={`${CARD} h-full`}>
       <div className="flex items-center gap-4">
@@ -72,7 +97,7 @@ export function KintoneAppCard({ app }: Readonly<{ app: KohoKintoneApp }>) {
           {app.note}
         </p>
       )}
-      <KintoneButton app={app} />
+      <KintoneButtons app={app} registerHref={registerHref} />
     </div>
   );
 }

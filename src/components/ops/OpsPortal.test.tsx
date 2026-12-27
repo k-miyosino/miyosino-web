@@ -227,7 +227,7 @@ describe('組合員への発信', () => {
       await screen.findByRole('heading', { name: '会議情報' })
     ).toBeTruthy();
     expect(screen.getByRole('heading', { name: '届出・申請書' })).toBeTruthy();
-    // 押す前に kintone が開くと分かるよう、カードのボタンは「kintone を開く」1つだけ
+    // 押す前に kintone が開くと分かるよう、kintone へのボタンは「kintone を開く」1つだけ
     expect(
       screen
         .getAllByRole('link', { name: /kintone を開く/ })
@@ -236,6 +236,12 @@ describe('組合員への発信', () => {
       'https://example.cybozu.com/k/minutes/',
       'https://example.cybozu.com/k/applications/',
     ]);
+    // 画面から登録できるものだけ、その画面へのボタンも出す
+    expect(
+      screen
+        .getAllByRole('link', { name: /新しく登録する/ })
+        .map((link) => link.getAttribute('href')?.replace(/\/$/, ''))
+    ).toEqual(['/ops/minutes']);
     expect(
       screen.getByRole('link', { name: /お知らせを出す/ }).getAttribute('href')
     ).toMatch(/^\/ops\/notice\/?$/);
