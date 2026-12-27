@@ -93,7 +93,7 @@ export function splitPropertyName(propertyName: string): {
 export interface ParkingQuery {
   /** 号棟（「1」。数字だけ） */
   building: string;
-  /** 部屋の番号（前から一致。「1」なら 101〜199 など） */
+  /** 部屋の番号（「101」。ちょうど合うものだけ） */
   room: string;
   /** 契約者の氏名（一部が合えばよい。空白は無視する） */
   name: string;
@@ -104,6 +104,29 @@ export const EMPTY_PARKING_QUERY: ParkingQuery = {
   room: '',
   name: '',
 };
+
+/** 駐車場の契約の一覧の出し方（住戸の詳細から戻ったときに、同じ一覧を出すために親が持つ） */
+export interface ParkingListState {
+  filter: ParkingFilter;
+  query: ParkingQuery;
+}
+
+export const INITIAL_PARKING_LIST: ParkingListState = {
+  filter: 'current',
+  query: EMPTY_PARKING_QUERY,
+};
+
+/** 絞り込みの条件のことば（「3号棟 101号室・氏名に「田中」」）。条件がなければ空 */
+export function parkingQueryLabel(query: ParkingQuery): string {
+  const place = [
+    query.building && `${query.building}号棟`,
+    query.room && `${query.room}号室`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const name = query.name.trim();
+  return [place, name && `氏名に「${name}」`].filter(Boolean).join('・');
+}
 
 /** 空白（全角も）を除き、全角の英数字を半角にする */
 function normalize(text: string): string {
@@ -125,7 +148,7 @@ export function searchParkings<
   return parkings.filter((p) => {
     const unit = splitPropertyName(p.propertyName);
     if (building && unit.building !== String(Number(building))) return false;
-    if (room && !unit.room.startsWith(room)) return false;
+    if (room && unit.room !== room) return false;
     if (
       name &&
       !normalize(memberName(p.member, p.propertyName)).includes(name) &&
@@ -134,18 +157,6 @@ export function searchParkings<
       return false;
     return true;
   });
-}
-
-/** 駐車場の契約がある号棟（数字の順） */
-export function parkingBuildings(
-  parkings: { propertyName: string }[]
-): string[] {
-  const set = new Set(
-    parkings
-      .map((p) => splitPropertyName(p.propertyName).building)
-      .filter(Boolean)
-  );
-  return [...set].sort((a, b) => Number(a) - Number(b));
 }
 
 /**
