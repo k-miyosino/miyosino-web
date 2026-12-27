@@ -16,7 +16,7 @@ import {
 } from '@/types/office';
 import { formatJapaneseDate } from './officeLedger';
 import ParkingSpacePicker from './ParkingSpacePicker';
-import { formatPeriodRange, formatSpan } from './officeReservations';
+import { addDays, formatPeriodRange, formatSpan } from './officeReservations';
 
 const INPUT_CLASS = 'min-h-12 rounded-lg border-2 border-gray-300 px-3 text-lg';
 const BUTTON_CLASS =
@@ -120,7 +120,7 @@ export default function ParkingUsageSwitch({
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-bold">駐車場を来客用にする・契約に戻す</h2>
         <p className="text-base text-gray-600">
-          空いた契約駐車場を、期間を決めて来客用にします。地図で区画を押し、番号を押してから、日付を入れて押してください。来客用の期間が終わると、次の日の朝に用途が自動で「契約」に戻ります。
+          空いた契約駐車場を、期間を決めて来客用にします。地図で区画を押し、駐車場の番号を押してから、日付を入れて押してください。来客用の期間が終わると、次の日の朝に用途が自動で「契約」に戻ります。来客用の駐車場は、すぐに契約に戻すこともできます。
         </p>
       </div>
 
@@ -133,6 +133,7 @@ export default function ParkingUsageSwitch({
           setMessage(null);
         }}
         detail={(space) => spaceNote(space, list.date)}
+        mark={(space) => (space.usage === '来客用' ? '来客' : '')}
       />
 
       {message && (
@@ -226,16 +227,23 @@ function useSwitch(
 ): {
   saving: boolean;
   errors: string[];
-  send: (input: ParkingUsageSwitchInput, text: string) => Promise<void>;
+  /** text は、切り替えたあとの用途から、できたことの文を作る */
+  send: (
+    input: ParkingUsageSwitchInput,
+    text: (usage: string) => string
+  ) => Promise<void>;
 } {
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
-  const send = async (input: ParkingUsageSwitchInput, text: string) => {
+  const send = async (
+    input: ParkingUsageSwitchInput,
+    text: (usage: string) => string
+  ) => {
     setSaving(true);
     setErrors([]);
     try {
-      await switchParkingUsage(space.id, input);
-      onDone(text);
+      const { usage } = await switchParkingUsage(space.id, input);
+      onDone(text(usage));
     } catch (e) {
       setErrors(
         e instanceof OfficeInputError
@@ -281,7 +289,8 @@ function StartForm({
   const submit = () =>
     send(
       { action: 'start', start, end: lastDay, revision: space.revision },
-      `${space.name} を来客用にしました（${formatPeriodRange({ label: '', start, end: lastDay }, today)}）。`
+      () =>
+        `${space.name} を来客用にしました（${formatPeriodRange({ label: '', start, end: lastDay }, today)}）。`
     );
   return (
     <form
@@ -336,7 +345,10 @@ function StartForm({
   );
 }
 
-/** 来客用を終える（来客用の最後の日） */
+/** 来客用の期間の行の名前（Worker の SWITCH_LABEL と同じ）。これ以外の期間の来客用は、終えても契約に戻らない */
+const SWITCH_LABEL = '契約の空き';
+
+/** 来客用を終える（すぐ契約に戻すか、来客用の最後の日を決める） */
 function EndForm({
   space,
   today,
@@ -349,25 +361,50 @@ function EndForm({
   const period = space.current;
   const [lastDay, setLastDay] = useState(period?.end || today);
   const { saving, errors, send } = useSwitch(space, onDone);
-  if (!period) return null;
-  const submit = () =>
-    send(
-      { action: 'end', lastDay, revision: space.revision },
-      `${space.name} の来客用の最後の日を ${formatJapaneseDate(lastDay)} にしました。`
+  const end = (day: string) =>
+    send({ action: 'end', lastDay: day, revision: space.revision }, (usage) =>
+      usage === '契約'
+        ? `${space.name} を契約に戻しました。`
+        : `${space.name} の来客用の最後の日を ${formatJapaneseDate(day)} にしました。`
     );
+  // まだ始まっていない期間は最初の日の前の日、それ以外は昨日を最後の日にすると、Worker がその場で契約に戻す
+  const returnNow = () =>
+    end(addDays(period && period.start > today ? period.start : today, -1));
+  const returnable = !period || period.label === SWITCH_LABEL;
   return (
     <form
       className="flex flex-col gap-4 border-t border-gray-200 pt-4"
       onSubmit={(e) => {
         e.preventDefault();
-        void submit();
+        void end(lastDay);
       }}
     >
-      <h4 className="text-lg font-bold">来客用を終える</h4>
+      <h4 className="text-lg font-bold">
+        {returnable ? '来客用を終えて、契約に戻す' : '来客用を終える'}
+      </h4>
       <p className="text-base text-gray-600">
-        いまの来客用の期間は {formatPeriodRange(period, today)}
-        です。最後の日より後に予約が残っていると終えられません（窓口で連絡して取り消してから終えてください）。まだ始まっていない期間は、最初の日の前の日にすると、来客用にするのをやめます。
+        {period
+          ? `いまの来客用の期間は ${formatPeriodRange(period, today)} です。`
+          : 'いまは、いつでも予約できる来客用です（有効期間なし）。'}
+        終えたあとの日に予約が残っていると終えられません（窓口で連絡して取り消してから終えてください）。
       </p>
+      {returnable && (
+        <>
+          <div>
+            <button
+              type="button"
+              className={BUTTON_CLASS}
+              disabled={saving}
+              onClick={() => void returnNow()}
+            >
+              {saving ? '保存中...' : 'すぐに契約に戻す'}
+            </button>
+          </div>
+          <p className="text-base text-gray-600">
+            しばらく来客用のまま使うときは、最後の日を決めてください。その次の日の朝に、契約に戻ります。
+          </p>
+        </>
+      )}
       <label className="flex flex-col gap-1 text-lg font-medium w-fit">
         <span>来客用の最後の日</span>
         <input
@@ -381,7 +418,7 @@ function EndForm({
       <Errors errors={errors} />
       <div>
         <button type="submit" className={BUTTON_CLASS} disabled={saving}>
-          {saving ? '保存中...' : '来客用を終える'}
+          {saving ? '保存中...' : 'この日で来客用を終える'}
         </button>
       </div>
     </form>

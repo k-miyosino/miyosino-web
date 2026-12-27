@@ -92,4 +92,26 @@ describe('駐車場を選ぶ部品', () => {
       screen.getByRole('button', { name: '2' }).getAttribute('aria-pressed')
     ).toBe('true');
   });
+
+  it('配置図では、選べない駐車場は押せない。図にない番号は下のボタンで選べる', () => {
+    const onChange = vi.fn();
+    const extra = { id: '9', section: 'A', number: '99', usage: '契約' };
+    render(
+      <ParkingSpacePicker
+        sections={sections}
+        spaces={[...spaces, extra]}
+        value=""
+        onChange={onChange}
+        mark={(s) => (s.usage === '来客用' ? '来客' : '')}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: '区画 A' }));
+    const none = screen.getByRole<HTMLButtonElement>('button', {
+      name: '17（選べません）',
+    });
+    expect(none.disabled).toBe(true);
+    expect(screen.getByText('来客')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '99' }));
+    expect(onChange).toHaveBeenCalledWith(extra);
+  });
 });

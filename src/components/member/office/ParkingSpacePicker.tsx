@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { ParkingSection } from '@/types/office';
 import ChoiceButton from './ChoiceButton';
+import ParkingLayoutMap from './ParkingLayoutMap';
+import { PARKING_LAYOUTS } from './parkingLayout';
 import ParkingSectionMap from './ParkingSectionMap';
 
 /** 選べる駐車場（M_駐車場の 1 台分。id・区画・番号があればよい） */
@@ -20,12 +22,15 @@ interface Props<T extends PickableSpace> {
   /** 選んでいる駐車場の id（空なら選んでいない） */
   value: string;
   onChange: (space: T) => void;
-  /** 番号のボタンの下に小さく出すことば（来客用の期間など）。空なら出さない */
+  /** 番号のボタンの下に小さく出すことば（来客用の期間など）。空なら出さない。配置図では読み上げだけに使う */
   detail?: (space: T) => string;
+  /** 配置図のますに出す短いことば（「来客」など 2 文字まで）。空なら出さない。あるますは色も変える */
+  mark?: (space: T) => string;
 }
 
 /**
- * 駐車場を選ぶ（事務員専用ページの共通の部品。OFFICE.md 0-9-1-2）。団地の配置図で区画を押し、その区画の番号のボタンを押す。
+ * 駐車場を選ぶ（事務員専用ページの共通の部品。OFFICE.md 0-9-1-2）。団地の配置図で区画を押し、
+ * その区画の中の配置図（parkingLayout.ts。なければ番号のボタン）で駐車場を押す。
  * 地図に描けない区画もあるので、区画の名前の一覧からも選べる（号棟・部屋を選ぶ UnitPicker と同じ作り）
  */
 export default function ParkingSpacePicker<T extends PickableSpace>({
@@ -34,6 +39,7 @@ export default function ParkingSpacePicker<T extends PickableSpace>({
   value,
   onChange,
   detail,
+  mark,
 }: Readonly<Props<T>>) {
   const selectedSpace = spaces.find((s) => s.id === value);
   const [section, setSection] = useState<string | null>(
@@ -47,6 +53,21 @@ export default function ParkingSpacePicker<T extends PickableSpace>({
     if (!names.includes(space.section)) names.push(space.section);
   }
   const inSection = spaces.filter((s) => s.section === section);
+  const layout = section ? PARKING_LAYOUTS[section] : undefined;
+  // 配置図にない区画（広場）や、図にない番号は、番号のボタンで選ぶ
+  const inList = inSection.filter(
+    (s) => !layout?.slots.some((slot) => slot.number === s.number)
+  );
+  const slotState = (number: string) => {
+    const space = inSection.find((s) => s.number === number);
+    if (!space) return null;
+    return {
+      label: [space.number, detail?.(space)].filter(Boolean).join(' '),
+      mark: mark?.(space) ?? '',
+      selected: space.id === value,
+      onSelect: () => onChange(space),
+    };
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -82,7 +103,16 @@ export default function ParkingSpacePicker<T extends PickableSpace>({
           <legend className="text-lg font-bold mb-2">
             区画 {section} の番号を選ぶ
           </legend>
-          {inSection.map((space) => {
+          {layout && (
+            <div className="w-full min-w-0">
+              <ParkingLayoutMap
+                key={section}
+                layout={layout}
+                slotState={slotState}
+              />
+            </div>
+          )}
+          {inList.map((space) => {
             const note = detail?.(space) ?? '';
             return (
               <ChoiceButton
