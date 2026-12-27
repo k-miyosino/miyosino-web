@@ -166,7 +166,9 @@ describe('駐車場の切り替え', () => {
     fireEvent.change(screen.getByLabelText('来客用の最後の日'), {
       target: { value: '2026-11-30' },
     });
-    fireEvent.click(screen.getByRole('button', { name: '来客用を終える' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'この日で来客用を終える' })
+    );
     await waitFor(() =>
       expect(switchMock).toHaveBeenCalledWith('8', {
         action: 'end',
@@ -177,6 +179,49 @@ describe('駐車場の切り替え', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(
       '予約番号 90'
     );
+  });
+
+  it('いつでも予約できる来客用（有効期間なし）を、すぐに契約に戻す', async () => {
+    detailMock.mockResolvedValue(
+      detailOf({ ...visiting, periods: [], current: null })
+    );
+    switchMock.mockResolvedValue({ id: '8', revision: '4', usage: '契約' });
+    await pick(/^8 /);
+    expect(
+      await screen.findByText(/いつでも予約できる来客用です/)
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'すぐに契約に戻す' }));
+    expect(await screen.findByText('B-8 を契約に戻しました。')).toBeTruthy();
+    expect(switchMock).toHaveBeenCalledWith('8', {
+      action: 'end',
+      lastDay: '2026-10-19',
+      revision: '3',
+    });
+  });
+
+  it('まだ始まっていない来客用は、最初の日の前の日で取りやめる。もとからの期間には「契約に戻す」を出さない', async () => {
+    const future = { label: '契約の空き', start: '2026-11-01', end: '' };
+    detailMock.mockResolvedValue(
+      detailOf({ ...visiting, periods: [future], current: future })
+    );
+    await pick(/^8 /);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'すぐに契約に戻す' })
+    );
+    await waitFor(() =>
+      expect(switchMock).toHaveBeenCalledWith(
+        '8',
+        expect.objectContaining({ lastDay: '2026-10-31' })
+      )
+    );
+    cleanup();
+    const other = { ...future, label: '工事明け' };
+    detailMock.mockResolvedValue(
+      detailOf({ ...visiting, periods: [other], current: other })
+    );
+    await pick(/^8 /);
+    await screen.findByRole('button', { name: 'この日で来客用を終える' });
+    expect(screen.queryByRole('button', { name: /契約に戻す/ })).toBeNull();
   });
 
   it('これからの予約を出す', async () => {
@@ -202,12 +247,12 @@ describe('駐車場の切り替え', () => {
         ...contract,
         usage: '来客用',
         mode: 'none',
-        reason: 'いつでも予約できる来客用駐車場です',
+        reason: 'この駐車場は切り替えられません',
       })
     );
     await pick('7');
     expect(
-      await screen.findByText('いつでも予約できる来客用駐車場です')
+      await screen.findByText('この駐車場は切り替えられません')
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: /来客用に/ })).toBeNull();
   });
