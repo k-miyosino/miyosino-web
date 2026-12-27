@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import koho from '../api/koho';
 import { buildKintoneApps, buildMicrocms } from '../api/_koho-catalog';
-import { TEST_SECRET, makeToken, silenceConsole, stubFetch } from './helpers';
+import { TEST_SECRET, json, makeToken, silenceConsole, stubFetch } from './helpers';
 
 silenceConsole();
 
@@ -25,13 +25,20 @@ describe('役割の確認', () => {
     expect((await koho.fetch(request(forged), env)).status).toBe(401);
   });
 
-  it('事務員でも広報委員でもなければ、どのパスも 403（管理者だけでも 403）', async () => {
-    for (const overrides of [{}, { admin: true as const }]) {
-      const token = await makeToken(overrides);
-      for (const path of ['/koho/links', '/koho/announcements', '/koho/requests', '/koho/unknown']) {
-        expect((await koho.fetch(request(token, path), env)).status).toBe(403);
-      }
+  it('役割がなければ、どのパスも 403', async () => {
+    const token = await makeToken();
+    for (const path of ['/koho/links', '/koho/announcements', '/koho/requests', '/koho/import-log', '/koho/unknown']) {
+      expect((await koho.fetch(request(token, path), env)).status).toBe(403);
     }
+  });
+
+  it('システム管理だけなら、お知らせ・言葉で頼むは 403。リンク集は空', async () => {
+    const token = await makeToken({ admin: true });
+    expect((await koho.fetch(request(token, '/koho/announcements'), env)).status).toBe(403);
+    expect((await koho.fetch(request(token, '/koho/requests'), env)).status).toBe(403);
+    const links = (await (await koho.fetch(request(token), env)).json()) as { kintone: unknown[] };
+    expect(links.kintone).toEqual([]);
+    expect(links).not.toHaveProperty('microcms');
   });
 
   it('事務員は、言葉で頼む（一覧・依頼）は 403。お知らせの API は通る', async () => {
@@ -146,5 +153,54 @@ describe('buildMicrocms', () => {
     expect(buildMicrocms({ ...env, MICROCMS_SERVICE_DOMAIN: 'other' }).url).toBe(
       'https://other.microcms.io/apis/contents'
     );
+  });
+});
+
+describe('自動登録の結果（GET /koho/import-log）', () => {
+  const withToken = { ...env, KINTONE_IMPORT_LOG_TOKEN: 'log-token' };
+  const record = {
+    $id: { value: '7' },
+    runAt: { value: '2026-12-27T00:00:00Z' },
+    result: { value: 'エラーあり' },
+    registered: { value: '2' },
+    rejected: { value: '1' },
+    failed: { value: '' },
+    errors: { value: '名前の形が違います' },
+    computer: { value: 'PC-NAME' },
+  };
+
+  it('事務員・システム管理に、新しい順の結果を返す（パソコンの名前は返さない）', async () => {
+    for (const role of [{ clerk: true as const }, { admin: true as const }]) {
+      const calls = stubFetch(() => json({ records: [record] }));
+      const response = await koho.fetch(request(await makeToken(role), '/koho/import-log'), withToken);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        listUrl: 'https://example.cybozu.com/k/152/',
+        runs: [
+          {
+            id: '7',
+            runAt: '2026-12-27T00:00:00Z',
+            result: 'エラーあり',
+            registered: 2,
+            rejected: 1,
+            failed: 0,
+            errors: '名前の形が違います',
+          },
+        ],
+      });
+      expect(calls[0].url.searchParams.get('app')).toBe('152');
+      expect(calls[0].url.searchParams.get('query')).toBe('order by runAt desc limit 10');
+      expect(new Headers(calls[0].init?.headers).get('X-Cybozu-API-Token')).toBe('log-token');
+    }
+  });
+
+  it('広報委員だけなら 403。トークンがなければ 503、kintone に断られたら 502', async () => {
+    const calls = stubFetch(() => json({}, 403));
+    const koh = await makeToken({ koho: true });
+    const clerk = await makeToken({ clerk: true });
+    expect((await koho.fetch(request(koh, '/koho/import-log'), withToken)).status).toBe(403);
+    expect((await koho.fetch(request(clerk, '/koho/import-log'), env)).status).toBe(503);
+    expect(calls).toHaveLength(0);
+    expect((await koho.fetch(request(clerk, '/koho/import-log'), withToken)).status).toBe(502);
   });
 });

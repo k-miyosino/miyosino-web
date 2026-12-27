@@ -9,7 +9,6 @@ import OpsChatSection from './OpsChatSection';
 import OpsSecretsSection from './OpsSecretsSection';
 import OpsSettingsSection from './OpsSettingsSection';
 import OpsLinksSection from './OpsLinksSection';
-import OpsLookerStudioFrame from './OpsLookerStudioFrame';
 import OpsWorkersSection from './OpsWorkersSection';
 import { chatReviewOpenCount, needsAttention } from './opsStatus';
 
@@ -18,7 +17,6 @@ const TABS = [
   { id: 'tasks', label: '定期タスク' },
   { id: 'chat', label: 'チャット' },
   { id: 'workers', label: 'Worker' },
-  { id: 'analytics', label: 'アクセス解析' },
   { id: 'secrets', label: '秘密情報' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
@@ -42,7 +40,7 @@ function SectionTitle({
 }
 
 /**
- * 運用ダッシュボードの本体。中身はすべて ops Worker から管理者にだけ返ってくる。
+ * ホームページの運用の本体（アクセス解析は、組合運用ページのダッシュボードに出す）。中身はすべて ops Worker から管理者にだけ返ってくる。
  * 上にまとめの数字、その下にタブ。開いたタブは URL の #（例: #tasks）に残す
  */
 export default function OpsDashboard() {
@@ -204,16 +202,6 @@ export default function OpsDashboard() {
             <OpsWorkersSection workers={workers} />
           </section>
         )}
-
-        {tab === 'analytics' &&
-          (data.lookerStudioEmbedUrl ? (
-            <OpsLookerStudioFrame src={data.lookerStudioEmbedUrl} />
-          ) : (
-            <p className="text-sm text-gray-600">
-              Looker Studio のレポートがまだ設定されていません（OPS.md の手順で
-              wrangler.ops.toml の LOOKER_STUDIO_EMBED_URL に設定します）
-            </p>
-          ))}
 
         {tab === 'secrets' && (
           <section>
