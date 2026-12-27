@@ -211,6 +211,7 @@ describe('組合員への発信', () => {
     linksMock.mockResolvedValue({
       kintone: [
         app('announcements', 'お知らせ'),
+        app('events', 'イベント'),
         app('minutes', '会議情報'),
         app('applications', '届出・申請書'),
         app('history', '団地の歴史'),
@@ -226,6 +227,13 @@ describe('組合員への発信', () => {
     ).toMatch(/^\/ops\/notice\/?$/);
     // お知らせは kintone で直接書かないので、kintone のカードは出さない
     expect(screen.queryByRole('heading', { name: 'お知らせ' })).toBeNull();
+    // 予定も専用の画面で登録する
+    expect(screen.queryByRole('heading', { name: 'イベント' })).toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: /予定のカレンダー/ })
+        .getAttribute('href')
+    ).toMatch(/^\/ops\/events\/?$/);
     expect(screen.queryByRole('heading', { name: '団地の歴史' })).toBeNull();
   });
 
@@ -246,7 +254,7 @@ describe('組合員への発信', () => {
       });
     });
 
-    it('資料・予定と、あまり変えないものの間に出す', async () => {
+    it('資料の中に出す（予定とは分ける）', async () => {
       flags.clerk = true;
       importLogMock.mockResolvedValue({
         listUrl,
@@ -261,7 +269,11 @@ describe('組合員への発信', () => {
         screen
           .getAllByRole('heading', { level: 2 })
           .map((heading) => heading.textContent)
-      ).toEqual(['資料・予定', '自動登録の結果', 'あまり変えないもの']);
+      ).toEqual(['予定', '資料', 'あまり変えないもの']);
+      const docs = screen
+        .getByRole('heading', { name: '資料' })
+        .closest('section') as HTMLElement;
+      expect(within(docs).getByText('自動登録の結果')).toBeTruthy();
     });
 
     it('記録が途切れていれば知らせる。トークンがなければ準備中と出す', async () => {

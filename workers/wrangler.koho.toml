@@ -17,6 +17,8 @@ account_id = "e6544c934cee9bfb0cdfc5b155ce8aeb"
 #   npx wrangler d1 migrations apply miyosino-koho --remote --config wrangler.koho.toml
 # --- 自動登録の結果をダッシュボードに出す（OPS-PORTAL.md 2-4） ---
 # wrangler secret put KINTONE_IMPORT_LOG_TOKEN --config wrangler.koho.toml （「配布資料 自動登録の記録」152 の API トークン。閲覧だけ）
+# --- 予定をカレンダーで登録・編集・削除する（OPS-PORTAL.md 2-5） ---
+# wrangler secret put KINTONE_EVENTS_WRITE_TOKEN --config wrangler.koho.toml （イベントアプリ 49 の API トークン。閲覧・追加・編集・削除）
 # --- お知らせを出す（kintone に登録し、LINE でも知らせる。LINE.md） ---
 # wrangler secret put KINTONE_ANNOUNCEMENTS_WRITE_TOKEN --config wrangler.koho.toml （お知らせアプリ 53 の API トークン。閲覧・追加だけ）
 # wrangler secret put LINE_CHANNEL_ACCESS_TOKEN --config wrangler.koho.toml         （LINE のチャネルアクセストークン。アカウントを替えるときは、これを入れ替える）

@@ -417,6 +417,20 @@ export const OPS_SECRETS: OpsSecret[] = [
     after: 'ホームページの「お知らせ」を読む announcements の KINTONE_API_TOKEN（閲覧だけ）とは別のトークン',
   },
   {
+    id: 'kintone-events-write-token',
+    category: 'koho',
+    name: 'KINTONE_EVENTS_WRITE_TOKEN',
+    purpose: '組合運用ページの「予定のカレンダー」で、イベントアプリ（49）の予定を登録・編集・削除する（OPS-PORTAL.md 2-5）',
+    registeredIn: [worker('koho')],
+    issuer: { label: 'kintone のイベントアプリ（49）の設定 → API トークン（閲覧・追加・編集・削除）' },
+    rotate: [
+      'イベントアプリ（49）の「アプリの設定 → API トークン」で、漏れたトークンを消して新しく作り（閲覧・追加・編集・削除）、「アプリを更新」する',
+      'wrangler secret put KINTONE_EVENTS_WRITE_TOKEN --config wrangler.koho.toml で設定する',
+    ],
+    after:
+      'ホームページの「イベント情報」を読む events の KINTONE_API_TOKEN_EVENTS（閲覧だけ）や、自動登録のパソコンに入れたトークンとは別のもの。そちらは消さない',
+  },
+  {
     id: 'kintone-import-log-token',
     category: 'koho',
     name: 'KINTONE_IMPORT_LOG_TOKEN',
