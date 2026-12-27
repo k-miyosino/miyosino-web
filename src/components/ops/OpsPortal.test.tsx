@@ -4,7 +4,13 @@
  * ダッシュボードに役割に合う状況だけが出ること。Worker への通信とログインは差し替える
  */
 
-import { cleanup, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const flags = { clerk: false, koho: false, admin: false };
@@ -113,6 +119,11 @@ describe('ダッシュボード', () => {
     render(<OpsPortalHome />);
     expect(await screen.findByText('エラーあり')).toBeTruthy();
     expect(screen.getByText('名前が違う')).toBeTruthy();
+    // いちばん上の「確かめてほしいこと」にも出す
+    expect(screen.getByText('確かめてほしいこと 1 件')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /自動登録で 1 件登録できませんでした/ })
+    ).toBeTruthy();
     expect(screen.queryByText(/新しい記録がありません/)).toBeNull();
     expect(screen.queryByText('アクセス解析')).toBeNull();
   });
@@ -124,7 +135,11 @@ describe('ダッシュボード', () => {
       runs: [run({ runAt: '2026-01-01T00:00:00Z' })],
     });
     render(<OpsPortalHome />);
-    expect(await screen.findByText(/新しい記録がありません/)).toBeTruthy();
+    expect(
+      await screen.findByText(
+        /自動登録を動かしているパソコンが止まっていないか/
+      )
+    ).toBeTruthy();
     cleanup();
     importLogMock.mockRejectedValue(new KohoNotConfiguredError());
     render(<OpsPortalHome />);
@@ -141,8 +156,10 @@ describe('ダッシュボード', () => {
 });
 
 describe('外枠', () => {
-  const menu = () =>
-    screen
+  const nav = (name = '組合運用ページのメニュー') =>
+    within(screen.getByRole('navigation', { name }));
+  const menu = (name?: string) =>
+    nav(name)
       .getAllByRole('listitem')
       .map((item) => item.textContent)
       .filter(Boolean);
@@ -153,11 +170,40 @@ describe('外枠', () => {
     render(<OpsShell>中身</OpsShell>);
     expect(menu()).toEqual(['ダッシュボード', '組合員への発信', '台帳の管理']);
     expect(
-      screen
+      nav()
         .getByRole('link', { name: '組合員への発信' })
         .getAttribute('aria-current')
     ).toBe('page');
     expect(screen.getByText('中身')).toBeTruthy();
+  });
+
+  it('スマホの下のメニューは短い名前で同じものを出し、読み上げには元の名前を使う', () => {
+    flags.clerk = true;
+    pathname = '/ops/office/';
+    render(<OpsShell>中身</OpsShell>);
+    const bottom = '組合運用ページの下のメニュー';
+    expect(menu(bottom)).toEqual(['ホーム', '発信', '台帳']);
+    expect(
+      nav(bottom)
+        .getByRole('link', { name: '台帳の管理' })
+        .getAttribute('aria-current')
+    ).toBe('page');
+  });
+
+  it('スマホのアカウントの欄を開くと、名前・役割・ログアウトが出る', () => {
+    flags.clerk = true;
+    render(<OpsShell>中身</OpsShell>);
+    expect(
+      screen.queryByRole('region', { name: 'ログイン中のアカウント' })
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'アカウントとログアウト' })
+    );
+    const card = within(
+      screen.getByRole('region', { name: 'ログイン中のアカウント' })
+    );
+    expect(card.getByText('練習 太郎 さん')).toBeTruthy();
+    expect(card.getByText('事務員')).toBeTruthy();
   });
 
   it('使えないページを直接開いたら、中身を出さずに断る', () => {

@@ -23,7 +23,7 @@ export default function OpsSegmentedControl<T extends string>({
   onChange: (id: T) => void;
 }>) {
   return (
-    <fieldset className="inline-flex rounded-lg border border-gray-300 overflow-hidden text-sm">
+    <fieldset className="inline-flex rounded-lg border border-gray-300 overflow-hidden text-base">
       <legend className="sr-only">{legend}</legend>
       {options.map(({ id, label, activeClassName }) => (
         <button

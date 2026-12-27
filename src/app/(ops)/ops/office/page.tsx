@@ -1,4 +1,5 @@
 import OfficeHome from '@/components/member/office/OfficeHome';
+import OpsPageTitle from '@/components/ops/OpsPageTitle';
 import { opsPortalMetadata } from '@/shared/metadata';
 
 export const metadata = opsPortalMetadata('台帳の管理');
@@ -7,7 +8,7 @@ export const metadata = opsPortalMetadata('台帳の管理');
 export default function OpsOfficePage() {
   return (
     <div className="max-w-6xl space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">台帳の管理</h1>
+      <OpsPageTitle href="/ops/office" />
       <OfficeHome />
     </div>
   );

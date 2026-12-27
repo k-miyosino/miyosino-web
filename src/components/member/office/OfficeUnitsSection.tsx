@@ -68,7 +68,7 @@ export default function OfficeUnitsSection({
   return (
     <section className="flex flex-col gap-5 text-gray-900">
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold">住戸と組合員</h2>
+        <h2 className="text-xl font-bold">住戸と組合員</h2>
         <p className="text-base text-gray-600">
           {data.date}{' '}
           の時点で所有している組合員です。配置図の棟を押して号棟を選び、部屋を押すと詳しい情報（所有の記録・駐車場の契約）を開きます。
@@ -87,7 +87,7 @@ export default function OfficeUnitsSection({
         }}
       />
 
-      <h3 className="text-xl font-bold">{current.building}号棟</h3>
+      <h3 className="text-lg font-bold">{current.building}号棟</h3>
 
       {current.conflictCount > 0 && (
         <p className="bg-red-50 border border-red-300 text-red-900 rounded-lg p-4 text-base">

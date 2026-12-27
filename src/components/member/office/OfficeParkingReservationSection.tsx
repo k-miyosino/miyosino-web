@@ -159,7 +159,7 @@ export default function OfficeParkingReservationSection() {
   return (
     <section className="flex flex-col gap-5 text-gray-900">
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold">来客用・臨時駐車場の予約</h2>
+        <h2 className="text-xl font-bold">来客用・臨時駐車場の予約</h2>
         <p className="text-base text-gray-600">
           地図の区画を押すと、その区画の駐車場だけを出します。カレンダーで日を押すと、その日の時間の表を出します。表の空いているところを押すと予約、予約の帯を押すと変更・取り消し・受領です。
         </p>

@@ -11,7 +11,7 @@ export function OpsLinkList({ links }: Readonly<{ links?: OpsLink[] }>) {
           href={link.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-sm text-blue-700 underline hover:text-blue-900"
+          className="text-base text-blue-700 underline hover:text-blue-900"
         >
           {link.label}
         </a>
@@ -28,8 +28,8 @@ export function OpsHistory({
   if (history.length === 0) return null;
   return (
     <div>
-      <p className="text-sm font-medium text-gray-700 mb-1">{title}</p>
-      <ul className="text-sm text-gray-600 space-y-1">
+      <p className="text-base font-medium text-gray-700 mb-1">{title}</p>
+      <ul className="text-base text-gray-600 space-y-1">
         {history.map((entry) => (
           <li key={`${entry.done_at}-${entry.done_by}`}>
             {entry.done_at} {entry.done_by}

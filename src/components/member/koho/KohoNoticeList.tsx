@@ -85,7 +85,7 @@ export default function KohoNoticeList({
 
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-xl font-bold">ここから出したお知らせ</h3>
+      <h3 className="text-lg font-bold">ここから出したお知らせ</h3>
       <ul className="flex flex-col gap-3">
         {notices.map((n) => {
           const label = lineEnabled ? sendButtonLabel(n) : null;
@@ -129,7 +129,7 @@ export default function KohoNoticeList({
                       type="button"
                       onClick={() => send(n.id)}
                       disabled={sendingId !== null}
-                      className="min-h-12 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-lg font-bold disabled:opacity-50"
+                      className="min-h-12 px-5 rounded-xl bg-ops hover:bg-ops-strong text-white text-lg font-bold disabled:opacity-50"
                     >
                       {sendingId === n.id ? '送っています...' : '送る'}
                     </button>
@@ -146,7 +146,7 @@ export default function KohoNoticeList({
                   <button
                     type="button"
                     onClick={() => setConfirmId(n.id)}
-                    className="self-start min-h-12 px-5 rounded-xl border-2 border-emerald-700 text-emerald-800 hover:bg-emerald-50 text-lg font-bold"
+                    className="self-start min-h-12 px-5 rounded-xl border-2 border-ops text-ops-strong hover:bg-ops-soft text-lg font-bold"
                   >
                     {label}
                   </button>

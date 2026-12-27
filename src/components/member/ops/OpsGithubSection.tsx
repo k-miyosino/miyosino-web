@@ -36,16 +36,16 @@ export default function OpsGithubSection({
   github,
 }: Readonly<{ github: Loadable<GithubStatus> }>) {
   if (github.error)
-    return <p className="text-sm text-red-700">{github.error}</p>;
+    return <p className="text-base text-red-700">{github.error}</p>;
   if (!github.data)
-    return <p className="text-sm text-gray-500">読み込み中...</p>;
+    return <p className="text-base text-gray-500">読み込み中...</p>;
   const { runs, dependabotPulls: pulls } = github.data;
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <div className="bg-white rounded-lg border border-gray-200 p-4">
+      <div className="bg-white rounded-2xl border border-slate-300 p-4">
         <h3 className="font-medium text-gray-900 mb-3">自動実行の最新の結果</h3>
-        <ul className="space-y-2 text-sm">
+        <ul className="space-y-2 text-base">
           {runs.map((run) => {
             const badge = runBadge(run);
             return (
@@ -54,7 +54,7 @@ export default function OpsGithubSection({
                 className="flex flex-wrap items-center gap-2"
               >
                 <span
-                  className={`px-2 py-0.5 rounded text-xs font-semibold ${badge.className}`}
+                  className={`px-2 py-0.5 rounded text-sm font-semibold ${badge.className}`}
                 >
                   {badge.label}
                 </span>
@@ -74,14 +74,14 @@ export default function OpsGithubSection({
           })}
         </ul>
       </div>
-      <div className="bg-white rounded-lg border border-gray-200 p-4">
+      <div className="bg-white rounded-2xl border border-slate-300 p-4">
         <h3 className="font-medium text-gray-900 mb-3">
           開いている Dependabot の PR（{pulls.length}件）
         </h3>
         {pulls.length === 0 ? (
-          <p className="text-sm text-gray-600">ありません</p>
+          <p className="text-base text-gray-600">ありません</p>
         ) : (
-          <ul className="space-y-1 text-sm">
+          <ul className="space-y-1 text-base">
             {pulls.map((pull) => (
               <li key={pull.number}>
                 <a

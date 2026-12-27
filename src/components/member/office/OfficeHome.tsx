@@ -1,6 +1,18 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import {
+  ArrowPathIcon,
+  ArrowsRightLeftIcon,
+  BuildingOffice2Icon,
+  CalendarDaysIcon,
+  ClipboardDocumentCheckIcon,
+  ClockIcon,
+  DocumentTextIcon,
+  HomeModernIcon,
+  IdentificationIcon,
+  UserPlusIcon,
+} from '@heroicons/react/24/outline';
 import { isOfficeClerk } from '@/shared/utils/auth';
 import {
   OfficeForbiddenError,
@@ -16,6 +28,7 @@ import OfficeLedgerLogList from './OfficeLedgerLogList';
 import OfficeParkingReservationSection from './OfficeParkingReservationSection';
 import OfficeParkingSection from './OfficeParkingSection';
 import { INITIAL_PARKING_LIST, ParkingListState } from './officeUnits';
+import ParkingIcon from './ParkingIcon';
 import ParkingUsageSwitch from './ParkingUsageSwitch';
 import OfficeUnitDetailView from './OfficeUnitDetailView';
 import OfficeUnitsSection from './OfficeUnitsSection';
@@ -36,7 +49,7 @@ type UnitOrigin = 'units' | 'parking';
 
 /**
  * 事務員専用ページのトップ（OFFICE.md 0-5）。
- * 事務員が IT に慣れていない前提で、文字とボタンを大きくし、やることをメニューのカードで並べる
+ * 事務員が IT に慣れていない前提で、やることをアイコン付きの行で並べる。詳しい説明は、開いた先の画面に出す
  */
 export default function OfficeHome() {
   const [me, setMe] = useState<OfficeMe | null>(null);
@@ -181,59 +194,65 @@ export default function OfficeHome() {
 
   return (
     <div className="flex flex-col gap-8 text-gray-900">
-      <MenuGroup title="住戸">
+      <MenuGroup title="住戸" icon={HomeModernIcon}>
         <MenuCard
+          icon={BuildingOffice2Icon}
           title="住戸と組合員を見る・直す"
-          description="号棟・部屋を選んで、いまの組合員、所有の記録、管理費・修繕積立費、駐車場の契約を見ます。所有の期間の修正と、駐車場の契約の登録・終了・修正もここで"
+          description="部屋から探す。駐車場の契約の登録もここから"
           onClick={() => setView('units')}
         />
         <MenuCard
+          icon={ArrowsRightLeftIcon}
           title="名義変更を入力する"
-          description="組合員名義変更届を受け取ったとき（お部屋を売った・譲った・相続した）。旧組合員の所有を終え、新しい組合員を登録します"
+          description="売った・譲った・相続したとき"
           onClick={() => openLedger('名義変更')}
         />
         <MenuCard
+          icon={IdentificationIcon}
           title="氏名の変更を入力する"
-          description="組合員の氏名が変わったとき。組合員の登録の表示を書き換えます"
+          description="組合員の氏名が変わったとき"
           onClick={() => openLedger('氏名の変更')}
         />
         <MenuCard
-          title={
-            vacantCount
-              ? `所有者を登録する（${vacantCount} 戸）`
-              : '所有者を登録する'
-          }
-          description="所有している組合員がいないお部屋に、最初の所有者を登録します"
+          icon={UserPlusIcon}
+          title="所有者を登録する"
+          description="所有者がいないお部屋に登録"
+          badge={vacantCount ? `${vacantCount} 戸` : null}
           onClick={() => openLedger('所有者の登録')}
           disabledReason={registerDisabledReason(vacantCount)}
         />
       </MenuGroup>
 
-      <MenuGroup title="駐車場">
+      <MenuGroup title="駐車場" icon={ParkingIcon}>
         <MenuCard
+          icon={CalendarDaysIcon}
           title="来客用・臨時駐車場の予約"
-          description="来客用駐車場と、年末年始・お盆の臨時駐車場（事務所用の A・B も）の予約を受けます。予約の変更・取り消し・料金の受け取りもここで"
+          description="受付・変更・取り消し・料金の受け取り"
           onClick={() => setView('reservations')}
         />
         <MenuCard
+          icon={DocumentTextIcon}
           title="駐車場の契約を見る・直す"
-          description="契約中の駐車場の一覧を見ます（終わった契約も出せます）。住戸を押すと、その住戸の画面で契約の登録・終了・修正ができます"
+          description="契約の一覧から住戸を開く"
           onClick={() => {
             setParkingList(INITIAL_PARKING_LIST);
             setView('parking');
           }}
         />
         <MenuCard
+          icon={ArrowPathIcon}
           title="駐車場を来客用にする・契約に戻す"
-          description="契約が空いた駐車場を、期間を決めて来客用にします。来客用を終えるときもここで（期間が終わると、次の日の朝に契約に戻ります）"
+          description="空いた区画を、期間を決めて使う"
           onClick={() => setView('parkingUsage')}
         />
       </MenuGroup>
 
-      <MenuGroup title="記録">
+      <MenuGroup title="記録" icon={ClockIcon}>
         <MenuCard
-          title={`今日の更新${todayCount === null ? '' : `（${todayCount} 件）`}`}
-          description="今日、台帳に反映したものを見ます。まちがえたものは、ここから取り消せます"
+          icon={ClipboardDocumentCheckIcon}
+          title="今日の更新"
+          description="確認と取り消し"
+          badge={todayCount === null ? null : `${todayCount} 件`}
           onClick={() => setView('logs')}
         />
       </MenuGroup>

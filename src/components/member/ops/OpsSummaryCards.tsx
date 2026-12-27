@@ -12,7 +12,7 @@ const TONE_CLASS: Record<Card['tone'], string> = {
   danger: 'bg-red-50 border-red-200 text-red-800',
   warning: 'bg-yellow-50 border-yellow-200 text-yellow-800',
   success: 'bg-green-50 border-green-200 text-green-800',
-  neutral: 'bg-white border-gray-200 text-gray-900',
+  neutral: 'bg-white border-slate-300 text-gray-900',
 };
 
 function tasksCard(overview: OpsOverview): Card {
@@ -114,13 +114,13 @@ export default function OpsSummaryCards({
     chatCard(chat),
   ];
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+    <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3">
       {cards.map((card) => (
         <div
           key={card.label}
-          className={`rounded-lg border px-4 py-3 ${TONE_CLASS[card.tone]}`}
+          className={`rounded-2xl border px-4 py-3 ${TONE_CLASS[card.tone]}`}
         >
-          <p className="text-xs opacity-80">{card.label}</p>
+          <p className="text-sm opacity-80">{card.label}</p>
           <p className="text-xl font-semibold mt-1">{card.value}</p>
         </div>
       ))}

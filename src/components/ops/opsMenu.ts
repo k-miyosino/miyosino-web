@@ -1,3 +1,10 @@
+import type { ComponentType } from 'react';
+import {
+  BookOpenIcon,
+  Cog6ToothIcon,
+  MegaphoneIcon,
+  PencilSquareIcon,
+} from '@heroicons/react/24/outline';
 import {
   OperationId,
   OpsRoleFlags,
@@ -10,21 +17,31 @@ import { isKohoMember, isOfficeClerk, isOpsAdmin } from '@/shared/utils/auth';
  * どれか 1 つでも使える操作があるメニューだけを出す。だれが何を使えるかは shared/permissions/opsOperations.ts。
  * 画面の出し分けだけに使う。データを返すかどうかは、各 Worker が JWT の署名と役割を確かめて決める
  */
+/** アイコンの部品（heroicons と、同じ形の自作のもの） */
+export type OpsIcon = ComponentType<{
+  className?: string;
+  'aria-hidden'?: 'true';
+}>;
+
 export interface OpsMenuItem {
   label: string;
+  /** スマホの下のメニューに出す短い名前 */
+  shortLabel: string;
   /** ページのパス（basePath なし、末尾の「/」なし） */
   href: string;
   /** このメニューから開く、別のパスのページ */
   subPaths?: readonly string[];
   /** このページで使う操作 */
   operations: readonly OperationId[];
-  /** メニューの印の色（Tailwind のクラス） */
-  accent: string;
+  icon: OpsIcon;
+  /** 仕事の色（globals.css の data-ops-theme） */
+  theme: 'publish' | 'ledger' | 'site' | 'system';
 }
 
 export const OPS_MENU: readonly OpsMenuItem[] = [
   {
     label: '組合員への発信',
+    shortLabel: '発信',
     href: '/ops/publish',
     subPaths: ['/ops/notice'],
     operations: [
@@ -35,25 +52,32 @@ export const OPS_MENU: readonly OpsMenuItem[] = [
       'greenwellness',
       'applications',
     ],
-    accent: 'bg-emerald-700',
+    icon: MegaphoneIcon,
+    theme: 'publish',
   },
   {
     label: '台帳の管理',
+    shortLabel: '台帳',
     href: '/ops/office',
     operations: ['ledger'],
-    accent: 'bg-blue-700',
+    icon: BookOpenIcon,
+    theme: 'ledger',
   },
   {
     label: 'ホームページの編集',
+    shortLabel: '編集',
     href: '/ops/koho',
     operations: ['siteContent', 'siteRequests'],
-    accent: 'bg-purple-700',
+    icon: PencilSquareIcon,
+    theme: 'site',
   },
   {
     label: 'システム管理',
+    shortLabel: '管理',
     href: '/ops/it',
     operations: ['system'],
-    accent: 'bg-slate-700',
+    icon: Cog6ToothIcon,
+    theme: 'system',
   },
 ];
 

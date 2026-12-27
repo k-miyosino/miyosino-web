@@ -56,7 +56,7 @@ function CopyEvalLine({ question }: Readonly<{ question: string }>) {
           window.prompt('この行をコピーしてください', line);
         }
       }}
-      className="text-xs text-blue-700 hover:text-blue-900 underline"
+      className="text-sm text-blue-700 hover:text-blue-900 underline"
     >
       {copied ? 'コピーしました' : '想定質問の行をコピー'}
     </button>
@@ -86,7 +86,7 @@ function ReviewForm({
   };
 
   const buttonClass =
-    'text-sm px-3 py-1.5 rounded disabled:opacity-60 whitespace-nowrap';
+    'text-base px-3 py-1.5 rounded disabled:opacity-60 whitespace-nowrap';
   return (
     <div className="space-y-2">
       <div className="flex flex-col sm:flex-row gap-2">
@@ -97,7 +97,7 @@ function ReviewForm({
           maxLength={500}
           placeholder="メモ（任意。例: 案内文に集会所の時間を足した）"
           aria-label="メモ（任意）"
-          className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm"
+          className="flex-1 border border-gray-300 rounded px-3 py-1.5 text-base"
         />
         {isOpen(item) ? (
           <div className="flex gap-2">
@@ -129,7 +129,7 @@ function ReviewForm({
           </button>
         )}
       </div>
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <p className="text-base text-red-700">{error}</p>}
     </div>
   );
 }
@@ -152,7 +152,7 @@ export default function OpsChatReviewList({
   if (!review) return null; // 古い ops Worker
   if ('error' in review) {
     return (
-      <p className="text-sm text-red-700">
+      <p className="text-base text-red-700">
         見直しの一覧を読み込めませんでした（{review.error}
         ）。記録の表がまだ無いときは、OPS.md
         の手順でマイグレーションを適用します
@@ -178,17 +178,17 @@ export default function OpsChatReviewList({
           onChange={(id) => setShowDone(id === 'done')}
         />
       </div>
-      <p className="text-sm text-gray-600 mb-2">
+      <p className="text-base text-gray-600 mb-2">
         「わからなかった」「少しわかった」の評価と、答えられなかった・断った答えです。答えが足りなければ案内文やページを直して「直した」、直さなくてよければ「対応不要」を記録します
       </p>
       {!logging && (
-        <p className="text-sm text-gray-600 mb-2">
+        <p className="text-base text-gray-600 mb-2">
           質問ログを保存していないので、評価だけが入り、質問と答えは表示できません
         </p>
       )}
 
       {shown.length === 0 ? (
-        <p className="text-sm text-gray-600 bg-white rounded-lg border border-gray-200 p-4">
+        <p className="text-base text-gray-600 bg-white rounded-2xl border border-slate-300 p-4">
           {showDone ? '対応済みのものはありません' : '未対応のものはありません'}
         </p>
       ) : (
@@ -208,7 +208,7 @@ export default function OpsChatReviewList({
             >
               <div className="border-t border-gray-100 pt-3 space-y-2">
                 {item.review && (
-                  <p className="text-xs text-gray-600">
+                  <p className="text-sm text-gray-600">
                     {STATUS_LABELS[item.review.status]}（{item.review.done_at}{' '}
                     {item.review.done_by}）
                     {item.review.note && `：${item.review.note}`}

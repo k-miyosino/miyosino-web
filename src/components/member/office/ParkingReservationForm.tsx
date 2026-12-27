@@ -169,7 +169,7 @@ export default function ParkingReservationForm({
       aria-label={editing ? '予約を変える' : '予約する'}
       className="flex flex-col gap-5 bg-white border-2 border-blue-700 rounded-2xl p-5 text-gray-900"
     >
-      <h3 className="text-2xl font-bold">
+      <h3 className="text-xl font-bold">
         {editing ? `予約番号 ${target.reservation.id} を変える` : '予約する'}
       </h3>
 

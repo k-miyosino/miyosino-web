@@ -11,7 +11,40 @@
   color-scheme: light;
 }
 
+/*
+ * 組合運用ページ（/ops/）の、仕事ごとの色（OPS-PORTAL.md 3-2）。bg-ops・text-ops・border-ops などで使う。
+ * 外枠（OpsShell）が今のページの仕事を data-ops-theme に付ける。指定がなければ濃い灰色（ダッシュボード・システム管理）
+ */
+:root {
+  --ops-accent: var(--color-slate-700);
+  --ops-accent-strong: var(--color-slate-900);
+  --ops-accent-soft: var(--color-slate-200);
+}
+[data-ops-theme='publish'] {
+  --ops-accent: var(--color-emerald-700);
+  --ops-accent-strong: var(--color-emerald-800);
+  --ops-accent-soft: var(--color-emerald-100);
+}
+[data-ops-theme='ledger'] {
+  --ops-accent: var(--color-blue-700);
+  --ops-accent-strong: var(--color-blue-800);
+  --ops-accent-soft: var(--color-blue-100);
+}
+[data-ops-theme='site'] {
+  --ops-accent: var(--color-purple-700);
+  --ops-accent-strong: var(--color-purple-800);
+  --ops-accent-soft: var(--color-purple-100);
+}
+[data-ops-theme='system'] {
+  --ops-accent: var(--color-slate-700);
+  --ops-accent-strong: var(--color-slate-900);
+  --ops-accent-soft: var(--color-slate-200);
+}
+
 @theme inline {
+  --color-ops: var(--ops-accent);
+  --color-ops-strong: var(--ops-accent-strong);
+  --color-ops-soft: var(--ops-accent-soft);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);

@@ -70,11 +70,11 @@ export default function OpsWorkersSection({
   workers,
 }: Readonly<{ workers: Loadable<OpsWorkersSummary> }>) {
   const { data, error } = workers;
-  if (error) return <p className="text-sm text-red-700">{error}</p>;
-  if (!data) return <p className="text-sm text-gray-500">読み込み中...</p>;
+  if (error) return <p className="text-base text-red-700">{error}</p>;
+  if (!data) return <p className="text-base text-gray-500">読み込み中...</p>;
   if (!data.available) {
     return (
-      <p className="text-sm text-gray-600">
+      <p className="text-base text-gray-600">
         Cloudflare の分析 API のトークンがまだ設定されていません（OPS.md
         の手順で ops Worker に CLOUDFLARE_ANALYTICS_TOKEN を設定します）
       </p>
@@ -83,7 +83,7 @@ export default function OpsWorkersSection({
 
   if (data.error) {
     return (
-      <p className="text-sm text-red-700">
+      <p className="text-base text-red-700">
         Cloudflare の分析 API から読めませんでした（{data.error}
         ）。トークンの権限が Account Analytics: Read
         になっているかを確かめてください
@@ -93,12 +93,12 @@ export default function OpsWorkersSection({
 
   const rows = buildRows(data.day ?? [], data.week ?? []);
   if (rows.length === 0) {
-    return <p className="text-sm text-gray-600">記録がありません</p>;
+    return <p className="text-base text-gray-600">記録がありません</p>;
   }
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200 overflow-x-auto">
-      <table className="w-full text-sm">
+    <div className="bg-white rounded-2xl border border-slate-300 overflow-x-auto">
+      <table className="w-full text-base">
         <thead className="bg-gray-50 text-gray-600">
           <tr>
             <th className="text-left font-medium px-4 py-2">Worker</th>

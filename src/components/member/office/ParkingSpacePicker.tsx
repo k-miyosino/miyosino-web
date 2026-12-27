@@ -94,7 +94,7 @@ export default function ParkingSpacePicker<T extends PickableSpace>({
                   <span>{space.number}</span>
                   {/* 読み上げで番号とことばが続かないよう、間に空白を置く（縦に並べるので見た目は変わらない） */}
                   {note && ' '}
-                  {note && <span className="text-xs font-medium">{note}</span>}
+                  {note && <span className="text-sm font-medium">{note}</span>}
                 </span>
               </ChoiceButton>
             );

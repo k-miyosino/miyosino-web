@@ -81,7 +81,7 @@ export default function KohoHome() {
         <button
           type="button"
           onClick={() => open('site')}
-          className="self-start text-lg font-medium text-blue-700 hover:text-blue-900 min-h-11"
+          className="self-start text-lg font-medium text-ops hover:text-ops-strong min-h-11"
         >
           ← ホームページの編集に戻る
         </button>
