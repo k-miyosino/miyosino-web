@@ -86,6 +86,24 @@ npx wrangler secret put KINTONE_OPS_ADMIN_APP_ID --config wrangler.auth.toml
 3. `wrangler.ops.toml` の `LOOKER_STUDIO_EMBED_URL` に書き、PR でマージする
 4. レポートの共有は「特定のユーザー」にしておく（見る人は、その Google アカウントでログインしているとダッシュボードに表示される）
 
+**公開ページと組合員専用ページを分けて見る**
+
+サイトは、ページの区分を GA4 の「コンテンツ グループ」（`content_group`）として送る（`src/components/analytics/pageGroup.ts`）。区分は「公開ページ」「組合員専用ページ」（ログインの戻り先を含む）「組合運用ページ」の 3 つ。
+
+1. レポートに「公開ページ」「組合員専用ページ」のページを作り、それぞれに「コンテンツ グループ」が一致するフィルタを付ける（組合運用ページは役員・事務員の操作なので、どちらにも入れない）
+2. 区分を送り始める前の記録には、コンテンツ グループがない。前の分も見たいときは、データソースに次の計算フィールドを作って使う（ページ名が記録されていないものは「公開ページ」に入るので、目安にする）
+
+   ```
+   CASE
+     WHEN CONTAINS_TEXT(ページ タイトル, "組合員専用ページ") THEN "組合員専用ページ"
+     WHEN CONTAINS_TEXT(ページ タイトル, "組合運用ページ") THEN "組合運用ページ"
+     ELSE "公開ページ"
+   END
+   ```
+
+3. staging の画面も同じ測定 ID で記録されるので、「ホスト名」が `www.k-miyosino.com` と一致するフィルタも付ける
+4. GA4 の 管理 → データ ストリーム → 拡張計測機能 の「ページビュー数」の詳細設定で、「ブラウザの履歴イベントに基づくページの変更」をオフにする。サイトの中の移動はサイトが自分で送るので、オンのままだと二重に数えることがある
+
 ### 3-4. Worker のエラー（Cloudflare の分析 API）
 
 1. Cloudflare → My Profile → [API Tokens](https://dash.cloudflare.com/profile/api-tokens) → Create Token → Create Custom Token で、名前を「Worker のエラー確認 - miyosino-web」、権限を **Account → Account Analytics → Read** だけにしてトークンを作る（対象のアカウントは三芳野のものだけ）

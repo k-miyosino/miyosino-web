@@ -3,32 +3,35 @@
 import Script from 'next/script';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
+import { pageGroup } from './pageGroup';
 
 const measurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 
+/** ページを移ってから記録するまでの間（ミリ秒）。タイトルが新しいページのものに変わるのを待つ */
+const PAGE_VIEW_DELAY = 300;
+
 /**
- * Sends page_view to GA4 on client-side navigation (pathname change).
- * Initial page load is already tracked by gtag('config') in the script.
+ * サイトの中でページを移ったとき（パスが変わったとき）に、GA4 へ page_view を送る。
+ * 最初に開いたページは、下の gtag('config') が送る
  */
-function PageViewTracker() {
-  const pathname = usePathname();
-  const isInitial = useRef(true);
+function PageViewTracker({ pathname }: Readonly<{ pathname: string }>) {
+  const lastPath = useRef(pathname);
 
   useEffect(() => {
-    if (!measurementId) return;
-    if (isInitial.current) {
-      isInitial.current = false;
-      return;
-    }
-    const gtag = (window as unknown as { gtag?: (...a: unknown[]) => void })
-      .gtag;
-    if (typeof window !== 'undefined' && typeof gtag === 'function') {
-      gtag('event', 'page_view', {
-        page_path: pathname,
-        page_title:
-          typeof document !== 'undefined' ? document.title : undefined,
+    if (lastPath.current === pathname) return;
+    const timer = window.setTimeout(() => {
+      lastPath.current = pathname;
+      const gtag = (window as unknown as { gtag?: (...a: unknown[]) => void })
+        .gtag;
+      gtag?.('event', 'page_view', {
+        // 送らないと、最初に開いたページの URL のまま記録される。
+        // ? より後ろ（認証トークンが入ることがある）は送らない
+        page_location: window.location.origin + window.location.pathname,
+        page_title: document.title,
+        content_group: pageGroup(pathname),
       });
-    }
+    }, PAGE_VIEW_DELAY);
+    return () => window.clearTimeout(timer);
   }, [pathname]);
 
   return null;
@@ -38,6 +41,7 @@ function PageViewTracker() {
  * Loads gtag.js and configures GA4.
  */
 export function GoogleAnalytics() {
+  const pathname = usePathname();
   if (!measurementId) {
     return null;
   }
@@ -58,10 +62,13 @@ export function GoogleAnalytics() {
           pageLocation.searchParams.delete('token');
           pageLocation.searchParams.delete('refresh_token');
           pageLocation.hash = '';
-          gtag('config', '${measurementId}', { page_location: pageLocation.toString() });
+          gtag('config', '${measurementId}', {
+            page_location: pageLocation.toString(),
+            content_group: '${pageGroup(pathname)}',
+          });
         `}
       </Script>
-      <PageViewTracker />
+      <PageViewTracker pathname={pathname} />
     </>
   );
 }
