@@ -8,7 +8,7 @@ IT委員（管理者）向けの「ホームページの運用」（以前の運
 広報委員のページ（以前の広報ページ。`/ops/koho/`・`miyosino-koho`。kintone・microCMS へのリンク集、言葉で頼むと PR ができる）の設計は `KOHO.md` を参照。
 事務員専用ページ・広報ページ・運用ダッシュボードを、ホームページとは別の外枠の「組合運用ページ」（`/ops/`。左のメニューは役割ではなく仕事で分ける: 組合員への発信（お知らせ・会議情報・配布資料など）・台帳の管理・引落の状況・ホームページの編集・システム管理。以前の運用ダッシュボードはシステム管理 `/ops/it/` の「ホームページの運用」）にまとめた（段階 1 を実装済み）。設計は `OPS-PORTAL.md` を参照。
 どの役割がどの操作を使えるかは `src/shared/permissions/opsOperations.ts` の表で決め、画面と Worker（今は koho）の両方が読む（`OPS-PORTAL.md` 2-4）。
-組合員専用ページ（`/member/`）の外枠は `src/components/member/MemberShell.tsx`（上のバー・メニュー・ログインの確認）、メニューは `memberMenu.ts`、ホームは `home/MemberHome.tsx`。文字の大きさ・ボタンは組合運用ページと同じ決まり（`OPS-PORTAL.md` 3-2）で、色は青。
+組合員専用ページ（`/member/`）の外枠は `src/components/member/MemberShell.tsx`（上のバー・メニュー（パソコンは左、スマホ・タブレットは画面の下）・ログインの確認）、メニューは `memberMenu.ts`、ホームは `home/MemberHome.tsx`。文字の大きさ・ボタンは組合運用ページと同じ決まり（`OPS-PORTAL.md` 3-2）で、色は青。
 お知らせを LINE公式アカウントでも配信するしくみ（広報ページの「お知らせを出す」。段階 1・2 を実装済み。正式に使うと決まるまで、画面では `LINE_NOTICE_ENABLED` で隠している。LINE には本文を出さず、タイトルとリンクと、チェックした画像だけ送る）の設計は `LINE.md` を参照。
 
 ## 確認のコマンド

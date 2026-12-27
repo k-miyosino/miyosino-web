@@ -244,8 +244,8 @@ export default function AnnouncementsContent({
         <div className="flex flex-col lg:flex-row gap-6">
           {/* フィルタ（左側） */}
           {!loading && !error && years.length > 0 && (
-            <div className="lg:w-64 flex-shrink-0">
-              <div className="bg-gray-50 rounded-lg p-4 sticky top-34">
+            <div className="lg:w-52 xl:w-64 flex-shrink-0">
+              <div className="bg-gray-50 rounded-lg p-4 sticky top-20">
                 <h3 className="text-sm font-semibold text-gray-700 mb-3">
                   年月で絞り込み
                 </h3>
