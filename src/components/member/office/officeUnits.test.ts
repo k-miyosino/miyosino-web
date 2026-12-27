@@ -13,7 +13,7 @@ import {
   memberName,
   personName,
   ownerName,
-  parkingBuildings,
+  parkingQueryLabel,
   parkingStateLabel,
   searchParkings,
   splitPropertyName,
@@ -159,9 +159,9 @@ describe('searchParkings', () => {
   it('号棟で絞る（1 号棟に 11 号棟は入らない）', () => {
     expect(ids({ building: '1' })).toEqual(['a', 'b']);
   });
-  it('部屋の番号は前から合わせ、全角の数字も使える', () => {
+  it('部屋の番号はちょうど合うものだけ', () => {
     expect(ids({ room: '101' })).toEqual(['a', 'c']);
-    expect(ids({ room: '２' })).toEqual(['b']);
+    expect(ids({ room: '10' })).toEqual([]);
   });
   it('氏名は一部が合えばよく、空白は無視し、物件名には合わせない', () => {
     expect(ids({ name: '田中' })).toEqual(['a', 'c']);
@@ -173,16 +173,15 @@ describe('searchParkings', () => {
   });
 });
 
-describe('parkingBuildings', () => {
-  it('契約のある号棟を重ねずに数字の順で返す', () => {
-    expect(
-      parkingBuildings([
-        { propertyName: '11-101' },
-        { propertyName: '02-101' },
-        { propertyName: '02-102' },
-        { propertyName: '' },
-      ])
-    ).toEqual(['2', '11']);
+describe('parkingQueryLabel', () => {
+  it('入っている条件だけをことばにする', () => {
+    expect(parkingQueryLabel({ building: '', room: '', name: ' ' })).toBe('');
+    expect(parkingQueryLabel({ building: '3', room: '101', name: '' })).toBe(
+      '3号棟 101号室'
+    );
+    expect(parkingQueryLabel({ building: '3', room: '', name: '田中' })).toBe(
+      '3号棟・氏名に「田中」'
+    );
   });
 });
 

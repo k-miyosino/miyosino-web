@@ -16,6 +16,8 @@ interface Props {
   onSelect: (building: string) => void;
   /** 印を付ける号棟（所有の記録が重なっているなど。赤い枠にする） */
   flagged?: string[];
+  /** 押せない棟の読み上げに添えることば */
+  unavailableNote?: string;
 }
 
 /**
@@ -28,6 +30,7 @@ export default function BuildingMap({
   selected,
   onSelect,
   flagged = [],
+  unavailableNote = '台帳にない',
 }: Readonly<Props>) {
   // 配置図の号棟（'1'）から、台帳の号棟の書き方（'01' など）を引けるようにする。選んだときは台帳の書き方で返す
   const availableByKey = new Map(available.map((b) => [buildingKey(b), b]));
@@ -67,7 +70,7 @@ export default function BuildingMap({
             key={shape.building}
             role="button"
             tabIndex={enabled ? 0 : -1}
-            aria-label={`${shape.building}号棟${enabled ? '' : '（台帳にない）'}`}
+            aria-label={`${shape.building}号棟${enabled ? '' : `（${unavailableNote}）`}`}
             aria-pressed={active}
             aria-disabled={!enabled}
             onClick={select}
