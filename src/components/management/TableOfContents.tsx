@@ -15,7 +15,7 @@ export function TableOfContents() {
     const element = document.getElementById(id);
     const nav = navRef.current;
     if (element && nav) {
-      // 上に固定している分（外枠のメニューとこの目次）だけ、見出しを下げる
+      // 上に固定している分（外枠のバー・メニューとこの目次）だけ、見出しを下げる
       const headerOffset =
         Number.parseFloat(getComputedStyle(nav).top) + nav.offsetHeight + 8;
       const elementPosition = element.getBoundingClientRect().top;
@@ -33,7 +33,7 @@ export function TableOfContents() {
     <nav
       ref={navRef}
       aria-label="団地運営の目次"
-      className="bg-white border-y border-gray-200 sticky top-0 lg:top-12 z-30 shadow-sm"
+      className="bg-white border-y border-gray-200 sticky top-16 lg:top-30 z-30 shadow-sm"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-start sm:justify-center gap-4 sm:gap-8 py-2 overflow-x-auto">
