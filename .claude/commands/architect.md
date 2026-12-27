@@ -85,7 +85,7 @@ Follow `/app/ADD_NEW_KINTONE_API.md` as the authoritative guide. Key steps:
 ### 6. UI component (`src/components/member/<Name>Content.tsx`)
 - `'use client'` directive required — all auth logic is client-side
 - Pattern: `useEffect` loads data, handles auth redirect on 401, sets error state otherwise
-- Wrap page in `MemberAuthWrapper` in `src/app/(site)/member/<name>/page.tsx`
+- Put the page in `src/app/(member)/member/<name>/page.tsx` with `MemberPageTitle`, and add it to `src/components/member/memberMenu.ts`. Login check, header and menu come from `MemberShell` (`src/app/(member)/member/layout.tsx`)
 - Export from `src/components/member/index.ts`
 
 ### 7. Workers scripts
@@ -111,7 +111,7 @@ Public content does NOT use Kintone or JWT:
 
 **Member (auth-gated) page structure:**
 ```
-src/app/(site)/member/<name>/page.tsx       ← 'use client', wraps with MemberAuthWrapper
+src/app/(member)/member/<name>/page.tsx     ← 'use client', MemberPageTitle + Content (login check is in MemberShell)
 src/components/member/<Name>Content.tsx     ← 'use client', fetches data, handles errors
 src/repositories/kintone/<name>Repository.ts
 src/types/<name>.ts

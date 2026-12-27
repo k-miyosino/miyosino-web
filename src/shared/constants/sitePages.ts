@@ -108,7 +108,8 @@ export const SITE_PAGES: readonly SitePage[] = [
   {
     path: '/member',
     names: ['組合員専用ページのトップ', '組合員専用ページ'],
-    description: '最新のお知らせが表示される',
+    description:
+      '重要なお知らせと、最近のお知らせ・回覧板・配布資料・会議情報、これからのイベントがまとめて表示される',
     visibility: 'member',
   },
   {

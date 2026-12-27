@@ -6,7 +6,7 @@
 **作り変えた形（0 章）を作りました**（事務員の判定、事務員専用ページ、office Worker の台帳の更新・取り消し）。台帳の更新記録アプリと API トークン・secrets（0-6）を用意すれば使える。本番で使い始める前に、本番の M_物件（133）の設定の変更（0-4）と、個人情報の扱いの確認（管理規約・細則）が要る。
 
 - 組合員の申請画面: `/member/applications`（今の「届出・申請書」のページ。「届出・申請書提出（準備中）」の欄をここに置き換える）
-- 事務員専用ページ: `/ops/office/`（組合運用ページの「台帳の管理」。以前は `/member/office`。組合員専用ページのトップの「組合運用ページを開く」から入る。`OPS-PORTAL.md`）
+- 事務員専用ページ: `/ops/office/`（組合運用ページの「台帳の管理」。以前は `/member/office`。組合員専用ページの上のバーの「組合運用ページ」から入る。`OPS-PORTAL.md`）
 - API: Cloudflare Worker `miyosino-office`（`workers/api/office.ts`）
 - 台帳: kintone のアプリ（4 章）。組合費の請求アプリ（`union-dues-manager`）と同じアプリを使う
 
