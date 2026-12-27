@@ -9,7 +9,7 @@
  *   npm run check:type physiotherapist 2000
  */
 
-import { loadEnvLocal, requireEnv } from './script-utils';
+import { loadEnvLocal, requireEnv, toLogLine } from './script-utils';
 
 loadEnvLocal();
 
@@ -50,7 +50,7 @@ async function main() {
 
   if (!response.ok) {
     const err = await response.text().catch(() => '');
-    console.error(`API エラー [${response.status}]: ${err}`);
+    console.error(`API エラー [${response.status}]: ${toLogLine(err)}`);
     process.exit(1);
   }
 
@@ -69,7 +69,7 @@ async function main() {
     return;
   }
 
-  console.log(`${data.places.length} 件見つかりました:`);
+  console.log(`${toLogLine(data.places.length)} 件見つかりました:`);
   for (const place of data.places) {
     console.log(`\n名前        : ${place.displayName?.text ?? '(不明)'}`);
     console.log(`primaryType : ${place.primaryType ?? '(なし)'}`);

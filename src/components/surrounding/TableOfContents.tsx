@@ -52,7 +52,7 @@ export function TableOfContents() {
       }
     };
 
-    loadFacilities();
+    void loadFacilities();
   }, []);
 
   // データがあるカテゴリのみをフィルタリング

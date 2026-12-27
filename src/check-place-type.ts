@@ -8,7 +8,7 @@
  *   npm run check:place "ウェルパーク川越かわつる店"
  */
 
-import { loadEnvLocal, requireEnv } from './script-utils';
+import { loadEnvLocal, requireEnv, toLogLine } from './script-utils';
 
 loadEnvLocal();
 
@@ -37,7 +37,7 @@ async function main() {
 
   if (!response.ok) {
     const err = await response.text().catch(() => '');
-    console.error(`API エラー [${response.status}]: ${err}`);
+    console.error(`API エラー [${response.status}]: ${toLogLine(err)}`);
     process.exit(1);
   }
 

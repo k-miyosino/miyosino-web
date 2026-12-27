@@ -23,3 +23,8 @@ export function requireEnv(key: string): string {
   }
   return val;
 }
+
+/** 外から受け取った値をログに出すとき、改行で別の行に見せかけられないように 1 行にする */
+export function toLogLine(value: unknown): string {
+  return String(value).replace(/[\r\n]+/g, ' ');
+}
