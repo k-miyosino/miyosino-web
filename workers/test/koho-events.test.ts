@@ -4,7 +4,8 @@
 
 import { describe, expect, it } from 'vitest';
 import koho from '../api/koho';
-import { parseEvent, textToHtml, toJstLocal, usedOwners, toEventView } from '../api/_koho-events';
+import { parseEvent, textToHtml, usedOwners, toEventView } from '../api/_koho-events';
+import { toJstLocal } from '../api/_koho-kintone';
 import { TEST_SECRET, json, makeToken, silenceConsole, stubFetch } from './helpers';
 
 silenceConsole();

@@ -44,7 +44,7 @@ export const OPS_MENU: readonly OpsMenuItem[] = [
     label: '組合員への発信',
     shortLabel: '発信',
     href: '/ops/publish',
-    subPaths: ['/ops/notice', '/ops/events'],
+    subPaths: ['/ops/notice', '/ops/events', '/ops/circulars', '/ops/minutes'],
     operations: [
       'announcements',
       'events',

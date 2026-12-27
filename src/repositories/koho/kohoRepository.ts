@@ -1,11 +1,16 @@
 import {
   KohoAnnouncementInput,
   KohoAnnouncementPreview,
+  KohoCircularInput,
+  KohoCirculars,
   KohoEvent,
   KohoEventInput,
   KohoEvents,
   KohoImportLog,
   KohoLinks,
+  KohoMeetingFileKind,
+  KohoMeetingInput,
+  KohoMinutes,
   KohoNotice,
   KohoRequests,
 } from '@/types/koho';
@@ -278,4 +283,80 @@ export async function deleteKohoEvent(event: KohoEvent): Promise<void> {
     { method: 'DELETE' }
   );
   if (!response.ok) await throwWithMessages(response, '消せませんでした');
+}
+
+// ---- 回覧板・配布資料と会議情報の登録（OPS-PORTAL.md 2-6） ----
+
+/** トークンがまだない・Worker がまだ新しくなっていなければ KohoNotConfiguredError */
+async function fetchRegisterData<T>(path: string): Promise<T> {
+  const response = await requestKoho(path);
+  if (response.status === 404) throw new KohoNotConfiguredError();
+  if (!response.ok) await throwWithMessages(response, '読み込めませんでした');
+  return (await response.json()) as T;
+}
+
+export const fetchKohoCirculars = () =>
+  fetchRegisterData<KohoCirculars>('/koho/circulars');
+export const fetchKohoMinutes = () =>
+  fetchRegisterData<KohoMinutes>('/koho/minutes');
+
+async function postRegister(path: string, body: unknown): Promise<void> {
+  const response = await requestKoho(path, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) await throwWithMessages(response, '登録できませんでした');
+}
+
+export const addKohoCircular = (input: KohoCircularInput) =>
+  postRegister('/koho/circulars', input);
+export const addKohoMeeting = (input: KohoMeetingInput) =>
+  postRegister('/koho/minutes', input);
+/** 登録してある会議に、音声か議事録を足す */
+export const attachKohoMeetingFile = (
+  id: string,
+  kind: KohoMeetingFileKind,
+  fileKey: string
+) => postRegister(`/koho/minutes/${id}/files`, { kind, fileKey });
+
+/**
+ * ファイルを 1 つ送り、レコードに付けるための fileKey を受け取る。
+ * 会議の音声は大きく、送るのに時間がかかるので、進みぐあい（0〜1）を知らせる（fetch では分からないため XMLHttpRequest を使う）
+ */
+export function uploadKohoFile(
+  app: 'circulars' | 'minutes',
+  file: File,
+  onProgress: (ratio: number) => void
+): Promise<string> {
+  const token = getToken();
+  if (!token) return Promise.reject(new Error('認証トークンがありません'));
+  const form = new FormData();
+  form.append('file', file, file.name);
+  return new Promise((resolve, reject) => {
+    const failed = (messages?: string[]) =>
+      reject(
+        new KohoRequestError(
+          messages ?? [
+            `「${file.name}」を送れませんでした。通信を確かめて、もう一度押してください`,
+          ]
+        )
+      );
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${KOHO_API_ENDPOINT}/koho/${app}/files`);
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.responseType = 'json';
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(e.loaded / e.total);
+    };
+    xhr.onerror = () => failed();
+    xhr.onload = () => {
+      const data = xhr.response as {
+        fileKey?: string;
+        messages?: string[];
+      } | null;
+      if (xhr.status === 201 && data?.fileKey) resolve(data.fileKey);
+      else failed(data?.messages);
+    };
+    xhr.send(form);
+  });
 }

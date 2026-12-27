@@ -19,10 +19,12 @@ export type OpsRoleFlags = Partial<Record<OpsRoleFlag, boolean>>;
 export const OPERATION_ROLES = {
   /** お知らせを出す（kintone への登録、LINE での発信・送り直し・テスト送信、出したものの一覧） */
   announcements: ['clerk', 'koho'],
-  /** kintone を開いて登録・編集する（kintone のアプリのアクセス権も要る） */
+  /** 予定のカレンダー（登録・直す・消す） */
   events: ['clerk', 'koho'],
+  /** 専用の画面で登録し、直す・消すのは kintone を開いてする（kintone のアプリのアクセス権も要る） */
   circulars: ['clerk', 'koho'],
   minutes: ['clerk', 'koho'],
+  /** kintone を開いて登録・編集する（kintone のアプリのアクセス権も要る） */
   greenwellness: ['clerk', 'koho'],
   applications: ['clerk', 'koho'],
   /** 公開ページの中身（microCMS・団地の歴史・周辺施設）を直す */

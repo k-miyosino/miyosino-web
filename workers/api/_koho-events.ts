@@ -12,22 +12,28 @@
 
 import { jsonResponse } from './_cors';
 import { JWTPayload } from './_jwt';
+import {
+  KintoneAccess,
+  KintoneRecord,
+  choices,
+  isLocalDateTime,
+  kintone,
+  kintoneErrorResponse,
+  readAll,
+  readFields,
+  text,
+  toJstLocal,
+  toKintoneTime,
+} from './_koho-kintone';
 
 /** kintone のイベント */
 export const EVENTS_APP_ID = '49';
-const PAGE_SIZE = 500;
-/** kintone の offset の上限（10,000）まで */
-const MAX_PAGES = 20;
-const JST_MS = 9 * 60 * 60 * 1000;
 
 export const MAX_EVENT_TITLE = 100;
 export const MAX_EVENT_DESCRIPTION = 5000;
 
-export interface EventsConfig {
-  kintoneDomain: string;
-  /** イベントアプリ（49）の API トークン（閲覧・追加・編集・削除） */
-  kintoneToken: string;
-}
+/** イベントアプリ（49）の API トークン（閲覧・追加・編集・削除） */
+export type EventsConfig = KintoneAccess;
 
 export interface EventOwner {
   code: string;
@@ -58,23 +64,6 @@ export interface EventInput {
   owners: string[];
   /** ふつうの文章。直すときに undefined なら、今の説明（書式つき）をそのまま残す */
   description?: string;
-}
-
-type Field = { value?: unknown } | undefined;
-type KintoneRecord = Record<string, Field>;
-
-const text = (field: Field) => (typeof field?.value === 'string' ? field.value : '');
-
-/** kintone の日時（UTC）を、日本時間の「YYYY-MM-DDTHH:mm」にする */
-export function toJstLocal(value: string): string {
-  const ms = Date.parse(value);
-  return Number.isNaN(ms) ? '' : new Date(ms + JST_MS).toISOString().slice(0, 16);
-}
-
-/** 「YYYY-MM-DDTHH:mm」が、ある日時か（2 月 30 日などを通さない） */
-function isLocalDateTime(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return false;
-  return toJstLocal(`${value}:00+09:00`) === value;
 }
 
 export function toEventView(record: KintoneRecord): EventView {
@@ -151,27 +140,15 @@ export function textToHtml(value: string): string {
 }
 
 export function eventRecord(input: EventInput): KintoneRecord {
-  const at = (local: string) => `${local}:00+09:00`;
   return {
     title: { value: input.title },
-    startDateTime: { value: at(input.start) },
-    endDateTime: { value: input.end ? at(input.end) : '' },
+    startDateTime: { value: toKintoneTime(input.start) },
+    endDateTime: { value: input.end ? toKintoneTime(input.end) : '' },
     venue: { value: input.venue },
     category: { value: input.category },
     owner: { value: input.owners.map((code) => ({ code })) },
     ...(input.description === undefined ? {} : { description: { value: textToHtml(input.description) } }),
   };
-}
-
-/** kintone に断られた。messages は画面にそのまま出せる */
-class KintoneError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    readonly messages: string[]
-  ) {
-    super(`kintone ${status} ${code}`);
-  }
 }
 
 const FIELD_NAMES: Record<string, string> = {
@@ -183,54 +160,6 @@ const FIELD_NAMES: Record<string, string> = {
   owner: '主催',
   description: '説明',
 };
-
-/** kintone の項目ごとの断り（CB_VA01 の errors）を、画面の項目の名前にして並べる */
-function fieldMessages(errors: unknown): string[] {
-  if (typeof errors !== 'object' || errors === null) return [];
-  return Object.entries(errors as Record<string, { messages?: string[] }>).map(([key, { messages }]) => {
-    const code = /^record[.[]([^.\]]+)/.exec(key)?.[1] ?? '';
-    return `${FIELD_NAMES[code] ?? code}: ${(messages ?? []).join(' ')}`;
-  });
-}
-
-async function kintone<T>(config: EventsConfig, path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`https://${config.kintoneDomain}/k/v1/${path}`, {
-    ...init,
-    headers: {
-      'X-Cybozu-API-Token': config.kintoneToken,
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-    },
-  });
-  if (response.ok) return (await response.json()) as T;
-  const error = (await response.json().catch(() => ({}))) as { code?: string; errors?: unknown };
-  throw new KintoneError(response.status, error.code ?? '', fieldMessages(error.errors));
-}
-
-async function readAll(config: EventsConfig): Promise<KintoneRecord[]> {
-  const all: KintoneRecord[] = [];
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const params = new URLSearchParams({
-      app: EVENTS_APP_ID,
-      query: `order by startDateTime desc, $id desc limit ${PAGE_SIZE} offset ${page * PAGE_SIZE}`,
-    });
-    const { records } = await kintone<{ records: KintoneRecord[] }>(config, `records.json?${params}`);
-    all.push(...records);
-    if (records.length < PAGE_SIZE) break;
-  }
-  return all;
-}
-
-interface FormField {
-  required?: boolean;
-  options?: Record<string, { label: string; index: string }>;
-}
-
-/** ドロップダウンの選択肢（kintone で並べた順） */
-function choices(field: FormField | undefined): string[] {
-  return Object.values(field?.options ?? {})
-    .sort((a, b) => Number(a.index) - Number(b.index))
-    .map((option) => option.label);
-}
 
 /** 主催の選択肢。組織の一覧は API トークンでは読めないので、これまでの予定で使った組織を、よく使う順に出す */
 export function usedOwners(events: EventView[]): EventOwner[] {
@@ -244,12 +173,12 @@ export function usedOwners(events: EventView[]): EventOwner[] {
 }
 
 async function handleList(config: EventsConfig, origin?: string): Promise<Response> {
-  const [records, form] = await Promise.all([
-    readAll(config),
-    kintone<{ properties: Record<string, FormField> }>(config, `app/form/fields.json?app=${EVENTS_APP_ID}`),
+  const [records, fields] = await Promise.all([
+    readAll(config, EVENTS_APP_ID, 'order by startDateTime desc, $id desc'),
+    readFields(config, EVENTS_APP_ID),
   ]);
   const events = records.map(toEventView);
-  const { venue, category, owner, description } = form.properties;
+  const { venue, category, owner, description } = fields;
   return jsonResponse(
     {
       listUrl: `https://${config.kintoneDomain}/k/${EVENTS_APP_ID}/`,
@@ -308,28 +237,6 @@ async function handleDelete(request: Request, config: EventsConfig, id: string, 
   return jsonResponse({ ok: true }, 200, origin);
 }
 
-/** kintone の断りを、画面に出す文にする */
-function errorResponse(error: unknown, origin?: string): Response {
-  if (!(error instanceof KintoneError)) {
-    console.error('[Koho] events:', error);
-    return jsonResponse({ error: 'kintone_failed', messages: ['kintone とつながりませんでした'] }, 502, origin);
-  }
-  console.error('[Koho] events: kintone', error.status, error.code);
-  if (error.code === 'GAIA_CO02') {
-    const messages = ['ほかの人が先にこの予定を直しました。画面を読み込み直してから、もう一度直してください'];
-    return jsonResponse({ error: 'conflict', messages }, 409, origin);
-  }
-  if (error.code === 'GAIA_RE01') {
-    const messages = ['この予定は、もう消されています。画面を読み込み直してください'];
-    return jsonResponse({ error: 'gone', messages }, 409, origin);
-  }
-  if (error.messages.length > 0) {
-    return jsonResponse({ error: 'invalid', messages: error.messages }, 400, origin);
-  }
-  const messages = ['kintone に断られました。時間をおいても直らなければ、システム管理者に知らせてください'];
-  return jsonResponse({ error: 'kintone_failed', messages }, 502, origin);
-}
-
 const ONE = /^\/koho\/events\/(\d+)$/;
 
 /** /koho/events… に答える。権限（events 操作）は koho.ts で確かめてある */
@@ -357,6 +264,6 @@ export async function handleEvents(
     if (response.ok) console.log('[Koho] events:', method, id ?? 'new', 'by', auth.sub);
     return response;
   } catch (error) {
-    return errorResponse(error, origin);
+    return kintoneErrorResponse(error, { kind: 'events', what: '予定', fieldNames: FIELD_NAMES }, origin);
   }
 }
