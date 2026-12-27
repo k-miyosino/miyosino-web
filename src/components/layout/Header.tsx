@@ -3,12 +3,14 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { useState } from 'react';
+import AccountMenu from './AccountMenu';
 import { SITE_MENU } from './siteMenu';
 
 // 幅ごとの出し方（ロゴ「かわつる三芳野団地」は折り返さない）
 // - 1280px 以上（xl）: ロゴ・メニュー6つ・ボタン2つを1行に並べる
 // - 1024〜1279px（lg）: ロゴ・ボタン2つ・メニューボタン。メニュー6つはメニューボタンの中
 // - 1023px 以下: ロゴだけ。メニューとボタンは、画面の下のメニュー（BottomMenu）に出す
+// どの幅でも、ログインしているときは右上に人の印（AccountMenu）が付く
 // メニュー6つとボタン2つを1行に並べると約1,100px 要るので、ノートPCの幅（1024px 前後）では入りきらない
 
 // 青は「組合員向け」の目印（組合員専用ボタン・チャットボット）。公開ページのほかの所には使わない
@@ -95,6 +97,9 @@ export default function Header() {
                 お問い合わせ
               </Link>
             </div>
+
+            {/* 人の印（ログインしているときだけ） */}
+            <AccountMenu />
 
             {/* メニューボタン（ノートPCの幅だけ） */}
             <button
