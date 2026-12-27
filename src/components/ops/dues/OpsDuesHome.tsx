@@ -57,10 +57,9 @@ export default function OpsDuesHome() {
   ];
   return (
     <div className="flex flex-col gap-6 text-gray-900">
-      <div
-        role="group"
+      <fieldset
         aria-label="見るもの"
-        className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200 p-1 md:max-w-xl"
+        className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200 min-w-0 p-1 md:max-w-xl"
       >
         {tabs.map(([id, label]) => (
           <button
@@ -77,7 +76,7 @@ export default function OpsDuesHome() {
             {label}
           </button>
         ))}
-      </div>
+      </fieldset>
       {tab === 'billing' ? (
         <DuesBillingTab dues={data} onOpenUnpaid={() => setTab('unpaid')} />
       ) : (

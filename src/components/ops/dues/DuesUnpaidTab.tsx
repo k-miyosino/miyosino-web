@@ -11,6 +11,7 @@ import {
   splitPropertyName,
 } from '@/components/member/office/officeUnits';
 import { DuesStatus, UnpaidTrend, UnpaidUnit } from '@/types/office';
+import MonthColumns from './MonthColumns';
 import {
   LEVELS,
   UnpaidLevel,
@@ -51,7 +52,7 @@ export default function DuesUnpaidTab({
             />
             <UnpaidList units={shown} currentMonth={dues.currentMonth} />
             <p className="text-base text-gray-600">
-              「国の目安」は、
+              {'「国の目安」は、'}
               <a
                 href="https://www.mlit.go.jp/jutakukentiku/house/content/002048165.pdf"
                 target="_blank"
@@ -60,7 +61,9 @@ export default function DuesUnpaidTab({
               >
                 マンション標準管理規約
               </a>
-              の督促の順番です。実際の対応は、組合の決まりに合わせてください。
+              {
+                'の督促の順番です。実際の対応は、組合の決まりに合わせてください。'
+              }
             </p>
           </>
         )}
@@ -108,10 +111,9 @@ function LevelFilter({
 }>) {
   const options = [{ level: null, label: 'すべて', color: null }, ...LEVELS];
   return (
-    <div
-      role="group"
+    <fieldset
       aria-label="未入金の月数で絞り込む"
-      className="grid grid-cols-2 lg:grid-cols-4 gap-3"
+      className="min-w-0 grid grid-cols-2 lg:grid-cols-4 gap-3"
     >
       {options.map((option) => {
         const list = units.filter(
@@ -140,7 +142,7 @@ function LevelFilter({
           </button>
         );
       })}
-    </div>
+    </fieldset>
   );
 }
 
@@ -247,49 +249,39 @@ function TrendChart({ trend }: Readonly<{ trend: readonly UnpaidTrend[] }>) {
           </li>
         ))}
       </ul>
-      <div className="overflow-x-auto [direction:rtl]">
-        <ol
-          className="flex [direction:ltr]"
-          style={{ minWidth: `${trend.length * 2.75}rem` }}
-        >
-          {trend.map((t) => {
-            const detail = LEVELS.map(
-              ({ label }, i) => `${label} ${counts(t)[i]}戸`
-            ).join('・');
-            return (
-              <li
-                key={t.month}
-                title={`${longMonth(t.month)}: ${detail}`}
-                className="flex-1 min-w-0 flex flex-col items-center"
-              >
-                <span className="w-full h-52 flex flex-col items-center justify-end border-b border-slate-300">
-                  <span className="text-base font-bold mb-1">{total(t)}戸</span>
-                  <span className="sr-only">（{detail}）</span>
-                  <span
-                    aria-hidden="true"
-                    className="w-7 flex flex-col gap-0.5 rounded-t overflow-hidden"
-                  >
-                    {LEVELS.map(({ level, color }, i) =>
-                      counts(t)[i] > 0 ? (
-                        <span
-                          key={level}
-                          style={{
-                            height: (counts(t)[i] / max) * BAR_AREA,
-                            background: color,
-                          }}
-                        />
-                      ) : null
-                    )}
-                  </span>
+      <MonthColumns
+        items={trend.map((t) => {
+          const detail = LEVELS.map(
+            ({ label }, i) => `${label} ${counts(t)[i]}戸`
+          ).join('・');
+          return {
+            month: t.month,
+            title: `${longMonth(t.month)}: ${detail}`,
+            content: (
+              <>
+                <span className="text-base font-bold mb-1">{total(t)}戸</span>
+                <span className="sr-only">（{detail}）</span>
+                <span
+                  aria-hidden="true"
+                  className="w-7 flex flex-col gap-0.5 rounded-t overflow-hidden"
+                >
+                  {LEVELS.map(({ level, color }, i) =>
+                    counts(t)[i] > 0 ? (
+                      <span
+                        key={level}
+                        style={{
+                          height: (counts(t)[i] / max) * BAR_AREA,
+                          background: color,
+                        }}
+                      />
+                    ) : null
+                  )}
                 </span>
-                <span className="pt-1 text-sm text-gray-600">
-                  {shortMonth(t.month)}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      </div>
+              </>
+            ),
+          };
+        })}
+      />
     </div>
   );
 }

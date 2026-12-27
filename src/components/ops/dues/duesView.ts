@@ -72,7 +72,7 @@ export function unpaidMonthsLabel(
       ? shortMonth(month)
       : `${month.slice(0, 4)}年${shortMonth(month)}`;
   const first = months[0];
-  const last = months[months.length - 1];
+  const last = months.at(-1);
   if (!first || !last) return '';
   const continuous =
     monthNumber(last) - monthNumber(first) === months.length - 1;
@@ -105,7 +105,7 @@ export function monthsInProgress(
 export function latestResultMonth(
   months: readonly DuesMonth[]
 ): DuesMonth | undefined {
-  return months.filter((m) => m.hasResult).at(-1);
+  return months.findLast((m) => m.hasResult);
 }
 
 /** グラフの棒の上の数（万円）。大きい額は 1 万円単位、小さい額は 1,000 円単位 */

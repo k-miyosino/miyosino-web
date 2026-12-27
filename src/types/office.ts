@@ -349,7 +349,7 @@ export interface MemberParkingReservation {
   status: string;
 }
 
-// ---- 引落の状況（/ops/dues/。workers/api/_office-dues.ts と同じ形。OPS-PORTAL.md 2-2） ----
+// ---- 引落の状況（/ops/dues/。workers/api/_office-dues.ts もこの型を使う。OPS-PORTAL.md 2-2） ----
 
 /** 月ごとの請求と入金 */
 export interface DuesMonth {

@@ -9,6 +9,7 @@
  * - 「振替エラー」のレコードにも入金金額（引き落とせなかった額）が入る。入金額は「入金済み」だけを足す
  */
 
+import type { DuesMonth, DuesStatus, UnpaidTrend, UnpaidUnit } from '../../src/types/office';
 import { MemberIndex, emptyMemberIndex, propertyOfDisplay } from './_office';
 
 interface KintoneField<T> {
@@ -56,55 +57,8 @@ export const DUES_MONTHS = 13;
 /** 1 回の問い合わせでまとめて読む月の数 */
 const MONTHS_PER_QUERY = 3;
 
-export interface DuesMonth {
-  /** 請求の月（'2027-06'） */
-  month: string;
-  /** 請求の件数。0 なら、まだ請求データがない */
-  count: number;
-  billed: number;
-  /** 請求データを作った日（日本時間。作り直したら新しい方） */
-  createdOn: string | null;
-  /** 引落の結果が入っているか */
-  hasResult: boolean;
-  /** 口座振替の日（結果が入っていなければ null） */
-  transferDate: string | null;
-  paid: number;
-  transferCount: number;
-  counterCount: number;
-  unpaidCount: number;
-  unpaid: number;
-}
-
-export interface UnpaidUnit {
-  key: string;
-  propertyName: string;
-  member: string;
-  fullName: string;
-  /** 未入金の請求の月（古い順） */
-  months: string[];
-  amount: number;
-  /** いちばん新しい未入金の、振替の結果（資金不足など。記録がなければ空） */
-  result: string;
-}
-
-export interface UnpaidTrend {
-  month: string;
-  /** 未入金が 1 か月分・2 か月分・3 か月分以上の住戸の数 */
-  one: number;
-  two: number;
-  threeOrMore: number;
-}
-
-export interface DuesView {
-  /** 今日の月 */
-  currentMonth: string;
-  /** 月ごとの請求と入金（古い順。今月は請求がなくても入れる） */
-  months: DuesMonth[];
-  /** 未入金の住戸（月数の多い順） */
-  unpaid: UnpaidUnit[];
-  /** 引落が終わった時点の、未入金の住戸の数（古い順） */
-  trend: UnpaidTrend[];
-}
+/** 画面に返す形（available を除く） */
+export type DuesView = Omit<DuesStatus, 'available'>;
 
 /** 月（'YYYY-MM'）を n か月動かす */
 export function addMonths(month: string, n: number): string {
@@ -168,7 +122,7 @@ function amountOf(field: KintoneField<string> | undefined): number | null {
 }
 
 function jstDate(dateTime: string | null | undefined): string | null {
-  const time = dateTime ? Date.parse(dateTime) : NaN;
+  const time = dateTime ? Date.parse(dateTime) : Number.NaN;
   return Number.isNaN(time) ? null : new Date(time + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
@@ -212,6 +166,11 @@ function mostCommon(values: string[]): string | null {
   return groups[0]?.[0] ?? null;
 }
 
+/** 日付や月（'YYYY-MM-DD'・'YYYY-MM'）の、いちばん新しいもの */
+function latestOf(values: string[]): string | null {
+  return values.reduce<string | null>((latest, v) => (latest === null || v > latest ? v : latest), null);
+}
+
 function toMonth(month: string, billings: Billing[]): DuesMonth {
   const paid = billings.filter((b) => b.paid);
   const unpaid = billings.filter((b) => !b.paid);
@@ -222,7 +181,7 @@ function toMonth(month: string, billings: Billing[]): DuesMonth {
     month,
     count: billings.length,
     billed: sum(billings, (b) => b.amount),
-    createdOn: created.sort().at(-1) ?? null,
+    createdOn: latestOf(created),
     hasResult,
     transferDate: hasResult
       ? mostCommon(paid.filter((b) => !b.counter && b.paidOn).map((b) => b.paidOn as string))
@@ -273,7 +232,7 @@ function propertyNameOf(billing: Billing): string {
 
 function toUnpaidUnit(key: string, billings: Billing[], members: MemberIndex): UnpaidUnit {
   const ordered = [...billings].sort((a, b) => a.month.localeCompare(b.month));
-  const latest = ordered[ordered.length - 1];
+  const latest = ordered.at(-1) ?? billings[0];
   return {
     key,
     propertyName: propertyNameOf(latest),
@@ -300,12 +259,7 @@ export function buildDues(records: BillingRecord[], today: string, members: Memb
     .map(([month, list]) => toMonth(month, list))
     .sort((a, b) => a.month.localeCompare(b.month));
 
-  const latestResult =
-    billings
-      .filter((b) => b.hasResult)
-      .map((b) => b.month)
-      .sort()
-      .at(-1) ?? null;
+  const latestResult = latestOf(billings.filter((b) => b.hasResult).map((b) => b.month));
   const settled = billings.filter((b) => isSettled(b.month, latestResult, currentMonth));
   const unpaid = [...groupBy(settled.filter((b) => !b.paid), (b) => b.key).entries()]
     .map(([key, list]) => toUnpaidUnit(key, list, members))

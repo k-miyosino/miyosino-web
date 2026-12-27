@@ -6,6 +6,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { GroupTitle } from '@/components/member/MemberMenu';
 import { DuesMonth, DuesStatus } from '@/types/office';
+import MonthColumns from './MonthColumns';
 import {
   formatAmount,
   inManYen,
@@ -14,7 +15,6 @@ import {
   monthsInProgress,
   paidRate,
   shortDate,
-  shortMonth,
 } from './duesView';
 
 /** 請求・入金: 今月の進み具合、引落の結果が入っている新しい月の入金、これまでの推移 */
@@ -207,39 +207,28 @@ function MonthBars({
           <span className="md:hidden">（横に動かすと、前の月が見えます）</span>
         )}
       </p>
-      {/* 月が多いと、スマホでは数字が重なるので、枠の中だけ横に動かす。新しい月が先に見えるよう右端から始める */}
-      <div className="overflow-x-auto [direction:rtl]">
-        <ol
-          className="flex [direction:ltr]"
-          style={{ minWidth: `${months.length * 2.75}rem` }}
-        >
-          {months.map((m) => (
-            <li
-              key={m.month}
-              className="flex-1 min-w-0 flex flex-col items-center"
-              title={`${longMonth(m.month)}: ${m.hasResult ? formatAmount(value(m)) : label(m)}`}
-            >
-              <span className="w-full h-52 flex flex-col items-center justify-end border-b border-slate-300">
+      <MonthColumns
+        items={months.map((m) => ({
+          month: m.month,
+          title: `${longMonth(m.month)}: ${m.hasResult ? formatAmount(value(m)) : label(m)}`,
+          content: (
+            <>
+              <span
+                className={`text-sm mb-1 text-center text-gray-700 ${m.hasResult ? 'whitespace-nowrap' : 'w-9'}`}
+              >
+                {label(m)}
+              </span>
+              {m.hasResult && (
                 <span
-                  className={`text-sm mb-1 text-center text-gray-700 ${m.hasResult ? 'whitespace-nowrap' : 'w-9'}`}
-                >
-                  {label(m)}
-                </span>
-                {m.hasResult && (
-                  <span
-                    aria-hidden="true"
-                    className="w-6 rounded-t bg-ops"
-                    style={{ height: (value(m) / max) * BAR_AREA }}
-                  />
-                )}
-              </span>
-              <span className="pt-1 text-sm text-gray-600">
-                {shortMonth(m.month)}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </div>
+                  aria-hidden="true"
+                  className="w-6 rounded-t bg-ops"
+                  style={{ height: (value(m) / max) * BAR_AREA }}
+                />
+              )}
+            </>
+          ),
+        }))}
+      />
     </div>
   );
 }
