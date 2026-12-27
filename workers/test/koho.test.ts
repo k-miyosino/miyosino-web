@@ -27,7 +27,7 @@ describe('役割の確認', () => {
 
   it('役割がなければ、どのパスも 403', async () => {
     const token = await makeToken();
-    for (const path of ['/koho/links', '/koho/announcements', '/koho/requests', '/koho/import-log', '/koho/unknown']) {
+    for (const path of ['/koho/links', '/koho/announcements', '/koho/requests', '/koho/import-log', '/koho/events', '/koho/unknown']) {
       expect((await koho.fetch(request(token, path), env)).status).toBe(403);
     }
   });
