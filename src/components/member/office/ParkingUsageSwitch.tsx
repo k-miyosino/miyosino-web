@@ -120,7 +120,7 @@ export default function ParkingUsageSwitch({
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-bold">駐車場を来客用にする・契約に戻す</h2>
         <p className="text-base text-gray-600">
-          空いた契約駐車場を、期間を決めて来客用にします。地図で区画を押し、番号を押してから、日付を入れて押してください。来客用の期間が終わると、次の日の朝に用途が自動で「契約」に戻ります。来客用の駐車場は、すぐに契約に戻すこともできます。
+          空いた契約駐車場を、期間を決めて来客用にします。地図で区画を押し、駐車場の番号を押してから、日付を入れて押してください。来客用の期間が終わると、次の日の朝に用途が自動で「契約」に戻ります。来客用の駐車場は、すぐに契約に戻すこともできます。
         </p>
       </div>
 
@@ -133,6 +133,7 @@ export default function ParkingUsageSwitch({
           setMessage(null);
         }}
         detail={(space) => spaceNote(space, list.date)}
+        mark={(space) => (space.usage === '来客用' ? '来客' : '')}
       />
 
       {message && (
