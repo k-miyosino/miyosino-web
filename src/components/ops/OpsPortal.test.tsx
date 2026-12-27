@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 組合運用ページのダッシュボード・外枠・組合員向けの発信: 使える仕事だけがメニューに出ること、
+ * 組合運用ページのダッシュボード・外枠・組合員への発信: 使える仕事だけがメニューに出ること、
  * ダッシュボードに役割に合う状況だけが出ること。Worker への通信とログインは差し替える
  */
 
@@ -151,15 +151,10 @@ describe('外枠', () => {
     flags.clerk = true;
     pathname = '/ops/publish/';
     render(<OpsShell>中身</OpsShell>);
-    expect(menu()).toEqual([
-      'ダッシュボード',
-      'お知らせ',
-      '組合員向けの発信',
-      '台帳の管理',
-    ]);
+    expect(menu()).toEqual(['ダッシュボード', '組合員への発信', '台帳の管理']);
     expect(
       screen
-        .getByRole('link', { name: '組合員向けの発信' })
+        .getByRole('link', { name: '組合員への発信' })
         .getAttribute('aria-current')
     ).toBe('page');
     expect(screen.getByText('中身')).toBeTruthy();
@@ -175,7 +170,7 @@ describe('外枠', () => {
   });
 });
 
-describe('組合員向けの発信', () => {
+describe('組合員への発信', () => {
   const app = (key: string, name: string) => ({
     key,
     name,
@@ -186,7 +181,7 @@ describe('組合員向けの発信', () => {
     addUrl: `https://example.cybozu.com/k/${key}/edit`,
   });
 
-  it('kintone のカードを出す。お知らせと公開ページのものは出さない', async () => {
+  it('お知らせを出す画面への入口と、kintone のカードを出す。公開ページのものは出さない', async () => {
     linksMock.mockResolvedValue({
       kintone: [
         app('announcements', 'お知らせ'),
@@ -200,7 +195,18 @@ describe('組合員向けの発信', () => {
       await screen.findByRole('heading', { name: '会議情報' })
     ).toBeTruthy();
     expect(screen.getByRole('heading', { name: '届出・申請書' })).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /お知らせを出す/ }).getAttribute('href')
+    ).toMatch(/^\/ops\/notice\/?$/);
+    // お知らせは kintone で直接書かないので、kintone のカードは出さない
     expect(screen.queryByRole('heading', { name: 'お知らせ' })).toBeNull();
     expect(screen.queryByRole('heading', { name: '団地の歴史' })).toBeNull();
+  });
+
+  it('kintone のリンクが読めなくても、お知らせへの入口は出す', async () => {
+    linksMock.mockRejectedValue(new Error('500'));
+    render(<OpsPublishHome />);
+    expect(await screen.findByText(/読み込みに失敗しました/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: /お知らせを出す/ })).toBeTruthy();
   });
 });
