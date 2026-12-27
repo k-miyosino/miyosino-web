@@ -287,6 +287,7 @@ kintone を開く操作は、kintone のアプリのアクセス権も要る（�
   1. 配布資料アプリ（54）で API トークン（閲覧・追加）を作り、`npx wrangler secret put KINTONE_CIRCULARS_WRITE_TOKEN --config wrangler.koho.toml`
   2. 会議情報アプリ（48）で API トークン（閲覧・追加・編集）を作り、`npx wrangler secret put KINTONE_MINUTES_WRITE_TOKEN --config wrangler.koho.toml`
   3. 会議情報には、予定のカレンダーの `KINTONE_EVENTS_WRITE_TOKEN`（2-5）も要る
+  - 自動登録のパソコンに入れたトークンに同じ権限があれば、それを使ってもよい。作り直すときは両方を入れ替える
 
 **2-4 の残り**
 

@@ -443,7 +443,7 @@ export const OPS_SECRETS: OpsSecret[] = [
       'wrangler secret put KINTONE_EVENTS_WRITE_TOKEN --config wrangler.koho.toml で設定する',
     ],
     after:
-      'ホームページの「イベント情報」を読む events の KINTONE_API_TOKEN_EVENTS（閲覧だけ）や、自動登録のパソコンに入れたトークンとは別のもの。そちらは消さない',
+      '自動登録のパソコンにも同じトークンを入れているときは、そちらも新しいものに入れ替える。ホームページの「イベント情報」を読む events の KINTONE_API_TOKEN_EVENTS（閲覧だけ）は別のものなので消さない',
   },
   {
     id: 'kintone-circulars-write-token',
@@ -457,7 +457,7 @@ export const OPS_SECRETS: OpsSecret[] = [
       'wrangler secret put KINTONE_CIRCULARS_WRITE_TOKEN --config wrangler.koho.toml で設定する',
     ],
     after:
-      '組合員専用ページで読むトークンや、自動登録のパソコンに入れたトークンとは別のもの。そちらは消さない',
+      '自動登録のパソコンにも同じトークンを入れているときは、そちらも新しいものに入れ替える。組合員専用ページで読むトークン（閲覧だけ）は別のものなので消さない',
   },
   {
     id: 'kintone-minutes-write-token',
@@ -471,7 +471,7 @@ export const OPS_SECRETS: OpsSecret[] = [
       'wrangler secret put KINTONE_MINUTES_WRITE_TOKEN --config wrangler.koho.toml で設定する',
     ],
     after:
-      '組合員専用ページで読むトークンや、自動登録のパソコンに入れたトークンとは別のもの。そちらは消さない',
+      '自動登録のパソコンにも同じトークンを入れているときは、そちらも新しいものに入れ替える。組合員専用ページで読むトークン（閲覧だけ）は別のものなので消さない',
   },
   {
     id: 'kintone-import-log-token',
