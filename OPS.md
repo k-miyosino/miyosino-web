@@ -2,7 +2,7 @@
 
 ホームページの運用で定期的に必要な作業と、サービスの状態を1ページで確かめるための、管理者だけのページです。
 
-- ページ: `/ops/it/`（組合運用ページの IT委員のページ「ホームページの運用」。以前は `/member/ops`。組合員専用ページのトップの「組合運用ページを開く」から入ります。`OPS-PORTAL.md`）
+- ページ: `/ops/it/`（組合運用ページの「システム管理」の「ホームページの運用」。以前は `/member/ops`。組合員専用ページのトップの「組合運用ページを開く」から入ります。`OPS-PORTAL.md`）
 - 名前について:`ops` という名前は組合運用ページ全体の URL にも使いますが、`miyosino-ops`・この文書は今までどおりこのページのものです
 - API: Cloudflare Worker `miyosino-ops`（`workers/api/ops.ts`）
 - 記録: D1 `miyosino-ops`（だれが・いつ対応したか。秘密情報の**値は保存しません**）
@@ -23,7 +23,7 @@
 | GitHub の状態 | Deploy・Deploy Workers・Sync Places・Check Worker Errors の最新の結果、開いている Dependabot の PR | GitHub の API（公開リポジトリなので、ブラウザから認証なしで取る） |
 | チャット | 設定、直近7日の回数、利用料の目安、見直し（下の説明）、直近30日の評価、直近の質問ログ | D1 `miyosino-chat`（読むだけ）＋見直しの記録は D1 `miyosino-ops` |
 | Worker | Worker ごとの直近24時間・7日のエラー数とリクエスト数、エラーの内訳。名前から Cloudflare のログへ | Cloudflare の分析 API（GraphQL）。ops Worker の `CLOUDFLARE_ANALYTICS_TOKEN` で取る |
-| アクセス解析 | Looker Studio のレポートの埋め込み | Looker Studio（GA をデータソースにしたもの） |
+| アクセス解析（組合運用ページのダッシュボード `/ops/` に出す） | Looker Studio のレポートの埋め込み | Looker Studio（GA をデータソースにしたもの） |
 | 秘密情報 | 漏れたとき・担当交代のときに払い出し直すものを、種類ごとの表で。用途・登録先（設定し直す場所）・発行元（作り直す場所）・入れ替え手順。「入れ替えた」で記録。下に、秘密ではないが設定する値（アプリ ID・ドメインなど）の表もある（設定する場所と、分かっているものは本番・開発用の値） | `_ops-catalog.ts` の `OPS_SECRET_CATEGORIES`・`OPS_SECRETS`・`OPS_SETTINGS`＋D1 の記録 |
 | リンク集 | GA・Cloudflare・Anthropic・Google Cloud・さくら・microCMS・kintone・GitHub | `_ops-catalog.ts` の `buildLinkGroups` |
 

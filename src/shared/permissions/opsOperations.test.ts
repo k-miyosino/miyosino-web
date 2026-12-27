@@ -15,20 +15,31 @@ const MEMBER_OPERATIONS = [
 ];
 
 describe('allowedOperations', () => {
-  it('事務員は、お知らせと組合員向けの kintone の登録だけ（ホームページの中身・言葉で頼むは使えない）', () => {
-    expect(allowedOperations({ clerk: true })).toEqual(MEMBER_OPERATIONS);
+  it('事務員は、お知らせ・組合員向けの発信・台帳（ホームページの中身・言葉で頼むは使えない）', () => {
+    expect(allowedOperations({ clerk: true })).toEqual([
+      ...MEMBER_OPERATIONS,
+      'ledger',
+      'publishStatus',
+      'importLog',
+    ]);
   });
 
-  it('広報委員は、事務員と同じ操作に加えて、ホームページの中身と言葉で頼むも使える', () => {
+  it('広報委員は、お知らせ・組合員向けの発信・ホームページの中身・言葉で頼む（台帳は使えない）', () => {
     expect(allowedOperations({ koho: true })).toEqual([
       ...MEMBER_OPERATIONS,
       'siteContent',
       'siteRequests',
+      'publishStatus',
     ]);
   });
 
-  it('システム管理だけ・役割なしでは、どれも使えない', () => {
-    expect(allowedOperations({ admin: true })).toEqual([]);
+  it('システム管理だけなら、お知らせも台帳も使えない。役割なしでは、どれも使えない', () => {
+    expect(allowedOperations({ admin: true })).toEqual([
+      'system',
+      'publishStatus',
+      'importLog',
+      'analytics',
+    ]);
     expect(allowedOperations({})).toEqual([]);
   });
 });

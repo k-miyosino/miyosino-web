@@ -4,51 +4,27 @@ import { useEffect, useState } from 'react';
 import { isKohoMember } from '@/shared/utils/auth';
 import {
   KohoForbiddenError,
-  fetchAnnouncementNotices,
   fetchKohoLinks,
   fetchKohoRequests,
 } from '@/repositories/koho/kohoRepository';
-import { KohoLinks, KohoNotice } from '@/types/koho';
-import { LINE_NOTICE_ENABLED } from '@/shared/constants/features';
-import { MenuCard, MenuGroup } from '../MemberMenu';
+import { KohoLinks } from '@/types/koho';
 import { groupKintoneApps } from './kohoMenu';
-import {
-  KintoneAppCard,
-  KohoMemberDocs,
-  KohoSiteContent,
-} from './KohoMenuParts';
-import KohoAnnouncementView from './KohoAnnouncementView';
+import { KohoSiteContent } from './KohoMenuParts';
 import KohoRequestSection from './KohoRequestSection';
 
-type View = 'home' | 'announce' | 'request' | 'site' | 'docs';
-
-/** お知らせのカードに出す状態（LINE で送れていないものがあれば、その数。LINE を隠しているときは出さない） */
-export function announceStatus(
-  notices: KohoNotice[] | null,
-  lineEnabled: boolean = LINE_NOTICE_ENABLED
-): string | null {
-  if (!notices || !lineEnabled) return null;
-  const unsent = notices.filter(
-    (n) => n.status === 'failed' || n.status === 'sending'
-  ).length;
-  return unsent > 0 ? `LINE で送れていないものが ${unsent} 件` : null;
-}
+type View = 'site' | 'request';
 
 /**
- * 広報ページ（KOHO.md 4・5 章、LINE.md）。
- * 事務員のページと同じく、トップにメニューを並べ、押すとその画面だけを出す。
- * メニューは道具（kintone・microCMS）ではなく、何を直すかで分ける（KOHO.md 4 章）:
- * 組合員に知らせる（よく使う。kintone のボタンをトップに直接出す）・ホームページの中身・組合員専用ページの資料。
- * ログイン中の人は、組合運用ページの上のバーに出すので、ここには出さない。
+ * ホームページの編集（/ops/koho/。以前の広報委員のページ。KOHO.md 4・5 章）。
+ * だれでも見られるページの写真・紹介・文章を直す。お知らせと組合員向けの発信は、別のメニュー（OPS-PORTAL.md 2-4）。
  * リンクの中身は koho Worker が広報委員にだけ返す
  */
 export default function KohoHome() {
   const [links, setLinks] = useState<KohoLinks | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<View>('home');
-  // メニューのカードに出す状態（読めなければ null のまま。トップの表示だけに使う）
+  const [view, setView] = useState<View>('site');
+  // 「頼む」のところに出す今月の件数（読めなければ出さない）
   const [requestStatus, setRequestStatus] = useState<string | null>(null);
-  const [noticeStatus, setNoticeStatus] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.resolve()
@@ -66,9 +42,9 @@ export default function KohoHome() {
       });
   }, []);
 
-  // トップを出すたびに読み直す（依頼やお知らせを出して戻ったときに、古い数を出さない）
+  // 頼む画面から戻るたびに読み直す（古い数を出さない）
   useEffect(() => {
-    if (!links || view !== 'home') return;
+    if (!links || view !== 'site') return;
     let cancelled = false;
     fetchKohoRequests()
       .then((data) => {
@@ -77,13 +53,6 @@ export default function KohoHome() {
       })
       .catch(() => {
         if (!cancelled) setRequestStatus(null);
-      });
-    fetchAnnouncementNotices()
-      .then((notices) => {
-        if (!cancelled) setNoticeStatus(announceStatus(notices));
-      })
-      .catch(() => {
-        if (!cancelled) setNoticeStatus(null);
       });
     return () => {
       cancelled = true;
@@ -105,63 +74,31 @@ export default function KohoHome() {
     setView(next);
     window.scrollTo({ top: 0 });
   };
-  const apps = groupKintoneApps(links.kintone);
 
-  if (view !== 'home') {
+  if (view === 'request') {
     return (
       <div className="flex flex-col gap-6 text-gray-900">
         <button
           type="button"
-          onClick={() => open('home')}
+          onClick={() => open('site')}
           className="self-start text-lg font-medium text-blue-700 hover:text-blue-900 min-h-11"
         >
-          ← メニューに戻る
+          ← ホームページの編集に戻る
         </button>
-        {view === 'announce' && (
-          <KohoAnnouncementView app={apps.announcements} />
-        )}
-        {view === 'request' && <KohoRequestSection />}
-        {view === 'site' && links.microcms && (
-          <KohoSiteContent
-            microcms={links.microcms}
-            kintoneApps={apps.site}
-            onOpenRequest={() => open('request')}
-          />
-        )}
-        {view === 'docs' && <KohoMemberDocs apps={apps.memberDocs} />}
+        <KohoRequestSection />
       </div>
     );
   }
-
   return (
-    <div className="flex flex-col gap-8 text-gray-900">
-      <MenuGroup title="組合員に知らせる（よく使う）">
-        <MenuCard
-          title="お知らせを出す"
-          description={`組合員専用ページの「お知らせ」に出し、組合員の kintone に通知します。${LINE_NOTICE_ENABLED ? 'LINE でも知らせられます' : ''}`}
-          status={noticeStatus}
-          onClick={() => open('announce')}
+    <div className="text-gray-900">
+      {links.microcms && (
+        <KohoSiteContent
+          microcms={links.microcms}
+          kintoneApps={groupKintoneApps(links.kintone).site}
+          requestStatus={requestStatus}
+          onOpenRequest={() => open('request')}
         />
-        {apps.frequent.map((app) => (
-          <KintoneAppCard key={app.key} app={app} />
-        ))}
-      </MenuGroup>
-
-      <MenuGroup title="ときどき直すもの">
-        <MenuCard
-          title="ホームページの中身を直す"
-          description="トップや季節の写真、コミュニティ・共有施設の紹介、団地の歴史、周辺施設、各ページの文章"
-          status={requestStatus}
-          onClick={() => open('site')}
-        />
-        {apps.memberDocs.length > 0 && (
-          <MenuCard
-            title="組合員専用ページの資料"
-            description={`${apps.memberDocs.map((app) => app.name).join('・')}（あまり変えないもの）`}
-            onClick={() => open('docs')}
-          />
-        )}
-      </MenuGroup>
+      )}
     </div>
   );
 }

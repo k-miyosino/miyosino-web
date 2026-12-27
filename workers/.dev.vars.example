@@ -87,6 +87,8 @@ JWT_SECRET=your-random-secret
 # KOHO_GITHUB_TOKEN=
 # お知らせアプリ（53）の API トークン（閲覧・追加だけ。お知らせを出す。LINE.md）
 # KINTONE_ANNOUNCEMENTS_WRITE_TOKEN=
+# 「配布資料 自動登録の記録」（152）の API トークン（閲覧だけ。ダッシュボードの自動登録の結果）
+# KINTONE_IMPORT_LOG_TOKEN=
 # LINE のチャネルアクセストークン（手元で試すときは入れない。入れると本物の友だちに届く）
 # LINE_CHANNEL_ACCESS_TOKEN=
 # テスト送信の宛先（運営の LINE のユーザー ID。カンマ区切り）

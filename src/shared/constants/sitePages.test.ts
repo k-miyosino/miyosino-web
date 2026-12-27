@@ -48,6 +48,7 @@ describe('SITE_PAGES', () => {
       '/ops/koho',
       '/ops/it',
       '/ops/notice',
+      '/ops/publish',
     ]) {
       expect(findSitePage(path)).toBeUndefined();
     }

@@ -417,6 +417,19 @@ export const OPS_SECRETS: OpsSecret[] = [
     after: 'ホームページの「お知らせ」を読む announcements の KINTONE_API_TOKEN（閲覧だけ）とは別のトークン',
   },
   {
+    id: 'kintone-import-log-token',
+    category: 'koho',
+    name: 'KINTONE_IMPORT_LOG_TOKEN',
+    purpose: '組合運用ページのダッシュボードに、配布資料・会議情報の自動登録の結果（152）を出す',
+    registeredIn: [worker('koho')],
+    issuer: { label: 'kintone の「配布資料 自動登録の記録」（152）の設定 → API トークン（閲覧だけ）' },
+    rotate: [
+      '「配布資料 自動登録の記録」（152）の「アプリの設定 → API トークン」で、漏れたトークンを消して新しく作り（閲覧だけ）、「アプリを更新」する',
+      'wrangler secret put KINTONE_IMPORT_LOG_TOKEN --config wrangler.koho.toml で設定する',
+    ],
+    after: '自動登録のパソコンに入れた、記録を足すためのトークン（レコード追加）とは別のもの。そちらは消さない',
+  },
+  {
     id: 'line-channel-access-token',
     category: 'koho',
     name: 'LINE_CHANNEL_ACCESS_TOKEN',

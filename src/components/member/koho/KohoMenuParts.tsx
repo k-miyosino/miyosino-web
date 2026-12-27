@@ -40,21 +40,6 @@ export function KintoneAppCard({ app }: Readonly<{ app: KohoKintoneApp }>) {
   );
 }
 
-function ScreenHeading({
-  id,
-  title,
-  description,
-}: Readonly<{ id: string; title: string; description: string }>) {
-  return (
-    <div className="flex flex-col gap-1">
-      <h2 id={id} className="text-2xl font-bold">
-        {title}
-      </h2>
-      <p className="text-base text-gray-600">{description}</p>
-    </div>
-  );
-}
-
 /**
  * ホームページの中身を直す画面。どの道具で直すか（microCMS・kintone・頼む）ではなく、
  * 直したいもの（ページの場所）を選び、ボタンの文字で道具を分ける
@@ -62,19 +47,20 @@ function ScreenHeading({
 export function KohoSiteContent({
   microcms,
   kintoneApps,
+  requestStatus,
   onOpenRequest,
 }: Readonly<{
   microcms: KohoMicrocms;
   kintoneApps: KohoKintoneApp[];
+  /** 今月頼んだ件数。分からなければ null */
+  requestStatus: string | null;
   onOpenRequest: () => void;
 }>) {
   return (
-    <section className="flex flex-col gap-6" aria-labelledby="koho-site">
-      <ScreenHeading
-        id="koho-site"
-        title="ホームページの中身を直す"
-        description="だれでも見られるページの写真・紹介・文章です。直したいものを選んでください。"
-      />
+    <section className="flex flex-col gap-6" aria-label="ホームページの編集">
+      <p className="text-base text-gray-600">
+        だれでも見られるページの写真・紹介・文章です。直したいものを選んでください。
+      </p>
 
       <div className="bg-white border-2 border-gray-300 rounded-2xl p-6 flex flex-col gap-4">
         <h3 className="text-xl font-bold">写真・紹介の文章</h3>
@@ -123,6 +109,11 @@ export function KohoSiteContent({
           や microCMS
           では直せません。直してほしいことを言葉で頼むと、システム管理者が確かめてから公開します。
         </p>
+        {requestStatus && (
+          <p className="self-start text-base font-bold text-gray-800 bg-gray-100 rounded-lg px-3 py-1">
+            {requestStatus}
+          </p>
+        )}
         <button
           type="button"
           onClick={onOpenRequest}
@@ -131,26 +122,6 @@ export function KohoSiteContent({
           ページの文章を直してと頼む →
         </button>
       </div>
-    </section>
-  );
-}
-
-/** 組合員専用ページの資料（あまり変えないもの）の画面 */
-export function KohoMemberDocs({ apps }: Readonly<{ apps: KohoKintoneApp[] }>) {
-  return (
-    <section className="flex flex-col gap-6" aria-labelledby="koho-docs">
-      <ScreenHeading
-        id="koho-docs"
-        title="組合員専用ページの資料"
-        description="あまり変えない資料です。ボタンを押すと kintone の画面が新しいタブで開きます。kintone に保存すると、組合員専用ページにも出ます。"
-      />
-      <ul className="grid gap-4 md:grid-cols-2">
-        {apps.map((app) => (
-          <li key={app.key} className="flex flex-col">
-            <KintoneAppCard app={app} />
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

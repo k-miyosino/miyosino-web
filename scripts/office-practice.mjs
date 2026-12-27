@@ -357,7 +357,30 @@ function handleCommon(req, res, url, path) {
     '/logout': { ok: true },
     // 組合員専用ページのほかの部分（お知らせ）は空で返す
     '/announcements/years': { yearMonths: [] },
-    '/announcements': { announcements: [] },
+    '/announcements': {
+      announcements: [
+        { id: '2', title: '断水のお知らせ', description: '', importance: 1, date: '2026-12-20', publish: '公開' },
+        { id: '1', title: '年末年始の事務所の休み', description: '', importance: 2, date: '2026-12-10', publish: '公開' },
+      ],
+    },
+    '/circulars': {
+      circulars: [
+        { id: '2', title: '三芳野ニュース 12月号', distributionDate: '2026-12-15', category: 'ニュース', distributor: '広報委員会', file: { url: '' } },
+        { id: '1', title: '防災訓練のご案内', distributionDate: '2026-12-01', category: 'その他', distributor: '防災委員会' },
+      ],
+    },
+    '/minutes': {
+      meetings: [
+        { id: '2', title: '1月度 街区班長会議', StartDateTime: '2026-12-26T01:00:00Z', venue: '', category: '', audios: [{ fileKey: 'a', name: 'a.mp3' }] },
+        { id: '1', title: '12月度 街区班長会議', StartDateTime: '2026-11-28T01:00:00Z', venue: '', category: '', minutes: { fileKey: 'b', name: 'b.pdf' } },
+      ],
+    },
+    '/koho/import-log': {
+      listUrl: 'https://example.cybozu.com/k/152/',
+      runs: [
+        { id: '1', runAt: new Date(Date.now() - 6 * 3600_000).toISOString(), result: 'エラーあり', registered: 2, rejected: 1, failed: 0, errors: '練習.pdf: ファイル名の形が「日付-タイトル-配布元」ではありません' },
+      ],
+    },
   };
   if (path === '/refresh') {
     send(res, 200, { token: practiceToken(), refresh_token: 'practice' });
@@ -859,6 +882,9 @@ server.listen(MOCK_PORT, () => {
     ...process.env,
     NEXT_PUBLIC_AUTH_API_URL: MOCK_URL,
     NEXT_PUBLIC_ANNOUNCEMENTS_API_URL: MOCK_URL,
+    NEXT_PUBLIC_CIRCULARS_API_URL: MOCK_URL,
+    NEXT_PUBLIC_MINUTES_API_URL: MOCK_URL,
+    NEXT_PUBLIC_OPS_API_URL: MOCK_URL,
     NEXT_PUBLIC_OFFICE_API_URL: MOCK_URL,
     NEXT_PUBLIC_KOHO_API_URL: MOCK_URL,
     // kintone のログアウトの画面は開かない
