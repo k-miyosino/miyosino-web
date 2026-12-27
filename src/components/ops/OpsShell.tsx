@@ -6,17 +6,15 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import MemberAuthWrapper from '@/components/member/MemberAuthWrapper';
 import { Squares2X2Icon, UserCircleIcon } from '@heroicons/react/24/outline';
-import {
-  MemberIdentityCard,
-  parseDisplayName,
-} from '@/components/member/MemberMenu';
+import { MemberIdentityCard } from '@/components/member/MemberMenu';
+import LoggedOutNotice from '@/components/member/LoggedOutNotice';
+import UserLabel from '@/components/member/UserLabel';
 import {
   AUTH_CHANGE_EVENT,
   getRefreshToken,
   getToken,
   getTokenUserName,
   logout,
-  redirectToLogin,
 } from '@/shared/utils/auth';
 import {
   OpsIcon,
@@ -73,25 +71,7 @@ function OpsFrame({ children }: { children: ReactNode }) {
   }, []);
 
   if (loggedOut) {
-    return (
-      <div className="min-h-screen bg-slate-100 flex items-center justify-center px-4">
-        <div className="bg-white rounded-2xl shadow p-8 max-w-md text-center">
-          <h1 className="text-xl font-bold text-gray-900 mb-3">
-            ログアウトしました
-          </h1>
-          <p className="text-gray-700 mb-6">
-            続けて使うときは、もう一度ログインしてください。
-          </p>
-          <button
-            type="button"
-            onClick={() => redirectToLogin()}
-            className="bg-slate-800 hover:bg-slate-900 text-white px-6 py-3 rounded-lg font-medium"
-          >
-            もう一度ログインする
-          </button>
-        </div>
-      </div>
-    );
+    return <LoggedOutNotice />;
   }
 
   if (menu === null) return null;
@@ -254,27 +234,6 @@ function MemberPageLink({ className }: { className: string }) {
     >
       組合員専用ページを開く ↗
     </a>
-  );
-}
-
-/** 上のバーのログイン中の人（「[区分] (部屋)名前」の形なら、名前を大きく、区分と部屋を小さく出す） */
-function UserLabel({ name }: { name: string }) {
-  const parsed = parseDisplayName(name);
-  return (
-    <span className="min-w-0 truncate text-sm text-slate-200">
-      {parsed ? (
-        <>
-          <span className="hidden sm:inline text-slate-400">
-            {parsed.group} {parsed.room}{' '}
-          </span>
-          <span className="font-bold text-white">{parsed.name}</span> さん
-        </>
-      ) : (
-        <>
-          <span className="font-bold text-white">{name}</span> さん
-        </>
-      )}
-    </span>
   );
 }
 

@@ -1,8 +1,10 @@
 'use client';
 
+import { useRef } from 'react';
 import { managementSections } from './data';
 
 export function TableOfContents() {
+  const navRef = useRef<HTMLElement>(null);
   const sections = managementSections.map(({ id, label, icon }) => ({
     id,
     label,
@@ -11,8 +13,11 @@ export function TableOfContents() {
 
   const scrollToSection = (id: string) => {
     const element = document.getElementById(id);
-    if (element) {
-      const headerOffset = 80; // ヘッダーの高さ分オフセット
+    const nav = navRef.current;
+    if (element && nav) {
+      // 上に固定している分（外枠のメニューとこの目次）だけ、見出しを下げる
+      const headerOffset =
+        Number.parseFloat(getComputedStyle(nav).top) + nav.offsetHeight + 8;
       const elementPosition = element.getBoundingClientRect().top;
       const offsetPosition =
         elementPosition + window.pageYOffset - headerOffset;
@@ -25,9 +30,13 @@ export function TableOfContents() {
   };
 
   return (
-    <nav className="bg-white border-b border-gray-200 sticky top-14 lg:top-16 z-40 shadow-sm">
+    <nav
+      ref={navRef}
+      aria-label="団地運営の目次"
+      className="bg-white border-y border-gray-200 sticky top-0 lg:top-12 z-30 shadow-sm"
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-start sm:justify-center gap-4 sm:gap-8 py-4 overflow-x-auto">
+        <div className="flex items-center justify-start sm:justify-center gap-4 sm:gap-8 py-2 overflow-x-auto">
           {sections.map((section) => (
             <button
               key={section.id}

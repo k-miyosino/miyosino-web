@@ -1,11 +1,9 @@
 export { default as MemberAuthWrapper } from './MemberAuthWrapper';
-export { default as MemberPageHeader } from './MemberPageHeader';
-export { default as MemberNavigation } from './MemberNavigation';
+export { default as MemberPageTitle } from './MemberPageTitle';
 export { default as CircularsContent } from './CircularsContent';
 export { default as EventsContent } from './EventsContent';
 export { default as GreenWellnessContent } from './GreenWellnessContent';
 export { default as MinutesContent } from './MinutesContent';
 export { default as ApplicationsContent } from './ApplicationsContent';
-export { default as AnnouncementsSection } from './AnnouncementsSection';
 export { default as AnnouncementsContent } from './AnnouncementsContent';
 export { default as ChatWidget } from './ChatWidget';
