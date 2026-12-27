@@ -29,7 +29,7 @@ export function MaintenanceSection() {
         setLoading(false);
       }
     };
-    loadRepairs();
+    void loadRepairs();
   }, []);
 
   if (!sectionMeta) {

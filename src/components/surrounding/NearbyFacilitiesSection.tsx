@@ -118,7 +118,7 @@ export default function NearbyFacilitiesSection() {
       }
     };
 
-    loadFacilities();
+    void loadFacilities();
   }, []);
 
   if (loading) {

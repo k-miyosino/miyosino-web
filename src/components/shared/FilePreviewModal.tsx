@@ -63,7 +63,7 @@ export default function FilePreviewModal({
       }
     }
 
-    load();
+    void load();
 
     return () => {
       cancelled = true;
@@ -126,8 +126,14 @@ export default function FilePreviewModal({
         isVisible ? 'opacity-100' : 'opacity-0'
       }`}
     >
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/60" onClick={handleClose} />
+      {/* Backdrop（押すと閉じる。キーボードでは Escape と「閉じる」のボタンを使う） */}
+      <button
+        type="button"
+        aria-hidden="true"
+        tabIndex={-1}
+        className="absolute inset-0 w-full h-full bg-black/60 cursor-default"
+        onClick={handleClose}
+      />
 
       {/* Modal */}
       <div
