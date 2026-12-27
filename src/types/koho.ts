@@ -89,3 +89,22 @@ export interface KohoAnnouncementInput {
   importance: string;
   notifyLine: boolean;
 }
+
+/** 自動登録を 1 回動かした結果（workers/api/_koho-import-log.ts の ImportRun と合わせる） */
+export interface KohoImportRun {
+  id: string;
+  runAt: string;
+  /** 成功／エラーあり／実行できなかった */
+  result: string;
+  registered: number;
+  rejected: number;
+  failed: number;
+  errors: string;
+}
+
+export interface KohoImportLog {
+  /** kintone の記録の一覧 */
+  listUrl: string;
+  /** 新しい順 */
+  runs: KohoImportRun[];
+}

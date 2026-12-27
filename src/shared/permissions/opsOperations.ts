@@ -7,7 +7,7 @@
  * このファイルは Worker（workers/api/koho.ts）からも読み込むので、ほかのファイルを読み込まないこと。
  * 広報の依頼（koho-edit.yml）が直してよい範囲（src/shared/constants/）には置かないこと。
  *
- * まだこの表に移していない操作（台帳・ホームページの運用など）は、役割ごとのページと Worker が判定する
+ * ledger と system は画面の出し分けだけに使う。データは office・ops の Worker が、今までどおり自分で判定する
  */
 
 /** 役割。JWT の印の名前と同じ（clerk: 事務員、koho: 広報委員、admin: システム管理） */
@@ -29,6 +29,16 @@ export const OPERATION_ROLES = {
   siteContent: ['koho'],
   /** ページの文章の直しを言葉で頼む */
   siteRequests: ['koho'],
+  /** 台帳の管理（住戸・名義変更・駐車場の契約と予約） */
+  ledger: ['clerk'],
+  /** システム管理（ホームページの運用など） */
+  system: ['admin'],
+  /** ダッシュボードの「発信の状況」（組合員専用ページに出ているもの。組合員ならだれでも読める API を使う） */
+  publishStatus: ['clerk', 'koho', 'admin'],
+  /** ダッシュボードの「自動登録の結果」（kintone のアプリ 152 を見られる役割と合わせる） */
+  importLog: ['clerk', 'admin'],
+  /** ダッシュボードの「アクセス解析」（Looker Studio の共有が特定のユーザーなので、システム管理だけ） */
+  analytics: ['admin'],
 } as const satisfies Record<string, readonly OpsRoleFlag[]>;
 
 export type OperationId = keyof typeof OPERATION_ROLES;

@@ -9,6 +9,7 @@
  * - GET  /koho/links     リンク集（kintone のアプリ・microCMS。使える操作のものだけ）
  * - GET  /koho/requests  「言葉で頼む」の依頼と状態、今月の件数（段階 2）
  * - POST /koho/requests  依頼する（月の上限まで。D1 に記録し、GitHub の repository_dispatch で Action に渡す）
+ * - GET  /koho/import-log 配布資料・会議情報の自動登録の結果（事務員・システム管理。_koho-import-log.ts）
  * - /koho/announcements…・/koho/line/test  お知らせを出す（kintone に登録し、LINE でも知らせる。LINE.md。_koho-announcements.ts）
  *
  * ログインなしで答えるのは、LINE が画像を読みに来る GET /line/images/:id.jpg だけ（LINE.md 7 章）
@@ -47,9 +48,9 @@ import {
   handleSendLine,
   handleTestSend,
 } from './_koho-announcements';
+import { handleImportLog } from './_koho-import-log';
 import {
   OperationId,
-  allowedOperations,
   canOperate,
 } from '../../src/shared/permissions/opsOperations';
 
@@ -65,6 +66,8 @@ interface Env extends KohoCatalogEnv {
   KOHO_MONTHLY_LIMIT?: string;
   /** お知らせアプリ（53）の API トークン（閲覧・追加。なければ「お知らせを出す」が使えない） */
   KINTONE_ANNOUNCEMENTS_WRITE_TOKEN?: string;
+  /** 「配布資料 自動登録の記録」（152）の API トークン（閲覧だけ。なければ結果を出せないだけ） */
+  KINTONE_IMPORT_LOG_TOKEN?: string;
   /** LINE のチャネルアクセストークン（どのアカウントから送るかは、これだけで決まる。LINE.md 5-6） */
   LINE_CHANNEL_ACCESS_TOKEN?: string;
   /** テスト送信の宛先（運営の LINE のユーザー ID。カンマ区切り） */
@@ -260,6 +263,19 @@ async function handleCreateRequest(
 // 利用者を識別できなかったときの sub（auth.ts と同じ）
 const UNIDENTIFIED_USER_ID = 'kintone-user';
 
+/** この Worker が答える操作（対応表のうち、台帳・システム管理などほかの Worker のものは入れない） */
+const KOHO_OPERATIONS: readonly OperationId[] = [
+  'announcements',
+  'events',
+  'circulars',
+  'minutes',
+  'greenwellness',
+  'applications',
+  'siteContent',
+  'siteRequests',
+  'importLog',
+];
+
 /** この Worker の操作をどれか使える人の JWT か確かめる（操作ごとの判定は fetch の中）。だめなら返す Response */
 async function authenticate(
   request: Request,
@@ -274,7 +290,7 @@ async function authenticate(
   if (!payload) {
     return jsonResponse({ error: 'Invalid token' }, 401, origin);
   }
-  if (allowedOperations(payload).length === 0 || payload.sub === UNIDENTIFIED_USER_ID) {
+  if (!KOHO_OPERATIONS.some((operation) => canOperate(payload, operation)) || payload.sub === UNIDENTIFIED_USER_ID) {
     return jsonResponse({ error: 'forbidden' }, 403, origin);
   }
   return payload;
@@ -286,6 +302,7 @@ function operationForPath(path: string): OperationId | null {
   if (path === '/koho/announcements' || path.startsWith('/koho/announcements/') || path.startsWith('/koho/line/')) {
     return 'announcements';
   }
+  if (path === '/koho/import-log') return 'importLog';
   return null;
 }
 
@@ -327,6 +344,9 @@ export default {
         200,
         origin
       );
+    }
+    if (request.method === 'GET' && path === '/koho/import-log') {
+      return handleImportLog(env.KINTONE_DOMAIN, env.KINTONE_IMPORT_LOG_TOKEN, origin);
     }
     if (path === '/koho/requests' && (request.method === 'GET' || request.method === 'POST')) {
       const config = requestsConfig(env);

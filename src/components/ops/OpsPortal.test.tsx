@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * 運用ダッシュボードと外枠: 使える操作だけが出ること、使えない役割では「お知らせを出す」のページを開けないこと。
- * koho Worker への通信とログインは差し替える
+ * 組合運用ページのダッシュボード・外枠・組合員向けの発信: 使える仕事だけがメニューに出ること、
+ * ダッシュボードに役割に合う状況だけが出ること。Worker への通信とログインは差し替える
  */
 
 import { cleanup, render, screen } from '@testing-library/react';
@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const flags = { clerk: false, koho: false, admin: false };
 const linksMock = vi.fn();
+const importLogMock = vi.fn();
+const overviewMock = vi.fn();
 let pathname = '/ops/';
 
 vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
@@ -24,98 +26,181 @@ vi.mock('@/shared/utils/auth', () => ({
   isKohoMember: () => flags.koho,
   isOpsAdmin: () => flags.admin,
 }));
-vi.mock('@/repositories/koho/kohoRepository', () => ({
-  fetchKohoLinks: () => linksMock(),
+vi.mock('@/repositories/koho/kohoRepository', () => {
+  class KohoNotConfiguredError extends Error {}
+  return {
+    KohoNotConfiguredError,
+    fetchKohoLinks: () => linksMock(),
+    fetchImportLog: () => importLogMock(),
+  };
+});
+vi.mock('@/repositories/ops/opsRepository', () => ({
+  fetchOpsOverview: () => overviewMock(),
+}));
+vi.mock('@/components/member/ops/OpsLookerStudioFrame', () => ({
+  default: ({ src }: { src: string }) => <p>レポート {src}</p>,
+}));
+vi.mock('@/repositories/kintone/announcementRepository', () => ({
+  fetchAnnouncements: async () => [
+    {
+      id: '1',
+      title: '断水のお知らせ',
+      importance: 1,
+      date: new Date('2026-12-01'),
+    },
+  ],
+}));
+vi.mock('@/repositories/kintone/circularRepository', () => ({
+  fetchCirculars: async () => [],
+}));
+vi.mock('@/repositories/kintone/minuteRepository', () => ({
+  fetchMeetings: () => Promise.reject(new Error('500')),
 }));
 
+import { KohoNotConfiguredError } from '@/repositories/koho/kohoRepository';
 import OpsPortalHome from './OpsPortalHome';
+import OpsPublishHome from './OpsPublishHome';
 import OpsShell from './OpsShell';
 
-const app = (key: string, name: string) => ({
-  key,
-  name,
-  appId: '1',
-  where: '',
-  note: '',
-  listUrl: `https://example.cybozu.com/k/${key}/`,
-  addUrl: `https://example.cybozu.com/k/${key}/edit`,
+const run = (overrides = {}) => ({
+  id: '1',
+  runAt: new Date().toISOString(),
+  result: '成功',
+  registered: 2,
+  rejected: 0,
+  failed: 0,
+  errors: '',
+  ...overrides,
 });
+const listUrl = 'https://example.cybozu.com/k/152/';
 
 beforeEach(() => {
   Object.assign(flags, { clerk: false, koho: false, admin: false });
   pathname = '/ops/';
-  linksMock.mockResolvedValue({
-    kintone: [
-      app('announcements', 'お知らせ'),
-      app('minutes', '会議情報'),
-      app('circulars', '回覧板・配布資料'),
-      app('applications', '届出・申請書'),
-      app('history', '団地の歴史'),
-    ],
-  });
+  importLogMock.mockResolvedValue({ listUrl, runs: [run()] });
+  overviewMock.mockResolvedValue({ lookerStudioEmbedUrl: 'https://report' });
 });
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
 
-describe('運用ダッシュボード', () => {
-  it('事務員に、お知らせを出すと、会議情報・配布資料などの kintone のボタンを出す', async () => {
-    flags.clerk = true;
+describe('ダッシュボード', () => {
+  it('発信の状況を種類ごとに出す。1 つ読めなくても、ほかは出す', async () => {
+    flags.koho = true;
     render(<OpsPortalHome />);
-    expect(
-      screen
-        .getByRole('link', { name: /^お知らせを出す/ })
-        .getAttribute('href')
-        ?.replace(/\/$/, '')
-    ).toBe('/ops/notice');
-    expect(
-      await screen.findByRole('heading', { name: '会議情報' })
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('heading', { name: '回覧板・配布資料' })
-    ).toBeTruthy();
-    expect(screen.getByRole('heading', { name: '届出・申請書' })).toBeTruthy();
-    // お知らせは専用の画面から出す。使えない操作は、Worker が返しても出さない
-    expect(screen.queryByRole('heading', { name: 'お知らせ' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: '団地の歴史' })).toBeNull();
-    expect(screen.queryByRole('link', { name: /^広報委員/ })).toBeNull();
+    expect(await screen.findByText('断水のお知らせ')).toBeTruthy();
+    expect(await screen.findByText('まだありません')).toBeTruthy();
+    expect(await screen.findByText('読み込めませんでした')).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: '登録する' })).toHaveLength(3);
   });
 
-  it('システム管理だけなら操作は出さず、Worker にも問い合わせない', () => {
+  it('広報委員には自動登録の結果とアクセス解析を出さず、問い合わせもしない', () => {
+    flags.koho = true;
+    render(<OpsPortalHome />);
+    expect(screen.queryByText('自動登録の結果')).toBeNull();
+    expect(screen.queryByText('アクセス解析')).toBeNull();
+    expect(importLogMock).not.toHaveBeenCalled();
+    expect(overviewMock).not.toHaveBeenCalled();
+  });
+
+  it('事務員には自動登録の結果を出し、失敗の理由も出す。アクセス解析は出さない', async () => {
+    flags.clerk = true;
+    importLogMock.mockResolvedValue({
+      listUrl,
+      runs: [run({ result: 'エラーあり', rejected: 1, errors: '名前が違う' })],
+    });
+    render(<OpsPortalHome />);
+    expect(await screen.findByText('エラーあり')).toBeTruthy();
+    expect(screen.getByText('名前が違う')).toBeTruthy();
+    expect(screen.queryByText(/新しい記録がありません/)).toBeNull();
+    expect(screen.queryByText('アクセス解析')).toBeNull();
+  });
+
+  it('自動登録の記録が途切れていれば知らせる。トークンがなければ準備中と出す', async () => {
+    flags.clerk = true;
+    importLogMock.mockResolvedValue({
+      listUrl,
+      runs: [run({ runAt: '2026-01-01T00:00:00Z' })],
+    });
+    render(<OpsPortalHome />);
+    expect(await screen.findByText(/新しい記録がありません/)).toBeTruthy();
+    cleanup();
+    importLogMock.mockRejectedValue(new KohoNotConfiguredError());
+    render(<OpsPortalHome />);
+    expect(await screen.findByText(/準備がまだできていません/)).toBeTruthy();
+  });
+
+  it('システム管理には、アクセス解析を出す', async () => {
     flags.admin = true;
     render(<OpsPortalHome />);
-    expect(screen.queryByRole('link', { name: /^お知らせを出す/ })).toBeNull();
-    expect(screen.getByRole('link', { name: /^IT委員/ })).toBeTruthy();
-    expect(linksMock).not.toHaveBeenCalled();
-  });
-
-  it('リンクを読めなくても、お知らせを出すは使える', async () => {
-    flags.koho = true;
-    linksMock.mockRejectedValue(new Error('403'));
-    render(<OpsPortalHome />);
-    expect(await screen.findByText(/読み込めませんでした/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: /^お知らせを出す/ })).toBeTruthy();
+    expect(await screen.findByText('レポート https://report')).toBeTruthy();
+    // 登録はできないので、入口は出さない
+    expect(screen.queryByRole('link', { name: '登録する' })).toBeNull();
   });
 });
 
-describe('お知らせを出すページの外枠', () => {
-  it('事務員には中身とメニューを出し、システム管理だけの人には断る', () => {
-    pathname = '/ops/notice/';
+describe('外枠', () => {
+  const menu = () =>
+    screen
+      .getAllByRole('listitem')
+      .map((item) => item.textContent)
+      .filter(Boolean);
+
+  it('左のメニューは仕事で分け、使えるものだけを出す', () => {
     flags.clerk = true;
+    pathname = '/ops/publish/';
     render(<OpsShell>中身</OpsShell>);
-    expect(screen.getByText('中身')).toBeTruthy();
+    expect(menu()).toEqual([
+      'ダッシュボード',
+      'お知らせ',
+      '組合員向けの発信',
+      '台帳の管理',
+    ]);
     expect(
       screen
-        .getByRole('link', { name: 'お知らせを出す' })
+        .getByRole('link', { name: '組合員向けの発信' })
         .getAttribute('aria-current')
     ).toBe('page');
-    cleanup();
+    expect(screen.getByText('中身')).toBeTruthy();
+  });
 
-    Object.assign(flags, { clerk: false, admin: true });
+  it('使えないページを直接開いたら、中身を出さずに断る', () => {
+    flags.admin = true;
+    pathname = '/ops/office/';
     render(<OpsShell>中身</OpsShell>);
+    expect(menu()).toEqual(['ダッシュボード', 'システム管理']);
     expect(screen.queryByText('中身')).toBeNull();
     expect(screen.getByText(/今のアカウントの役割では使えません/)).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'お知らせを出す' })).toBeNull();
+  });
+});
+
+describe('組合員向けの発信', () => {
+  const app = (key: string, name: string) => ({
+    key,
+    name,
+    appId: '1',
+    where: '',
+    note: '',
+    listUrl: `https://example.cybozu.com/k/${key}/`,
+    addUrl: `https://example.cybozu.com/k/${key}/edit`,
+  });
+
+  it('kintone のカードを出す。お知らせと公開ページのものは出さない', async () => {
+    linksMock.mockResolvedValue({
+      kintone: [
+        app('announcements', 'お知らせ'),
+        app('minutes', '会議情報'),
+        app('applications', '届出・申請書'),
+        app('history', '団地の歴史'),
+      ],
+    });
+    render(<OpsPublishHome />);
+    expect(
+      await screen.findByRole('heading', { name: '会議情報' })
+    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '届出・申請書' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'お知らせ' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: '団地の歴史' })).toBeNull();
   });
 });
