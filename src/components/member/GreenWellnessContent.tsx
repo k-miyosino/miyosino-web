@@ -44,7 +44,7 @@ export default function GreenWellnessContent() {
       }
     };
 
-    loadFiles();
+    void loadFiles();
   }, []);
 
   return (

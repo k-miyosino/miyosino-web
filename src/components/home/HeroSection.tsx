@@ -27,7 +27,8 @@ function HeroContent() {
     <div className="relative h-full w-full flex items-start pt-12 md:pt-16 lg:pt-24">
       <div className="w-full px-4 sm:px-6 lg:px-12">
         <div className="text-left text-white z-10 max-w-5xl">
-          <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold mb-6 tracking-widest drop-shadow-lg opacity-0 animate-fade-in-up whitespace-nowrap">
+          {/* スマホでは、15 文字が 1 行に収まるように、画面の幅に合わせて文字を小さくする */}
+          <h1 className="text-[min(1.5rem,5.8vw)] sm:text-2xl md:text-3xl lg:text-4xl font-bold mb-6 sm:tracking-widest drop-shadow-lg opacity-0 animate-fade-in-up whitespace-nowrap">
             かわつる三芳野団地へようこそ。
           </h1>
           <p className="text-sm md:text-base lg:text-lg mb-10 font-light tracking-wider drop-shadow-md opacity-0 animate-fade-in-up delay-300">
