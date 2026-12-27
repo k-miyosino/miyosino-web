@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - 'workers/**'
+      - 'src/shared/permissions/opsOperations.ts'
       - '.github/workflows/test-workers.yml'
   push:
     branches:
@@ -12,6 +13,7 @@ on:
       - staging
     paths:
       - 'workers/**'
+      - 'src/shared/permissions/opsOperations.ts'
       - '.github/workflows/test-workers.yml'
   workflow_dispatch:
 

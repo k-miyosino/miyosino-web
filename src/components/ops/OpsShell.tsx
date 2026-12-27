@@ -14,12 +14,20 @@ import {
   logout,
   redirectToLogin,
 } from '@/shared/utils/auth';
-import { OpsRole, currentOpsRoles, findRoleForPath } from './opsRoles';
+import {
+  OPS_OPERATION_PAGES,
+  OpsRole,
+  currentOperations,
+  currentOpsRoles,
+  findOperationForPath,
+  findRoleForPath,
+} from './opsRoles';
+import { OperationId } from '@/shared/permissions/opsOperations';
 
 /**
  * 組合運用ページ（/ops/）の外枠（OPS-PORTAL.md 3-2）。
  * ホームページのヘッダー・フッター・チャット欄は出さず、上のバー（ページ名・ログイン中の人・ログアウト）と
- * 左のメニュー（ダッシュボードと、持っている役割のページ）を出す
+ * 左のメニュー（ダッシュボードと、使える操作・持っている役割のページ）を出す
  */
 export default function OpsShell({ children }: { children: ReactNode }) {
   return (
@@ -33,6 +41,7 @@ function OpsFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   // JWT を読むのは画面に出てから（サーバーで書き出すときには localStorage がない）
   const [roles, setRoles] = useState<OpsRole[] | null>(null);
+  const [operations, setOperations] = useState<OperationId[]>([]);
   const [userName, setUserName] = useState<string | null>(null);
   // スマホでメニューを開いたときのパス。ページを移ったら（パスが変わったら）閉じたことになる
   const [menuOpenedAt, setMenuOpenedAt] = useState<string | null>(null);
@@ -48,6 +57,7 @@ function OpsFrame({ children }: { children: ReactNode }) {
         return;
       }
       setRoles(currentOpsRoles());
+      setOperations(currentOperations());
       setUserName(getTokenUserName());
     };
     refresh();
@@ -84,9 +94,11 @@ function OpsFrame({ children }: { children: ReactNode }) {
   if (roles === null) return null;
 
   const pageRole = findRoleForPath(pathname);
+  const pageOperation = findOperationForPath(pathname);
   const isDashboard = pathname.replace(/\/+$/, '') === '/ops';
   const canSeePage =
-    pageRole === undefined || roles.some((role) => role.id === pageRole.id);
+    (pageRole === undefined || roles.some((role) => role.id === pageRole.id)) &&
+    (pageOperation === undefined || operations.includes(pageOperation.id));
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col">
@@ -163,6 +175,17 @@ function OpsFrame({ children }: { children: ReactNode }) {
             <MenuLink href="/ops" current={isDashboard}>
               運用ダッシュボード
             </MenuLink>
+            {OPS_OPERATION_PAGES.filter((page) =>
+              operations.includes(page.id)
+            ).map((page) => (
+              <MenuLink
+                key={page.id}
+                href={page.href}
+                current={pageOperation?.id === page.id}
+              >
+                {page.label}
+              </MenuLink>
+            ))}
             {roles.map((role) => (
               <MenuLink
                 key={role.id}
@@ -193,8 +216,10 @@ function OpsFrame({ children }: { children: ReactNode }) {
             children
           ) : (
             <Notice>
-              このページは{pageRole?.label}
-              の方だけが使えます。左のメニューから、ほかのページを開いてください。
+              {pageRole
+                ? `このページは${pageRole.label}の方だけが使えます。`
+                : 'このページは、今のアカウントの役割では使えません。'}
+              左のメニューから、ほかのページを開いてください。
             </Notice>
           )}
         </main>

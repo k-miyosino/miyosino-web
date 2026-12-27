@@ -10,6 +10,8 @@ on:
       - 'workers/**'
       # chat Worker が読み込むページの一覧（detect-changed-workers.sh が import をたどって判定する）
       - 'src/shared/constants/sitePages.ts'
+      # koho Worker が読み込む、操作と役割の対応表
+      - 'src/shared/permissions/opsOperations.ts'
   workflow_dispatch:
     inputs:
       worker:

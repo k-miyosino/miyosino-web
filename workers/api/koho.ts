@@ -1,11 +1,12 @@
 /**
  * Cloudflare Workers - 広報ページ（/member/koho）の API
  *
- * 広報委員（JWT の koho。auth.ts が kintone の「広報委員判定」アプリのアクセス権で判定）にだけ答える。
+ * 操作ごとに、使える役割（JWT の koho・clerk）の人にだけ答える。対応表は src/shared/permissions/opsOperations.ts。
+ * お知らせと、組合員向けの kintone のリンクは事務員と広報委員、「言葉で頼む」と microCMS は広報委員だけ。
  * 設計と設定の手順は KOHO.md。
  *
  * エンドポイント（すべて Authorization: Bearer <JWT> が必要）:
- * - GET  /koho/links     リンク集（kintone のアプリ・microCMS）
+ * - GET  /koho/links     リンク集（kintone のアプリ・microCMS。使える操作のものだけ）
  * - GET  /koho/requests  「言葉で頼む」の依頼と状態、今月の件数（段階 2）
  * - POST /koho/requests  依頼する（月の上限まで。D1 に記録し、GitHub の repository_dispatch で Action に渡す）
  * - /koho/announcements…・/koho/line/test  お知らせを出す（kintone に登録し、LINE でも知らせる。LINE.md。_koho-announcements.ts）
@@ -46,6 +47,11 @@ import {
   handleSendLine,
   handleTestSend,
 } from './_koho-announcements';
+import {
+  OperationId,
+  allowedOperations,
+  canOperate,
+} from '../../src/shared/permissions/opsOperations';
 
 interface Env extends KohoCatalogEnv {
   JWT_SECRET: string;
@@ -254,8 +260,8 @@ async function handleCreateRequest(
 // 利用者を識別できなかったときの sub（auth.ts と同じ）
 const UNIDENTIFIED_USER_ID = 'kintone-user';
 
-/** 広報委員の JWT か確かめる。だめなら返す Response */
-async function authenticateKoho(
+/** この Worker の操作をどれか使える人の JWT か確かめる（操作ごとの判定は fetch の中）。だめなら返す Response */
+async function authenticate(
   request: Request,
   env: Env,
   origin?: string
@@ -268,10 +274,19 @@ async function authenticateKoho(
   if (!payload) {
     return jsonResponse({ error: 'Invalid token' }, 401, origin);
   }
-  if (payload.koho !== true || payload.sub === UNIDENTIFIED_USER_ID) {
+  if (allowedOperations(payload).length === 0 || payload.sub === UNIDENTIFIED_USER_ID) {
     return jsonResponse({ error: 'forbidden' }, 403, origin);
   }
   return payload;
+}
+
+/** パスがどの操作か。リンク集（中身を操作ごとに選んで返す）と知らないパスは null */
+function operationForPath(path: string): OperationId | null {
+  if (path === '/koho/requests' || path.startsWith('/koho/requests/')) return 'siteRequests';
+  if (path === '/koho/announcements' || path.startsWith('/koho/announcements/') || path.startsWith('/koho/line/')) {
+    return 'announcements';
+  }
+  return null;
 }
 
 export default {
@@ -291,17 +306,23 @@ export default {
       return jsonResponse({ error: 'Server configuration error' }, 500, origin);
     }
 
-    const auth = await authenticateKoho(request, env, origin);
+    const auth = await authenticate(request, env, origin);
     if (auth instanceof Response) {
       return auth;
+    }
+
+    const can = (operation: OperationId) => canOperate(auth, operation);
+    const operation = operationForPath(path);
+    if (operation && !can(operation)) {
+      return jsonResponse({ error: 'forbidden' }, 403, origin);
     }
 
     if (request.method === 'GET' && path === '/koho/links') {
       return jsonResponse(
         {
           me: { code: auth.sub, name: auth.name },
-          kintone: buildKintoneApps(env),
-          microcms: buildMicrocms(env),
+          kintone: buildKintoneApps(env, can),
+          ...(can('siteContent') ? { microcms: buildMicrocms(env) } : {}),
         },
         200,
         origin

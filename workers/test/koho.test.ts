@@ -1,5 +1,5 @@
 /**
- * 広報ページの Worker（koho.ts）: 広報委員だけに答えること、リンク集の中身
+ * 広報ページの Worker（koho.ts）: 操作ごとに使える役割だけに答えること、リンク集の中身
  */
 
 import { describe, expect, it } from 'vitest';
@@ -18,22 +18,39 @@ function request(token?: string, path = '/koho/links'): Request {
   });
 }
 
-describe('広報委員の確認', () => {
+describe('役割の確認', () => {
   it('トークンが無ければ 401、別の鍵の署名も 401', async () => {
     expect((await koho.fetch(request(), env)).status).toBe(401);
     const forged = await makeToken({ koho: true }, 'another-secret');
     expect((await koho.fetch(request(forged), env)).status).toBe(401);
   });
 
-  it('広報委員でなければ 403（管理者・事務員でも 403）', async () => {
-    for (const overrides of [{}, { admin: true as const }, { clerk: true as const }]) {
+  it('事務員でも広報委員でもなければ、どのパスも 403（管理者だけでも 403）', async () => {
+    for (const overrides of [{}, { admin: true as const }]) {
       const token = await makeToken(overrides);
-      expect((await koho.fetch(request(token), env)).status).toBe(403);
+      for (const path of ['/koho/links', '/koho/announcements', '/koho/requests', '/koho/unknown']) {
+        expect((await koho.fetch(request(token, path), env)).status).toBe(403);
+      }
     }
   });
 
-  it('利用者を識別できなかったトークンは、koho があっても 403', async () => {
-    const token = await makeToken({ sub: 'kintone-user', koho: true });
+  it('事務員は、言葉で頼む（一覧・依頼）は 403。お知らせの API は通る', async () => {
+    const calls = stubFetch(() => undefined);
+    const token = await makeToken({ clerk: true });
+    const send = (path: string, method = 'GET') =>
+      koho.fetch(new Request(`${WORKER}${path}`, { method, headers: { Authorization: `Bearer ${token}` } }), env);
+    expect((await send('/koho/requests')).status).toBe(403);
+    expect((await send('/koho/requests', 'POST')).status).toBe(403);
+    // 設定がないので 503 になる（役割では断られていない）
+    expect((await send('/koho/announcements')).status).toBe(503);
+    expect((await send('/koho/announcements', 'POST')).status).toBe(503);
+    expect((await send('/koho/announcements/1/line', 'POST')).status).toBe(503);
+    expect((await send('/koho/line/test', 'POST')).status).toBe(503);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('利用者を識別できなかったトークンは、koho・clerk があっても 403', async () => {
+    const token = await makeToken({ sub: 'kintone-user', koho: true, clerk: true });
     expect((await koho.fetch(request(token), env)).status).toBe(403);
   });
 
@@ -72,9 +89,28 @@ describe('リンク集（GET /koho/links）', () => {
   });
 });
 
+describe('事務員のリンク集', () => {
+  it('組合員向けのアプリだけを返す（団地の歴史・周辺施設・microCMS は返さない）', async () => {
+    const token = await makeToken({ clerk: true });
+    const withSite = { ...env, KINTONE_APP_ID_HISTORY: '60', KINTONE_APP_ID_PLACES: '61' };
+    const body = (await (await koho.fetch(request(token), withSite)).json()) as { kintone: { key: string }[] };
+    expect(body.kintone.map((a) => a.key)).toEqual([
+      'announcements',
+      'circulars',
+      'events',
+      'greenwellness',
+      'minutes',
+      'applications',
+    ]);
+    expect(body).not.toHaveProperty('microcms');
+  });
+});
+
+const all = () => true;
+
 describe('buildKintoneApps', () => {
   it('ホームページの Worker が読んでいるアプリ ID と同じ', () => {
-    const ids = Object.fromEntries(buildKintoneApps(env).map((a) => [a.key, a.appId]));
+    const ids = Object.fromEntries(buildKintoneApps(env, all).map((a) => [a.key, a.appId]));
     expect(ids).toMatchObject({
       announcements: '53',
       circulars: '54',
@@ -86,12 +122,12 @@ describe('buildKintoneApps', () => {
   });
 
   it('歴史・周辺施設は、アプリ ID が設定されているときだけ出す（数字でなければ出さない）', () => {
-    expect(buildKintoneApps(env).map((a) => a.key)).not.toContain('history');
+    expect(buildKintoneApps(env, all).map((a) => a.key)).not.toContain('history');
     const withIds = buildKintoneApps({
       ...env,
       KINTONE_APP_ID_HISTORY: '60',
       KINTONE_APP_ID_PLACES: 'abc',
-    });
+    }, all);
     expect(withIds.find((a) => a.key === 'history')?.addUrl).toBe(
       'https://example.cybozu.com/k/60/edit'
     );
@@ -99,7 +135,7 @@ describe('buildKintoneApps', () => {
   });
 
   it('公開の切り替えがあるアプリには、その注意を付ける', () => {
-    const apps = Object.fromEntries(buildKintoneApps(env).map((a) => [a.key, a]));
+    const apps = Object.fromEntries(buildKintoneApps(env, all).map((a) => [a.key, a]));
     expect(apps.announcements.note).toContain('公開');
     expect(apps.applications.note).toContain('非公開');
   });
