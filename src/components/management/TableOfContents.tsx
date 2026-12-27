@@ -33,7 +33,7 @@ export function TableOfContents() {
     <nav
       ref={navRef}
       aria-label="団地運営の目次"
-      className="bg-white border-y border-gray-200 sticky top-14 lg:top-26 z-30 shadow-sm"
+      className="bg-white border-y border-gray-200 sticky top-16 lg:top-30 z-30 shadow-sm"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-start sm:justify-center gap-4 sm:gap-8 py-2 overflow-x-auto">
