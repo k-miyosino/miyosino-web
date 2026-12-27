@@ -92,6 +92,10 @@ JWT_SECRET=your-random-secret
 # KINTONE_ANNOUNCEMENTS_WRITE_TOKEN=
 # イベントアプリ（49）の API トークン（閲覧・追加・編集・削除。予定のカレンダー）
 # KINTONE_EVENTS_WRITE_TOKEN=
+# 配布資料アプリ（54）の API トークン（閲覧・追加。回覧板・配布資料の登録）
+# KINTONE_CIRCULARS_WRITE_TOKEN=
+# 会議情報アプリ（48）の API トークン（閲覧・追加・編集。会議情報の登録。上の 49 のトークンも要る）
+# KINTONE_MINUTES_WRITE_TOKEN=
 # 「配布資料 自動登録の記録」（152）の API トークン（閲覧だけ。ダッシュボードの自動登録の結果）
 # KINTONE_IMPORT_LOG_TOKEN=
 # LINE のチャネルアクセストークン（手元で試すときは入れない。入れると本物の友だちに届く）

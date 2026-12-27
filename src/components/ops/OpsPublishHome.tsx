@@ -23,9 +23,16 @@ import OpsImportStatus from './OpsImportStatus';
 import { useImportLog } from './useDashboardStatus';
 import { useCan } from './useOperations';
 
+/** 画面から登録できるもの（kohoMenu.ts の key） */
+const REGISTER_PAGES: Partial<Record<string, string>> = {
+  circulars: '/ops/circulars',
+  minutes: '/ops/minutes',
+};
+
 /**
  * 組合員への発信（/ops/publish/）。お知らせ・予定・資料に分ける。
- * お知らせと予定は専用の画面（/ops/notice/・/ops/events/）で、資料は kintone で登録する。
+ * お知らせと予定は専用の画面（/ops/notice/・/ops/events/）で登録・直す・消す。
+ * 資料は専用の画面（/ops/circulars/・/ops/minutes/）で登録し、直す・消すのは kintone でする。
  * 資料の中に、NAS からの自動登録の結果を出す（見られる役割の人にだけ）。
  * リンクは koho Worker が、使える役割の人にだけ返す
  */
@@ -97,7 +104,11 @@ export default function OpsPublishHome() {
         {apps && (
           <div className="grid gap-4 lg:grid-cols-2">
             {groupKintoneApps(apps).frequent.map((app) => (
-              <KintoneAppCard key={app.key} app={app} />
+              <KintoneAppCard
+                key={app.key}
+                app={app}
+                registerHref={REGISTER_PAGES[app.key]}
+              />
             ))}
           </div>
         )}
@@ -147,8 +158,7 @@ function OtherDocs({ apps }: Readonly<{ apps: KohoKintoneApp[] }>) {
       )}
       <p className="text-base text-gray-600">
         「kintone
-        を開く」を押すと、新しいタブで一覧が開きます。新しく足すときは、一覧の右上の「＋」を押します。kintone
-        に保存すると、組合員専用ページにも出ます。
+        を開く」を押すと、新しいタブで一覧が開きます。登録したものを直す・消すときに使います。「新しく登録する」がないものは、一覧の右上の「＋」から足します。
       </p>
     </>
   );

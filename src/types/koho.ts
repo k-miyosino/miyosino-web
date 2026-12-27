@@ -154,3 +154,76 @@ export interface KohoEvents {
   /** kintone で必須になっている項目 */
   required: KohoEventField[];
 }
+
+/** 回覧板・配布資料の登録画面のデータ（workers/api/_koho-circulars.ts と合わせる）。新しい順 */
+export interface KohoCirculars {
+  circulars: KohoCircular[];
+  categories: string[];
+}
+
+export interface KohoCircular {
+  id: string;
+  title: string;
+  /** 配布日（YYYY-MM-DD） */
+  date: string;
+  category: string;
+  distributor: string;
+}
+
+export interface KohoCircularInput {
+  title: string;
+  date: string;
+  category: string;
+  distributor: string;
+  /** 先に送ったファイル */
+  fileKey: string;
+}
+
+/** 会議情報の登録画面のデータ（workers/api/_koho-minutes.ts と合わせる）。日時は日本時間の YYYY-MM-DDTHH:mm。新しい順 */
+export interface KohoMinutes {
+  meetings: KohoMeeting[];
+  events: KohoMeetingEvent[];
+  categories: string[];
+  /** 場所の選択肢。kintone で選択肢の項目でなければ空 */
+  venues: string[];
+  /** 「音声なし」「議事録なし」の印を付けられるか（kintone に項目があるか） */
+  canMarkNone: boolean;
+}
+
+export interface KohoMeeting {
+  id: string;
+  title: string;
+  category: string;
+  start: string;
+  venue: string;
+  hasAudio: boolean;
+  hasMinutes: boolean;
+  /** ない会議の印 */
+  noAudio: boolean;
+  noMinutes: boolean;
+}
+
+/** 会議とつなぐ予定（イベントアプリ） */
+export interface KohoMeetingEvent {
+  title: string;
+  start: string;
+  venue: string;
+}
+
+export interface KohoMeetingInput {
+  title: string;
+  category: string;
+  /** つなぐ予定の名前 */
+  event: string;
+  start: string;
+  publishDate: string;
+  venue: string;
+  audio: string[];
+  minutes: string[];
+  materials: { title: string; fileKey: string }[];
+  /** ないと分かっているもの */
+  none: KohoMeetingFileKind[];
+}
+
+/** あとから足せるファイル */
+export type KohoMeetingFileKind = 'audio' | 'minutes';

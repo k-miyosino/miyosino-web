@@ -1,7 +1,14 @@
 'use client';
 
-import { ReactNode, SyntheticEvent, useState } from 'react';
+import { SyntheticEvent, useState } from 'react';
 import { DocumentDuplicateIcon } from '@heroicons/react/24/outline';
+import {
+  Choice,
+  ErrorList,
+  INPUT,
+  Labeled,
+  requiredMark,
+} from '@/components/ops/formParts';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/ops/opsButtons';
 import { KohoRequestError } from '@/repositories/koho/kohoRepository';
 import {
@@ -25,8 +32,6 @@ import {
   withLength,
 } from './eventDraft';
 
-const INPUT =
-  'min-h-12 w-full min-w-0 rounded-xl border-2 border-slate-400 bg-white px-2 sm:px-3 text-lg font-normal';
 const LENGTHS = [
   [60, '1時間'],
   [90, '1時間半'],
@@ -188,16 +193,7 @@ export default function EventForm({
         </p>
       )}
 
-      {errors.length > 0 && (
-        <ul
-          role="alert"
-          className="bg-red-50 border border-red-300 text-red-900 rounded-xl p-4 pl-8 list-disc text-base flex flex-col gap-1"
-        >
-          {errors.map((message) => (
-            <li key={message}>{message}</li>
-          ))}
-        </ul>
-      )}
+      <ErrorList messages={errors} />
       <div className="flex flex-col sm:flex-row gap-3">
         <button
           type="submit"
@@ -225,26 +221,6 @@ export default function EventForm({
 function submitLabel(saving: boolean, editing: boolean): string {
   if (saving) return '保存しています...';
   return editing ? 'この内容で直す' : 'この内容で登録する';
-}
-
-const requiredMark = (
-  <span className="ml-2 text-sm font-bold text-red-700">必須</span>
-);
-
-function Labeled({
-  label,
-  required = false,
-  children,
-}: Readonly<{ label: string; required?: boolean; children: ReactNode }>) {
-  return (
-    <label className="flex flex-col gap-2 text-base font-bold min-w-0">
-      <span>
-        {label}
-        {required && requiredMark}
-      </span>
-      {children}
-    </label>
-  );
 }
 
 function CopySuggestions({
@@ -403,39 +379,6 @@ function WhenFields({
         </p>
       )}
     </fieldset>
-  );
-}
-
-function Choice({
-  label,
-  required,
-  value,
-  options,
-  onChange,
-}: Readonly<{
-  label: string;
-  required: boolean;
-  value: string;
-  options: string[];
-  onChange: (value: string) => void;
-}>) {
-  // kintone の選択肢から外された値でも、今の値は消さずに出す
-  const all = value && !options.includes(value) ? [value, ...options] : options;
-  return (
-    <Labeled label={label} required={required}>
-      <select
-        className={INPUT}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        <option value="">選んでください</option>
-        {all.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-    </Labeled>
   );
 }
 
