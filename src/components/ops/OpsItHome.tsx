@@ -118,7 +118,7 @@ function ComingSoon({
       id={`ops-it-panel-${id}`}
       role="tabpanel"
       aria-labelledby={`ops-it-tab-${id}`}
-      className="rounded-xl border border-gray-200 bg-white p-6 space-y-4"
+      className="rounded-2xl border border-slate-300 bg-white p-6 space-y-4"
     >
       <p className="text-base text-gray-800">{lead}</p>
       <div>

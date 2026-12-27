@@ -8,16 +8,16 @@ export default function OpsLinksSection({
 }>) {
   return (
     <details className="relative">
-      <summary className="list-none cursor-pointer select-none text-sm px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
+      <summary className="list-none cursor-pointer select-none text-base px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
         リンク集 ▾
       </summary>
-      <div className="absolute right-0 z-20 mt-2 w-[min(36rem,calc(100vw-2rem))] bg-white rounded-lg border border-gray-200 shadow-lg p-4 grid gap-4 sm:grid-cols-3">
+      <div className="absolute right-0 z-20 mt-2 w-[min(36rem,calc(100vw-2rem))] bg-white rounded-2xl border border-slate-300 shadow-lg p-4 grid gap-4 sm:grid-cols-3">
         {groups.map((group) => (
           <div key={group.title}>
-            <p className="text-xs font-medium text-gray-500 mb-1">
+            <p className="text-sm font-medium text-gray-500 mb-1">
               {group.title}
             </p>
-            <ul className="space-y-1 text-sm">
+            <ul className="space-y-1 text-base">
               {group.links.map((link) => (
                 <li key={link.url}>
                   <a

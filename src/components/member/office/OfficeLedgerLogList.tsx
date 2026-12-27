@@ -85,7 +85,7 @@ export default function OfficeLedgerLogList() {
   return (
     <section className="flex flex-col gap-5 text-gray-900">
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold">今日の更新</h2>
+        <h2 className="text-xl font-bold">今日の更新</h2>
         <p className="text-base text-gray-600">
           今日、台帳に反映したものです。まちがえたものは、今日のうちなら取り消せます。
         </p>

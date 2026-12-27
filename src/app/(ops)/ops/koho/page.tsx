@@ -1,4 +1,5 @@
 import KohoHome from '@/components/member/koho/KohoHome';
+import OpsPageTitle from '@/components/ops/OpsPageTitle';
 import { opsPortalMetadata } from '@/shared/metadata';
 
 export const metadata = opsPortalMetadata('ホームページの編集');
@@ -7,7 +8,7 @@ export const metadata = opsPortalMetadata('ホームページの編集');
 export default function OpsKohoPage() {
   return (
     <div className="max-w-6xl space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">ホームページの編集</h1>
+      <OpsPageTitle href="/ops/koho" />
       <KohoHome />
     </div>
   );

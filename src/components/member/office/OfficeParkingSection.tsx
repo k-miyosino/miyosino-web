@@ -108,7 +108,7 @@ export default function OfficeParkingSection({
   return (
     <section className="flex flex-col gap-5 text-gray-900">
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold">駐車場の契約</h2>
+        <h2 className="text-xl font-bold">駐車場の契約</h2>
         <p className="text-base text-gray-600">
           {data.date} の時点で契約中は {currentCount} 件、月額の合計は{' '}
           {formatYen(currentTotal)}{' '}

@@ -97,12 +97,12 @@ function SpaceRow({
         style={{ gridColumn: 1, gridRow: 1 }}
       >
         <span className="text-base font-bold">{space.name}</span>
-        <span className="text-xs text-gray-600">
+        <span className="text-sm text-gray-600">
           {space.usage}・
           {space.pricePerNight > 0 ? `1晩${space.pricePerNight}円` : '無料'}
         </span>
         {periodLabel(space, date) && (
-          <span className="text-xs text-gray-600">
+          <span className="text-sm text-gray-600">
             {periodLabel(space, date)}
           </span>
         )}
