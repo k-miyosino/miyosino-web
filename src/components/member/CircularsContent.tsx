@@ -172,7 +172,7 @@ export default function CircularsContent() {
           onClose={() => setPreviewFile(null)}
         />
       )}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="bg-white rounded-lg shadow-md p-6">
           <h2 className="text-2xl font-bold text-gray-900 mb-6">資料一覧</h2>
 
@@ -182,7 +182,7 @@ export default function CircularsContent() {
               !error &&
               (categories.length > 0 || years.length > 0) && (
                 <div className="lg:w-64 flex-shrink-0">
-                  <div className="bg-gray-50 rounded-lg p-4 sticky top-4 space-y-6">
+                  <div className="bg-gray-50 rounded-lg p-4 sticky top-16 space-y-6">
                     {/* カテゴリフィルタ（上） */}
                     {categories.length > 0 && (
                       <div>

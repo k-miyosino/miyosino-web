@@ -55,7 +55,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <GoogleAnalytics />
-        {/* 外枠（ヘッダー・フッターなど）は、ホームページ側は (site)/layout.tsx、組合運用ページは (ops)/ops/layout.tsx */}
+        {/* 外枠（ヘッダー・フッターなど）は、公開ページは (site)/layout.tsx、組合員専用ページは (member)/member/layout.tsx、組合運用ページは (ops)/ops/layout.tsx */}
         {children}
       </body>
     </html>
