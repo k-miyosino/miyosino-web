@@ -227,6 +227,15 @@ describe('組合員への発信', () => {
       await screen.findByRole('heading', { name: '会議情報' })
     ).toBeTruthy();
     expect(screen.getByRole('heading', { name: '届出・申請書' })).toBeTruthy();
+    // 押す前に kintone が開くと分かるよう、カードのボタンは「kintone を開く」1つだけ
+    expect(
+      screen
+        .getAllByRole('link', { name: /kintone を開く/ })
+        .map((link) => link.getAttribute('href'))
+    ).toEqual([
+      'https://example.cybozu.com/k/minutes/',
+      'https://example.cybozu.com/k/applications/',
+    ]);
     expect(
       screen.getByRole('link', { name: /お知らせを出す/ }).getAttribute('href')
     ).toMatch(/^\/ops\/notice\/?$/);

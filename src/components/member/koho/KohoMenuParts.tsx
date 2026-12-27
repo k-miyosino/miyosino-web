@@ -1,4 +1,5 @@
 import {
+  ArrowTopRightOnSquareIcon,
   CalendarDaysIcon,
   ChatBubbleLeftRightIcon,
   ClipboardDocumentListIcon,
@@ -6,14 +7,12 @@ import {
   DocumentDuplicateIcon,
   DocumentTextIcon,
   HeartIcon,
-  ListBulletIcon,
   MapPinIcon,
   PhotoIcon,
-  PlusIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import { IconTile } from '@/components/member/MemberMenu';
-import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/ops/opsButtons';
+import { PRIMARY_BUTTON } from '@/components/ops/opsButtons';
 import type { OpsIcon } from '@/components/ops/opsMenu';
 import { KohoKintoneApp, KohoMicrocms } from '@/types/koho';
 
@@ -31,29 +30,25 @@ const APP_ICONS: Record<string, OpsIcon> = {
   places: MapPinIcon,
 };
 
-/** kintone を新しいタブで開くボタン（「新しく書く」は塗り、「直す・消す」は枠だけ）。スマホでも横に並べる */
-function KintoneButtons({ app }: Readonly<{ app: KohoKintoneApp }>) {
+/**
+ * kintone のアプリの一覧を、新しいタブで開くボタン。押す前に kintone が開くと分かるよう、文字は「kintone を開く」だけにする。
+ * 足す・直す・消すのは、どれも開いた kintone の画面でする
+ */
+function KintoneButton({ app }: Readonly<{ app: KohoKintoneApp }>) {
   return (
-    <div className="grid grid-cols-2 gap-3 mt-auto">
-      <a
-        href={app.addUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`${PRIMARY_BUTTON} px-2!`}
-      >
-        <PlusIcon className="w-5 h-5 shrink-0" aria-hidden="true" />
-        新しく書く
-      </a>
-      <a
-        href={app.listUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`${SECONDARY_BUTTON} px-2!`}
-      >
-        <ListBulletIcon className="w-5 h-5 shrink-0" aria-hidden="true" />
-        直す・消す
-      </a>
-    </div>
+    <a
+      href={app.listUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`mt-auto ${PRIMARY_BUTTON}`}
+    >
+      kintone を開く
+      <span className="sr-only">（{app.name}。新しいタブ）</span>
+      <ArrowTopRightOnSquareIcon
+        className="w-5 h-5 shrink-0"
+        aria-hidden="true"
+      />
+    </a>
   );
 }
 
@@ -77,7 +72,7 @@ export function KintoneAppCard({ app }: Readonly<{ app: KohoKintoneApp }>) {
           {app.note}
         </p>
       )}
-      <KintoneButtons app={app} />
+      <KintoneButton app={app} />
     </div>
   );
 }
