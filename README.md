@@ -184,7 +184,7 @@ npx wrangler secret put JWT_SECRET --config wrangler.applications.toml
 
 **広報ページ用Worker（miyosino-koho）:**
 
-組合運用ページの「お知らせ」「組合員向けの発信」「ホームページの編集」と、自動登録の結果の API です。使える役割は操作ごとに決めています（`OPS-PORTAL.md` 2-4）。シークレットの手順は [KOHO.md](./KOHO.md) の 4-3 を参照してください。
+組合運用ページの「組合員への発信」「ホームページの編集」と、自動登録の結果の API です。使える役割は操作ごとに決めています（`OPS-PORTAL.md` 2-4）。シークレットの手順は [KOHO.md](./KOHO.md) の 4-3 を参照してください。
 
 4. Workerをデプロイ:
 

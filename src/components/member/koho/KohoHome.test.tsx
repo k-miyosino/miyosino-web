@@ -81,7 +81,7 @@ describe('ホームページの編集', () => {
     expect(await within(pageText).findByText('今月 3 / 20 件')).toBeTruthy();
   });
 
-  it('お知らせ・組合員向けの発信は、別のメニューなので出さない', async () => {
+  it('組合員への発信（お知らせなど）は、別のメニューなので出さない', async () => {
     render(<KohoHome />);
     await screen.findByRole('link', { name: 'microCMS を開く' });
     for (const name of ['お知らせ', 'イベント', 'グリーンウェルネス']) {
