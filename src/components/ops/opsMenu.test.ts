@@ -16,7 +16,11 @@ const labels = (flags: Parameters<typeof allowedOperations>[0]) =>
 
 describe('menuForOperations', () => {
   it('使える仕事だけを、決まった順に並べる', () => {
-    expect(labels({ clerk: true })).toEqual(['組合員への発信', '台帳の管理']);
+    expect(labels({ clerk: true })).toEqual([
+      '組合員への発信',
+      '台帳の管理',
+      '引落の状況',
+    ]);
     expect(labels({ koho: true })).toEqual([
       '組合員への発信',
       'ホームページの編集',

@@ -148,7 +148,12 @@ describe('外枠', () => {
     flags.clerk = true;
     pathname = '/ops/publish/';
     render(<OpsShell>中身</OpsShell>);
-    expect(menu()).toEqual(['ダッシュボード', '組合員への発信', '台帳の管理']);
+    expect(menu()).toEqual([
+      'ダッシュボード',
+      '組合員への発信',
+      '台帳の管理',
+      '引落の状況',
+    ]);
     expect(
       nav()
         .getByRole('link', { name: '組合員への発信' })
@@ -162,7 +167,7 @@ describe('外枠', () => {
     pathname = '/ops/office/';
     render(<OpsShell>中身</OpsShell>);
     const bottom = '組合運用ページの下のメニュー';
-    expect(menu(bottom)).toEqual(['ホーム', '発信', '台帳']);
+    expect(menu(bottom)).toEqual(['ホーム', '発信', '台帳', '引落']);
     expect(
       nav(bottom)
         .getByRole('link', { name: '台帳の管理' })

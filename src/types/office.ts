@@ -348,3 +348,61 @@ export interface MemberParkingReservation {
   /** 予約中・取り消し */
   status: string;
 }
+
+// ---- 引落の状況（/ops/dues/。workers/api/_office-dues.ts と同じ形。OPS-PORTAL.md 2-2） ----
+
+/** 月ごとの請求と入金 */
+export interface DuesMonth {
+  /** 請求の月（'2027-06'） */
+  month: string;
+  /** 請求の件数。0 なら、まだ請求データがない */
+  count: number;
+  billed: number;
+  /** 請求データを作った日 */
+  createdOn: string | null;
+  /** 引落の結果が入っているか */
+  hasResult: boolean;
+  /** 口座振替の日 */
+  transferDate: string | null;
+  paid: number;
+  transferCount: number;
+  counterCount: number;
+  unpaidCount: number;
+  unpaid: number;
+}
+
+/** 未入金の住戸 */
+export interface UnpaidUnit {
+  key: string;
+  propertyName: string;
+  /** M_組合員の表示（物件名＋名前） */
+  member: string;
+  /** M_組合員の氏名（入っていなければ空） */
+  fullName: string;
+  /** 未入金の請求の月（古い順） */
+  months: string[];
+  amount: number;
+  /** いちばん新しい未入金の、振替の結果（資金不足など。記録がなければ空） */
+  result: string;
+}
+
+/** 引落が終わった時点の、未入金の住戸の数 */
+export interface UnpaidTrend {
+  month: string;
+  one: number;
+  two: number;
+  threeOrMore: number;
+}
+
+export interface DuesStatus {
+  available: true;
+  currentMonth: string;
+  /** 古い順。今月は、請求がなくても入っている */
+  months: DuesMonth[];
+  /** 月数の多い順 */
+  unpaid: UnpaidUnit[];
+  trend: UnpaidTrend[];
+}
+
+/** available: false は、T_請求を読む設定がまだのとき */
+export type OfficeDues = DuesStatus | { available: false };
