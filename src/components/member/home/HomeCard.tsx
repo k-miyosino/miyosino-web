@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronRightIcon } from '@heroicons/react/24/outline';
-import type { MemberIcon } from '../memberMenu';
+import type { MenuIcon } from '@/components/layout/menuItem';
 import type { HomeRow } from './homeView';
 import type { HomeData } from './useHomeData';
 
@@ -14,7 +14,7 @@ export function HomeCard({
   children,
 }: Readonly<{
   title: string;
-  icon: MemberIcon;
+  icon: MenuIcon;
   href: string;
   linkLabel: string;
   children: ReactNode;

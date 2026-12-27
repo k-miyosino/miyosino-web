@@ -6,10 +6,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   ArrowTopRightOnSquareIcon,
-  Bars3Icon,
-  ChevronRightIcon,
   UserCircleIcon,
 } from '@heroicons/react/24/outline';
+import BottomMenu from '@/components/layout/BottomMenu';
 import { currentRoleLabels } from '@/components/ops/opsMenu';
 import {
   AUTH_CHANGE_EVENT,
@@ -23,7 +22,7 @@ import LoggedOutNotice from './LoggedOutNotice';
 import MemberAuthWrapper from './MemberAuthWrapper';
 import MemberSessionGate from './MemberSessionGate';
 import UserLabel from './UserLabel';
-import { MEMBER_MENU, MemberIcon, findMemberMenu } from './memberMenu';
+import { MEMBER_MENU, findMemberMenu } from './memberMenu';
 
 /**
  * 組合員専用ページ（/member/）の外枠。すべてのページに、青いバー（団地名・ログイン中の人・ログアウト）とメニューを出す。
@@ -205,6 +204,10 @@ function MemberFrame({ children }: Readonly<{ children: ReactNode }>) {
       </main>
       <MemberFooter />
       <BottomMenu
+        label="組合員専用ページの下のメニュー"
+        color="blue"
+        tabs={TAB_ITEMS}
+        more={MORE_ITEMS}
         currentHref={current?.href}
         menuOpen={openPanel === 'menu'}
         onToggleMenu={() => togglePanel('menu')}
@@ -252,94 +255,3 @@ function MemberFooter() {
 
 const TAB_ITEMS = MEMBER_MENU.filter((item) => item.tabLabel);
 const MORE_ITEMS = MEMBER_MENU.filter((item) => !item.tabLabel);
-
-function tabClass(current: boolean): string {
-  return `flex w-full flex-col items-center justify-center gap-0.5 h-18 text-base max-[359px]:text-sm whitespace-nowrap ${
-    current ? 'font-bold text-blue-800 bg-blue-100' : 'text-slate-600'
-  }`;
-}
-
-function TabContent({
-  icon: Icon,
-  children,
-}: Readonly<{ icon: MemberIcon; children: ReactNode }>) {
-  return (
-    <>
-      <Icon className="w-7 h-7" aria-hidden="true" />
-      {children}
-    </>
-  );
-}
-
-/** スマホ・タブレットの下のメニュー。よく使うページを並べ、残りは「メニュー」を押すと出す */
-function BottomMenu({
-  currentHref,
-  menuOpen,
-  onToggleMenu,
-}: Readonly<{
-  currentHref: string | undefined;
-  menuOpen: boolean;
-  onToggleMenu: () => void;
-}>) {
-  const inMore = MORE_ITEMS.some((item) => item.href === currentHref);
-  return (
-    <nav
-      aria-label="組合員専用ページの下のメニュー"
-      className="lg:hidden fixed z-40 inset-x-0 bottom-0 bg-white border-t border-slate-300 pb-[env(safe-area-inset-bottom)]"
-    >
-      {menuOpen && (
-        <ul
-          id="member-more"
-          className="absolute inset-x-0 bottom-full bg-white border-t border-slate-300 shadow-[0_-8px_16px_rgba(0,0,0,0.12)] divide-y divide-slate-200"
-        >
-          {MORE_ITEMS.map(({ href, label, icon: Icon }) => (
-            <li key={href}>
-              <Link
-                href={href}
-                aria-current={currentHref === href ? 'page' : undefined}
-                className={`flex items-center gap-3 min-h-14 px-5 text-lg ${
-                  currentHref === href ? 'font-bold text-blue-800' : ''
-                }`}
-              >
-                <Icon
-                  className="w-6 h-6 shrink-0 text-blue-700"
-                  aria-hidden="true"
-                />
-                <span className="flex-1">{label}</span>
-                <ChevronRightIcon
-                  className="w-5 h-5 text-slate-400"
-                  aria-hidden="true"
-                />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      <ul className="flex">
-        {TAB_ITEMS.map(({ href, label, tabLabel, icon }) => (
-          <li key={href} className="flex-1">
-            <Link
-              href={href}
-              aria-label={label}
-              aria-current={currentHref === href ? 'page' : undefined}
-              className={tabClass(currentHref === href && !menuOpen)}
-            >
-              <TabContent icon={icon}>{tabLabel}</TabContent>
-            </Link>
-          </li>
-        ))}
-        <li className="flex-1">
-          <button
-            type="button"
-            onClick={onToggleMenu}
-            aria-expanded={menuOpen}
-            aria-controls="member-more"
-            className={tabClass(menuOpen || inMore)}
-          >
-            <TabContent icon={Bars3Icon}>メニュー</TabContent>
-          </button>
-        </li>
-      </ul>
-    </nav>
-  );
-}
