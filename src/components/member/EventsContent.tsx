@@ -648,7 +648,7 @@ export default function EventsContent({
               years.length > 0 ||
               owners.length > 0) && (
               <div className="lg:w-64 flex-shrink-0">
-                <div className="bg-gray-50 rounded-lg p-4 sticky top-30 space-y-6">
+                <div className="bg-gray-50 rounded-lg p-4 sticky top-34 space-y-6">
                   {/* カテゴリフィルタ */}
                   {categories.length > 0 && (
                     <div>

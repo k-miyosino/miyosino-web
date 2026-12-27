@@ -93,44 +93,44 @@ function MemberFrame({ children }: Readonly<{ children: ReactNode }>) {
 
   return (
     // --chat-bottom: チャットのボタンを、下のメニューに重ならない高さに上げる（ChatWidget）
-    <div className="min-h-screen bg-slate-100 text-gray-900 flex flex-col max-lg:[--chat-bottom:calc(5rem+env(safe-area-inset-bottom))]">
+    <div className="min-h-screen bg-slate-100 text-gray-900 flex flex-col max-lg:[--chat-bottom:calc(5.5rem+env(safe-area-inset-bottom))]">
       <header className="sticky top-0 z-40 bg-blue-800 text-white">
-        <div className="max-w-7xl mx-auto flex items-center gap-3 h-14 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto flex items-center gap-3 h-16 px-4 sm:px-6 lg:px-8">
           <Link href="/member" className="flex items-center gap-2 shrink-0">
-            <span className="w-8 h-8 rounded-lg overflow-hidden bg-white">
+            <span className="w-10 h-10 shrink-0 rounded-lg overflow-hidden bg-white">
               <Image
                 src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/icon-miyosino.png`}
                 alt=""
-                width={32}
-                height={32}
+                width={40}
+                height={40}
                 className="w-full h-full object-contain"
                 unoptimized
               />
             </span>
-            <span className="flex flex-col sm:flex-row sm:items-baseline sm:gap-3 leading-tight">
-              <span className="font-bold text-base sm:text-lg lg:text-xl tracking-wide whitespace-nowrap">
+            <span className="flex flex-col xl:flex-row xl:items-baseline xl:gap-3 leading-tight">
+              <span className="font-bold text-lg sm:text-xl xl:text-2xl tracking-wide whitespace-nowrap">
                 かわつる三芳野団地
               </span>
-              <span className="text-sm text-blue-100 whitespace-nowrap">
+              <span className="text-base text-blue-100 whitespace-nowrap">
                 組合員専用ページ
               </span>
             </span>
           </Link>
           <div className="ml-auto hidden lg:flex items-center gap-3 min-w-0">
-            {userName && <UserLabel name={userName} />}
+            {userName && <UserLabel name={userName} textSize="text-base" />}
             {roles.length > 0 && (
-              <OpsPageLink className="flex shrink-0 items-center gap-1 rounded-lg bg-white hover:bg-blue-50 text-blue-900 text-sm font-bold px-3 py-2" />
+              <OpsPageLink className="flex shrink-0 items-center gap-1 h-12 rounded-lg bg-white hover:bg-blue-50 text-blue-900 text-base font-bold px-3" />
             )}
             <Link
               href="/"
-              className="shrink-0 rounded-lg border border-blue-300 hover:bg-blue-700 text-sm px-3 py-2"
+              className="flex shrink-0 items-center h-12 rounded-lg border border-blue-300 hover:bg-blue-700 text-base px-3"
             >
               ホームページへ
             </Link>
             <button
               type="button"
               onClick={handleLogout}
-              className="shrink-0 rounded-lg border border-blue-300 hover:bg-blue-700 text-sm px-3 py-2"
+              className="shrink-0 h-12 rounded-lg border border-blue-300 hover:bg-blue-700 text-base px-3"
             >
               ログアウト
             </button>
@@ -140,18 +140,18 @@ function MemberFrame({ children }: Readonly<{ children: ReactNode }>) {
             onClick={() => togglePanel('account')}
             aria-expanded={openPanel === 'account'}
             aria-controls="member-account"
-            className="lg:hidden ml-auto -mr-2 p-2 rounded-lg hover:bg-blue-700"
+            className="lg:hidden ml-auto -mr-2 p-1 rounded-lg hover:bg-blue-700"
           >
             <span className="sr-only">アカウントとログアウト</span>
-            <UserCircleIcon className="w-8 h-8" aria-hidden="true" />
+            <UserCircleIcon className="w-10 h-10" aria-hidden="true" />
           </button>
         </div>
         {openPanel === 'account' && (
           <div
             id="member-account"
-            className="lg:hidden absolute inset-x-0 top-14 max-h-[calc(100dvh-3.5rem)] overflow-y-auto flex flex-col gap-3 bg-blue-800 border-t border-blue-600 shadow-lg p-4"
+            className="lg:hidden absolute inset-x-0 top-16 max-h-[calc(100dvh-4rem)] overflow-y-auto flex flex-col gap-3 bg-blue-800 border-t border-blue-600 shadow-lg p-4"
           >
-            {userName && <UserLabel name={userName} />}
+            {userName && <UserLabel name={userName} textSize="text-lg" />}
             {roles.length > 0 && (
               <OpsPageLink className="flex items-center justify-center gap-2 min-h-12 rounded-xl bg-white text-blue-900 text-lg font-bold" />
             )}
@@ -174,7 +174,7 @@ function MemberFrame({ children }: Readonly<{ children: ReactNode }>) {
 
       <nav
         aria-label="組合員専用ページのメニュー"
-        className="hidden lg:block sticky top-14 z-30 bg-white border-b border-slate-300 shadow-sm"
+        className="hidden lg:block sticky top-16 z-30 bg-white border-b border-slate-300 shadow-sm"
       >
         <ul className="max-w-7xl mx-auto flex px-5">
           {MEMBER_MENU.map(({ href, label, icon: Icon }) => (
@@ -182,14 +182,14 @@ function MemberFrame({ children }: Readonly<{ children: ReactNode }>) {
               <Link
                 href={href}
                 aria-current={current?.href === href ? 'page' : undefined}
-                className={`flex items-center gap-1.5 h-12 px-3 border-b-4 text-base whitespace-nowrap ${
+                className={`flex items-center gap-1.5 h-14 px-3 border-b-4 text-lg whitespace-nowrap ${
                   current?.href === href
                     ? 'border-blue-700 text-blue-800 font-bold'
                     : 'border-transparent text-slate-700 hover:text-blue-800 hover:bg-blue-50'
                 }`}
               >
                 <Icon
-                  className="hidden xl:block w-5 h-5 shrink-0"
+                  className="hidden xl:block w-6 h-6 shrink-0"
                   aria-hidden="true"
                 />
                 {label}
@@ -253,7 +253,7 @@ const TAB_ITEMS = MEMBER_MENU.filter((item) => item.tabLabel);
 const MORE_ITEMS = MEMBER_MENU.filter((item) => !item.tabLabel);
 
 function tabClass(current: boolean): string {
-  return `flex w-full flex-col items-center justify-center gap-0.5 h-16 text-sm ${
+  return `flex w-full flex-col items-center justify-center gap-0.5 h-18 text-base whitespace-nowrap ${
     current ? 'font-bold text-blue-800 bg-blue-100' : 'text-slate-600'
   }`;
 }
@@ -264,7 +264,7 @@ function TabContent({
 }: Readonly<{ icon: MemberIcon; children: ReactNode }>) {
   return (
     <>
-      <Icon className="w-6 h-6" aria-hidden="true" />
+      <Icon className="w-7 h-7" aria-hidden="true" />
       {children}
     </>
   );
