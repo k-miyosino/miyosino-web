@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import {
+  BanknotesIcon,
   BookOpenIcon,
   Cog6ToothIcon,
   MegaphoneIcon,
@@ -61,6 +62,14 @@ export const OPS_MENU: readonly OpsMenuItem[] = [
     href: '/ops/office',
     operations: ['ledger'],
     icon: BookOpenIcon,
+    theme: 'ledger',
+  },
+  {
+    label: '引落の状況',
+    shortLabel: '引落',
+    href: '/ops/dues',
+    operations: ['dues'],
+    icon: BanknotesIcon,
     theme: 'ledger',
   },
   {
