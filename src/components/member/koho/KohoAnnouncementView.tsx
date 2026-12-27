@@ -2,7 +2,7 @@ import { KohoKintoneApp } from '@/types/koho';
 import KohoAnnouncementSection from './KohoAnnouncementSection';
 
 /**
- * 「お知らせを出す」の画面 1 つ分（広報委員のページと、組合運用ページの /ops/notice/ で同じものを使う）。
+ * 「お知らせを出す」の画面 1 つ分（/ops/notice/）。
  * app はお知らせの kintone のアプリ。読めていなければ、一覧を開くボタンを出さない
  */
 export default function KohoAnnouncementView({
