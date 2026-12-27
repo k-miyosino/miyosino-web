@@ -11,6 +11,7 @@ import {
   DocumentTextIcon,
   HomeModernIcon,
   IdentificationIcon,
+  UserGroupIcon,
   UserPlusIcon,
 } from '@heroicons/react/24/outline';
 import { isOfficeClerk } from '@/shared/utils/auth';
@@ -244,6 +245,17 @@ export default function OfficeHome() {
           title="駐車場を来客用にする・契約に戻す"
           description="空いた区画を、期間を決めて使う"
           onClick={() => setView('parkingUsage')}
+        />
+      </MenuGroup>
+
+      {/* 会議室の予約（Issue #389）はこれから作る。それまでは、押せないカードで予定だけを知らせる */}
+      <MenuGroup title="会議室" icon={UserGroupIcon}>
+        <MenuCard
+          icon={CalendarDaysIcon}
+          title="会議室の予約"
+          description="受付・変更・取り消し"
+          onClick={() => {}}
+          disabledReason="準備中です"
         />
       </MenuGroup>
 
