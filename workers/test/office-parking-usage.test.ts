@@ -88,14 +88,13 @@ describe('期間の計算', () => {
     expect(isSwitchListed(usageSpace('契約', [], { availability: '廃止' }))).toBe(false);
   });
 
-  it('できること: 契約は来客用にする、期間の中の来客用は終える、行のない来客用はどちらもできない', () => {
+  it('できること: 契約は来客用にする、期間の中の来客用と、行のない（いつでもの）来客用は終える', () => {
     expect(toUsageSpaceView(usageSpace('契約'), TODAY).mode).toBe('start');
     const visiting = toUsageSpaceView(usageSpace('来客用', [[SWITCH_LABEL, '2026-11-01', '2026-11-30']]), TODAY);
     expect(visiting.mode).toBe('end');
     expect(visiting.current).toEqual({ label: SWITCH_LABEL, start: '2026-11-01', end: '2026-11-30' });
     const always = toUsageSpaceView(usageSpace('来客用'), TODAY);
-    expect(always.mode).toBe('none');
-    expect(always.reason).toContain('いつでも予約できる');
+    expect(always).toMatchObject({ mode: 'end', current: null, reason: '' });
     // 期間が全部終わった来客用は、また来客用にできる
     expect(toUsageSpaceView(usageSpace('来客用', [[SWITCH_LABEL, '2026-01-01', '2026-01-31']]), TODAY).mode).toBe('start');
   });
@@ -164,7 +163,7 @@ describe('来客用にする', () => {
     const again = planStart(toUsageSpaceView(visiting, TODAY), rowsOf(visiting), { start: '2026-11-01', end: '' }, TODAY, 'c');
     expect(!again.ok && again.errors[0]).toContain('もう来客用にしています');
     const always = planStart(toUsageSpaceView(usageSpace('来客用'), TODAY), [], { start: '2026-11-01', end: '' }, TODAY, 'c');
-    expect(!always.ok && always.errors[0]).toContain('いつでも予約できる');
+    expect(!always.ok && always.errors[0]).toContain('もう来客用にしています（いつでも）');
   });
 });
 
@@ -196,8 +195,34 @@ describe('来客用を終える', () => {
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
     expect(plan.value.rows).toEqual([]);
+    // 行がないまま来客用に残すと「いつでも予約できる」になるので、契約に戻す
+    expect(plan.value.usage).toBe('契約');
     expect(plan.value.noteLine).toContain('来客用にするのをやめる');
     expect(plan.value.reservationCheck).toEqual({ from: '2026-11-01', to: '2026-11-30' });
+  });
+
+  it('いつでも予約できる来客用: 最後の日までの行を足し、過ぎたら定期実行が契約に戻す', () => {
+    const always = usageSpace('来客用');
+    const view = toUsageSpaceView(always, TODAY);
+    const plan = planEnd(view, [], { lastDay: '2026-10-31' }, TODAY, 'clerk-a');
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    expect(plan.value.usage).toBe('来客用');
+    // いま停めている予約（31 日まで）が期間に収まるように、前から始める
+    expect(plan.value.rows).toEqual([{ label: SWITCH_LABEL, start: '2026-09-19', end: '2026-10-31' }]);
+    expect(plan.value.reservationCheck).toEqual({ from: '2026-11-01', to: '' });
+    expect(shouldRevertToContract(plan.value.rows, '2026-11-01')).toBe(true);
+  });
+
+  it('いつでも予約できる来客用: 最後の日が昨日ならすぐ契約に戻す。それより前は断る', () => {
+    const view = toUsageSpaceView(usageSpace('来客用'), TODAY);
+    const now = planEnd(view, [], { lastDay: '2026-10-19' }, TODAY, 'c');
+    expect(now.ok && now.value).toMatchObject({
+      usage: '契約',
+      rows: [],
+      reservationCheck: { from: TODAY, to: '' },
+    });
+    expect(planEnd(view, [], { lastDay: '2026-10-18' }, TODAY, 'c').ok).toBe(false);
   });
 
   it('昨日より前・最初の日の前の日より前は断る。来客用にしていなければ断る', () => {
@@ -307,7 +332,7 @@ describe('office Worker の切り替えの API', () => {
     const data = (await response.json()) as { spaces: { code: string; mode: string }[] };
     expect(data.spaces.map((s) => [s.code, s.mode])).toEqual([
       ['B-1', 'start'],
-      ['C-1', 'none'],
+      ['C-1', 'end'],
     ]);
     const read = calls.find((c) => c.url.searchParams.get('app') === '118');
     expect(read?.url.searchParams.get('query')).toContain('usage in ("契約", "来客用")');
@@ -384,6 +409,34 @@ describe('office Worker の切り替えの API', () => {
     expect(body.record.periods.value).toEqual([
       { id: '52', value: { period_label: { value: SWITCH_LABEL }, period_start: { value: today() }, period_end: { value: lastDay } } },
     ]);
+  });
+
+  it('いつでも予約できる来客用を、すぐ契約に戻す。今日からの予約があれば書かずに断る', async () => {
+    const send = () =>
+      call('/office/parking-usage/7', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'end', lastDay: addDays(today(), -1), revision: '3' }),
+      });
+    const calls = stubKintone({ record: usageSpace('来客用') });
+    const response = await send();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ usage: '契約' });
+    expect(writeBody(calls).record.usage).toEqual({ value: '契約' });
+    const blocked = stubKintone({
+      record: usageSpace('来客用'),
+      reservations: [
+        {
+          $id: { value: '90' },
+          $revision: { value: '1' },
+          parking: { value: 'B-7' },
+          start_at: { value: `${addDays(today(), 60)}T01:00:00Z` },
+          end_at: { value: `${addDays(today(), 60)}T03:00:00Z` },
+          status: { value: '予約中' },
+        },
+      ],
+    });
+    expect((await send()).status).toBe(400);
+    expect(writeBody(blocked)).toBeUndefined();
   });
 
   it('トークンに編集の権限がなければ、その旨を返す', async () => {
