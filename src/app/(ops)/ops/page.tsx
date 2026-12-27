@@ -1,9 +1,9 @@
 import OpsPortalHome from '@/components/ops/OpsPortalHome';
 import { opsPortalMetadata } from '@/shared/metadata';
 
-export const metadata = opsPortalMetadata('運用ダッシュボード');
+export const metadata = opsPortalMetadata('ダッシュボード');
 
-// 運用ダッシュボード（組合運用ページの入口）。持っている役割のページへのカードを並べる
+// ダッシュボード（組合運用ページの入口）。発信の状況・自動登録の結果・アクセス解析を出す
 export default function OpsPortalPage() {
   return <OpsPortalHome />;
 }

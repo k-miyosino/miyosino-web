@@ -1,6 +1,7 @@
 import {
   KohoAnnouncementInput,
   KohoAnnouncementPreview,
+  KohoImportLog,
   KohoLinks,
   KohoNotice,
   KohoRequests,
@@ -229,4 +230,13 @@ export async function testSendLine(
   if (!response.ok)
     await throwWithMessages(response, 'テスト送信できませんでした');
   return (await response.json()) as { sentTo: number };
+}
+
+/** 自動登録の結果（事務員・システム管理）。トークンがまだなければ KohoNotConfiguredError */
+export async function fetchImportLog(): Promise<KohoImportLog> {
+  const response = await requestKoho('/koho/import-log');
+  if (!response.ok) {
+    throw new Error(`読み込みに失敗しました（${response.status}）`);
+  }
+  return (await response.json()) as KohoImportLog;
 }

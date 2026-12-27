@@ -1,7 +1,5 @@
 'use client';
 
-import Link from 'next/link';
-
 /**
  * 組合員専用ページの中の、役割ごとのページ（事務員専用ページ・広報ページ）で使う部品。
  * トップに「ログイン中」のカードと、やることのメニューのカードを並べ、押すとその画面だけを出す
@@ -128,22 +126,5 @@ export function MenuCard({
         </span>
       )}
     </button>
-  );
-}
-
-/** 別のページへ移るカード（見た目は MenuCard と同じ） */
-export function MenuLinkCard({
-  title,
-  description,
-  href,
-}: Readonly<{ title: string; description: string; href: string }>) {
-  return (
-    <Link
-      href={href}
-      className="text-left border-2 rounded-2xl p-6 flex flex-col gap-2 min-h-36 transition-colors bg-white border-blue-700 hover:bg-blue-50"
-    >
-      <span className="text-xl font-bold text-blue-800">{title} →</span>
-      <span className="text-base text-gray-600">{description}</span>
-    </Link>
   );
 }

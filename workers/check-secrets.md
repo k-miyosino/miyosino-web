@@ -35,7 +35,7 @@ npx wrangler secret list --config wrangler.announcements.toml
 cat workers/.dev.vars | grep JWT_SECRET
 ```
 
-現在の設定値: `xeEIbjw6fbW4BevxDmvv78xV5FqRjGDIrhmwuMI2iMA=`
+値はファイルやチャットに書かないこと（このリポジトリは公開されている）。
 
 ## 4. 両方のWorkerで同じJWT_SECRETが設定されているか確認
 
@@ -53,7 +53,7 @@ cd workers
 openssl rand -base64 32
 
 # 既存の値を使う場合（.dev.varsから）:
-# xeEIbjw6fbW4BevxDmvv78xV5FqRjGDIrhmwuMI2iMA=
+# （値は手元の .dev.vars を見る。ここには書かない）
 
 # auth Workerに設定
 npx wrangler secret put JWT_SECRET --config wrangler.auth.toml

@@ -8,7 +8,7 @@ import {
   handleAuthCallback,
 } from '@/shared/utils/auth';
 import { AnnouncementsSection, MemberNavigation } from '@/components/member';
-import { currentOpsRoles } from '@/components/ops/opsRoles';
+import { currentRoleLabels } from '@/components/ops/opsMenu';
 
 // Note: metadata export is not supported in client components
 // Move metadata to layout.tsx if needed
@@ -52,7 +52,7 @@ export default function MemberPage() {
       }
 
       console.log('[Member Page] Authenticated, showing page');
-      setOpsRoleLabels(currentOpsRoles().map((role) => role.label));
+      setOpsRoleLabels(currentRoleLabels());
       setIsLoading(false);
     }
 

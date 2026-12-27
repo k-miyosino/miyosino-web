@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import OpsDashboard from '@/components/member/ops/OpsDashboard';
 
 /**
- * IT委員のページ（/ops/it/）。IT委員の仕事ごとにタブで切り替える（OPS-PORTAL.md 2 章）。
+ * システム管理（/ops/it/。以前のIT委員のページ）。仕事ごとにタブで切り替える（OPS-PORTAL.md 2 章）。
  * - ホームページの運用: 以前の運用ダッシュボード。中のタブ（概要・定期タスクなど）はそのまま
  * - kintone の管理: 組合員の入居・退去などに合わせた kintone のユーザーの登録・変更（これから作る）
  * - 組合費収納管理アプリ: 証明書の更新などの定期タスク・秘密情報・ソースコード・構成の説明（これから作る）
@@ -47,7 +47,7 @@ export default function OpsItHome() {
     <div className="space-y-6">
       <div
         role="tablist"
-        aria-label="IT委員の仕事"
+        aria-label="システム管理の仕事"
         className="flex flex-wrap gap-2 rounded-xl bg-slate-200/70 p-1.5"
       >
         {IT_SECTIONS.map(({ id, label }) => (
