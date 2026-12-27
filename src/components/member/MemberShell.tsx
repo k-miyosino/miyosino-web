@@ -27,6 +27,7 @@ import { MEMBER_MENU, MemberIcon, findMemberMenu } from './memberMenu';
 
 /**
  * 組合員専用ページ（/member/）の外枠。すべてのページに、青いバー（団地名・ログイン中の人・ログアウト）とメニューを出す。
+ * 高齢の利用者が多いので、組合運用ページのバーより文字とボタンを大きくしている（ボタンは高さ 48px）。
  * バーはスクロールしても上に残る。メニューは、パソコンではバーの下（同じく残る）、スマホ・タブレットでは画面の下に置く
  */
 export default function MemberShell({
@@ -253,7 +254,7 @@ const TAB_ITEMS = MEMBER_MENU.filter((item) => item.tabLabel);
 const MORE_ITEMS = MEMBER_MENU.filter((item) => !item.tabLabel);
 
 function tabClass(current: boolean): string {
-  return `flex w-full flex-col items-center justify-center gap-0.5 h-18 text-base whitespace-nowrap ${
+  return `flex w-full flex-col items-center justify-center gap-0.5 h-18 text-base max-[359px]:text-sm whitespace-nowrap ${
     current ? 'font-bold text-blue-800 bg-blue-100' : 'text-slate-600'
   }`;
 }
