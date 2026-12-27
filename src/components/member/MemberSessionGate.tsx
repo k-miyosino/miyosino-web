@@ -21,11 +21,13 @@ export default function MemberSessionGate({
     if (ready) return;
     let cancelled = false;
     silentRefresh()
-      .catch(() => false)
       .then((refreshed) => {
         if (cancelled) return;
         if (refreshed) setReady(true);
         else redirectToLogin();
+      })
+      .catch(() => {
+        if (!cancelled) redirectToLogin();
       });
     return () => {
       cancelled = true;
