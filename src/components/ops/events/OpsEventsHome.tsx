@@ -25,19 +25,32 @@ import {
   KohoEvents,
   KohoKintoneApp,
 } from '@/types/koho';
+import { CalendarView, weekDays } from './calendarView';
+import EventCalendarNav from './EventCalendarNav';
 import EventDayPanel from './EventDayPanel';
 import EventForm from './EventForm';
 import EventMonthCalendar from './EventMonthCalendar';
+import EventTimeGrid from './EventTimeGrid';
+import EventWeekList from './EventWeekList';
+import EventYearCalendar from './EventYearCalendar';
 import {
   EventDraft,
   copyDraft,
   datePart,
+  dayLabel,
   draftOf,
   eventsOnDay,
   newDraft,
 } from './eventDraft';
 
 type LoadState = 'loading' | 'ready' | 'failed' | 'notConfigured';
+
+const GUIDES: Record<CalendarView, string> = {
+  year: '色の付いた日に予定があります。月を押すと、その月を開きます。',
+  month: '日を押すと、その日の予定が出ます。登録・直す・消すのもそこからです。',
+  week: '日や予定を押すと、その日の予定が出ます。登録・直す・消すのもそこからです。',
+  day: '空いている時間を押すと、その時刻から登録できます。',
+};
 
 interface Editing {
   current: KohoEvent | null;
@@ -53,7 +66,9 @@ export default function OpsEventsHome() {
   const [data, setData] = useState<KohoEvents | null>(null);
   const [state, setState] = useState<LoadState>('loading');
   const [selected, setSelected] = useState(today);
-  const [month, setMonth] = useState(today.slice(0, 7));
+  const [view, setView] = useState<CalendarView>('month');
+  // いま見ている日。年・月の表示では、選んだ日（selected）を残したまま、ほかの月を見られる
+  const [shown, setShown] = useState(today);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const topRef = useRef<HTMLDivElement>(null);
@@ -79,13 +94,27 @@ export default function OpsEventsHome() {
 
   const pickDay = (date: string) => {
     setSelected(date);
-    setMonth(date.slice(0, 7));
+    setShown(date);
     setDone(null);
     // スマホでは、その日の予定がカレンダーの下に隠れるので見せる
     panelRef.current?.scrollIntoView?.({
       behavior: 'smooth',
       block: 'nearest',
     });
+  };
+  /** 前・次・今日・日付の指定。週と日の表示では、見ている日の予定を出す */
+  const show = (date: string) => {
+    setShown(date);
+    if (view === 'week' || view === 'day' || date === today) setSelected(date);
+    setDone(null);
+  };
+  const changeView = (next: CalendarView) => {
+    // 選んだ日が見えていれば、その日を含む週・日を開く
+    const unit = view === 'year' ? 4 : 7;
+    const date = selected.startsWith(shown.slice(0, unit)) ? selected : shown;
+    setView(next);
+    setShown(date);
+    if (next === 'week' || next === 'day') setSelected(date);
   };
   const edit = (next: Editing | null) => {
     setEditing(next);
@@ -115,7 +144,7 @@ export default function OpsEventsHome() {
     );
     edit(null);
     setSelected(datePart(saved.start));
-    setMonth(saved.start.slice(0, 7));
+    setShown(datePart(saved.start));
     setDone(`「${saved.title}」を${current ? '直しました' : '登録しました'}`);
   }
 
@@ -130,6 +159,19 @@ export default function OpsEventsHome() {
     );
     setDone(`「${event.title}」を消しました`);
   }
+
+  const week = weekDays(shown);
+  const calendar = {
+    today,
+    selected,
+    events: data?.events ?? [],
+    colorOf,
+    onPickDay: pickDay,
+  };
+  const addAt = (date: string, time: string) => {
+    setSelected(date);
+    edit({ current: null, initial: newDraft(date, time) });
+  };
 
   return (
     <div
@@ -187,24 +229,55 @@ export default function OpsEventsHome() {
       )}
       {data && !editing && (
         <>
-          <p className="text-base text-gray-600">
-            日を押すと、その日の予定が出ます。登録・直す・消すのもそこからです。
-          </p>
+          <p className="text-base text-gray-600">{GUIDES[view]}</p>
           {done && (
             <output className="block bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-xl p-4 text-lg font-bold">
               {done}
             </output>
           )}
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start">
-            <EventMonthCalendar
-              month={month}
+          <EventCalendarNav
+            view={view}
+            date={shown}
+            today={today}
+            onChangeView={changeView}
+            onChangeDate={show}
+          />
+          {view === 'year' && (
+            <EventYearCalendar
+              year={shown.slice(0, 4)}
               today={today}
-              selected={selected}
               events={data.events}
-              colorOf={colorOf}
-              onChangeMonth={setMonth}
-              onPickDay={pickDay}
+              onPickMonth={(month) => {
+                setShown(`${month}-01`);
+                setView('month');
+              }}
             />
+          )}
+          <div
+            className={
+              view === 'year'
+                ? 'hidden'
+                : 'grid gap-5 lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start'
+            }
+          >
+            {view === 'month' && (
+              <EventMonthCalendar month={shown.slice(0, 7)} {...calendar} />
+            )}
+            {view === 'week' && (
+              <section aria-label={`${dayLabel(week[0])}からの週`}>
+                <div className="lg:hidden">
+                  <EventWeekList dates={week} {...calendar} />
+                </div>
+                <div className="hidden lg:block">
+                  <EventTimeGrid dates={week} onAddAt={addAt} {...calendar} />
+                </div>
+              </section>
+            )}
+            {view === 'day' && (
+              <section aria-label={`${dayLabel(shown)}の時間の表`}>
+                <EventTimeGrid dates={[shown]} onAddAt={addAt} {...calendar} />
+              </section>
+            )}
             <div ref={panelRef} className="scroll-mb-24">
               <EventDayPanel
                 key={selected}

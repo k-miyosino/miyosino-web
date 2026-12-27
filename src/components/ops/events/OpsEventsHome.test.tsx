@@ -171,6 +171,40 @@ describe('予定のカレンダー', () => {
     ).toBeTruthy();
   });
 
+  it('年・月・週・日を切り替える。選んだ日を持ったまま動く', async () => {
+    await openDay(/^1月10日/);
+    press('週');
+    expect(
+      screen.getByRole('region', { name: '1月10日（日）からの週' })
+    ).toBeTruthy();
+    press('次の週');
+    expect(
+      screen.getByRole('heading', { name: '1月17日（日）の予定' })
+    ).toBeTruthy();
+    press('日');
+    press('前の日');
+    // 空いている時間から登録すると、その日と時刻が入る
+    press('1月16日（土） 14時から登録する');
+    expect(
+      (screen.getByLabelText('始まりの時刻') as HTMLInputElement).value
+    ).toBe('14:00');
+    expect(
+      (screen.getByLabelText('始まりの日') as HTMLInputElement).value
+    ).toBe('2027-01-16');
+    press('やめる');
+    press('年');
+    press('前の年');
+    press('1月 予定 1 件');
+    expect(
+      screen.getByRole('button', { name: '1月11日 どんど焼き2026' })
+    ).toBeTruthy();
+    // 見ている月に選んだ日がなければ、その月の 1 日から開く
+    press('日');
+    expect(
+      screen.getByRole('heading', { name: '1月1日（木）の予定' })
+    ).toBeTruthy();
+  });
+
   it('設定がまだなら、kintone で登録できるようにする', async () => {
     fetchMock.mockRejectedValue(new KohoNotConfiguredError());
     linksMock.mockResolvedValue({
