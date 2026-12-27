@@ -307,7 +307,7 @@ export interface ParkingUsageSpace {
   periods: ParkingPeriod[];
   /** start: 来客用にする、end: 来客用を終える、none: どちらもできない（reason に理由） */
   mode: 'start' | 'end' | 'none';
-  /** 来客用を終えるときに書き換える期間 */
+  /** 来客用を終えるときに書き換える期間。いつでも予約できる来客用（有効期間の行がない）は null */
   current: ParkingPeriod | null;
   reason: string;
 }

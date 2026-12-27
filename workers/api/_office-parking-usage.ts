@@ -4,12 +4,13 @@
  *
  * - 来客用にする: 用途を「来客用」にし、有効期間に行を 1 つ足す（期間の名前は SWITCH_LABEL。終了日が空なら終わり未定）
  * - 来客用を終える: いまの期間の行の終了日を、来客用の最後の日にする。用途はすぐには変えない（最後の日までの予約を表に出すため）
+ *   有効期間の行がない（いつでも予約できる）来客用は、最後の日までの行を足して終える
  * - 用途を「契約」に戻す: この画面で足した期間がすべて終わったら、毎日の定期実行が戻す（事務員は用途を気にしなくてよい）
  * だれがいつ切り替えたかは、M_駐車場の備考に 1 行足す（kintone の更新者は API トークンの名前になるため）
  */
 
 import { Parsed, isValidDate } from './_office-ledger';
-import { Period, addDays } from './_office-parking';
+import { MAX_RESERVATION_DAYS, Period, addDays } from './_office-parking';
 
 type Field<T> = { value: T };
 
@@ -63,7 +64,7 @@ export interface UsageSpaceView {
   periods: Period[];
   /** できること。start: 来客用にする、end: 来客用を終える、none: どちらもできない（reason に理由） */
   mode: 'start' | 'end' | 'none';
-  /** 来客用を終えるときに書き換える期間（mode が end のとき） */
+  /** 来客用を終えるときに書き換える期間（mode が end のとき。有効期間の行がない来客用は null） */
   current: Period | null;
   reason: string;
 }
@@ -119,8 +120,7 @@ export function toUsageSpaceView(record: UsageSpaceRecord, today: string): Usage
   let reason = '';
   if (index >= 0) mode = 'end';
   else if (usage === VISITOR && valid.length === 0) {
-    mode = 'none';
-    reason = 'いつでも予約できる来客用駐車場です（有効期間の行がありません）。切り替えはいりません';
+    mode = 'end';
   } else if (usage !== CONTRACT && usage !== VISITOR) {
     mode = 'none';
     reason = `用途が「${usage || 'なし'}」の駐車場は切り替えられません`;
@@ -218,7 +218,8 @@ export function planStart(
   if (space.availability === '廃止') return { ok: false, errors: ['廃止した駐車場は切り替えられません'] };
   if (space.mode === 'none') return { ok: false, errors: [space.reason] };
   if (space.mode === 'end') {
-    return { ok: false, errors: [`もう来客用にしています（${formatPeriod(space.current?.start ?? '', space.current?.end ?? '')}）。終えるときは「来客用を終える」を使ってください`] };
+    const period = space.current ? formatPeriod(space.current.start, space.current.end) : 'いつでも';
+    return { ok: false, errors: [`もう来客用にしています（${period}）。終えるときは「来客用を終える」を使ってください`] };
   }
   const errors: string[] = [];
   if (input.start < today) errors.push('来客用にする最初の日は、今日か今日より後にしてください');
@@ -241,7 +242,8 @@ export function planStart(
 
 /**
  * 来客用を終える。いまの期間の終了日を最後の日にする（最初の日の前の日なら、その行を消す＝来客用にするのをやめる）。
- * この画面で足した期間がそれで全部終わっていれば（最後の日が昨日以前）、用途もすぐ契約に戻す
+ * この画面で足した期間がそれで全部終わっていれば（最後の日が昨日以前）、用途もすぐ契約に戻す。
+ * 行を消して 1 つも残らないときも戻す（来客用のままだと「いつでも予約できる」になってしまうため）
  */
 export function planEnd(
   space: UsageSpaceView,
@@ -250,6 +252,7 @@ export function planEnd(
   today: string,
   clerk: string
 ): Parsed<UsagePlan> {
+  if (space.usage === VISITOR && !rows.some(isValidRow)) return planEndAlways(rows, input, today, clerk);
   const index = space.usage === VISITOR ? currentRowIndex(rows, today) : -1;
   if (index < 0) return { ok: false, errors: ['いま来客用にしている期間がありません'] };
   const target = rows[index];
@@ -266,7 +269,7 @@ export function planEnd(
   }
   if (errors.length > 0) return { ok: false, errors };
   const next = removed ? rows.filter((_, i) => i !== index) : rows.map((row, i) => (i === index ? changed : row));
-  const revert = shouldRevertToContract(next, today);
+  const revert = shouldRevertToContract(next, today) || (target.label === SWITCH_LABEL && !next.some(isValidRow));
   const range = removed ? formatPeriod(target.start, target.end) : formatPeriod(target.start, input.lastDay);
   const what = removed ? `来客用にするのをやめる（${range}）` : `来客用を終える ${range}`;
   return {
@@ -277,6 +280,27 @@ export function planEnd(
       noteLine: `${today} ${what}${revert ? '・用途を契約に戻す' : ''}（受付: ${clerk}）`,
       // 最後の日の翌日から、もとの期間の終わりまでに予約が残っていれば断る
       reservationCheck: { from: addDays(input.lastDay, 1), to: target.end },
+    },
+  };
+}
+
+/**
+ * 有効期間の行がない（いつでも予約できる）来客用を終える。最後の日までの期間の行を足し、あとは期間のある来客用と同じに扱う。
+ * 行の始まりは、いま停めている予約がすべて期間に収まるように、予約の長さの上限だけ前にする。
+ * 最後の日が昨日なら、行を足さずにすぐ契約に戻す
+ */
+function planEndAlways(rows: PeriodRow[], input: { lastDay: string }, today: string, clerk: string): Parsed<UsagePlan> {
+  const yesterday = addDays(today, -1);
+  if (input.lastDay < yesterday) return { ok: false, errors: ['来客用の最後の日は、昨日より前にはできません'] };
+  const revert = input.lastDay === yesterday;
+  const row: PeriodRow = { label: SWITCH_LABEL, start: addDays(today, -MAX_RESERVATION_DAYS), end: input.lastDay };
+  return {
+    ok: true,
+    value: {
+      usage: revert ? CONTRACT : VISITOR,
+      rows: revert ? rows : [...rows, row],
+      noteLine: `${today} いつでも予約できる来客用を終える 〜${input.lastDay}${revert ? '・用途を契約に戻す' : ''}（受付: ${clerk}）`,
+      reservationCheck: { from: addDays(input.lastDay, 1), to: '' },
     },
   };
 }
