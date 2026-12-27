@@ -27,7 +27,7 @@ import { MEMBER_MENU, findMemberMenu } from './memberMenu';
 /**
  * 組合員専用ページ（/member/）の外枠。すべてのページに、青いバー（団地名・ログイン中の人・ログアウト）とメニューを出す。
  * 高齢の利用者が多いので、組合運用ページのバーより文字とボタンを大きくしている（ボタンは高さ 48px）。
- * バーはスクロールしても上に残る。メニューは、パソコンではバーの下（同じく残る）、スマホ・タブレットでは画面の下に置く
+ * バーはスクロールしても上に残る。メニューは、パソコンでは左（同じく残る）、スマホ・タブレットでは画面の下に置く
  */
 export default function MemberShell({
   children,
@@ -95,7 +95,7 @@ function MemberFrame({ children }: Readonly<{ children: ReactNode }>) {
     // --chat-bottom: チャットのボタンを、下のメニューに重ならない高さに上げる（ChatWidget）
     <div className="min-h-screen bg-slate-100 text-gray-900 flex flex-col max-lg:[--chat-bottom:calc(5.5rem+env(safe-area-inset-bottom))]">
       <header className="sticky top-0 z-40 bg-blue-800 text-white">
-        <div className="max-w-7xl mx-auto flex items-center gap-3 h-16 px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-3 h-16 px-4 sm:px-6 lg:px-5">
           <Link href="/member" className="flex items-center gap-2 shrink-0">
             <span className="w-10 h-10 shrink-0 rounded-lg overflow-hidden bg-white">
               <Image
@@ -127,7 +127,7 @@ function MemberFrame({ children }: Readonly<{ children: ReactNode }>) {
               href="/"
               className="flex shrink-0 items-center h-12 rounded-lg border border-blue-300 hover:bg-blue-700 text-base px-3"
             >
-              ホームページへ
+              公開ページへ
             </Link>
             <button
               type="button"
@@ -163,7 +163,7 @@ function MemberFrame({ children }: Readonly<{ children: ReactNode }>) {
               href="/"
               className="flex items-center justify-center min-h-12 rounded-xl border border-blue-300 text-lg"
             >
-              ホームページへ
+              公開ページへ
             </Link>
             <button
               type="button"
@@ -176,37 +176,39 @@ function MemberFrame({ children }: Readonly<{ children: ReactNode }>) {
         )}
       </header>
 
-      <nav
-        aria-label="組合員専用ページのメニュー"
-        className="hidden lg:block sticky top-16 z-30 bg-white border-b border-slate-300 shadow-sm"
-      >
-        <ul className="max-w-7xl mx-auto flex px-5">
-          {MEMBER_MENU.map(({ href, label, icon: Icon }) => (
-            <li key={href}>
-              <Link
-                href={href}
-                aria-current={current?.href === href ? 'page' : undefined}
-                className={`flex items-center gap-1.5 h-14 px-3 border-b-4 text-lg whitespace-nowrap ${
-                  current?.href === href
-                    ? 'border-blue-700 text-blue-800 font-bold'
-                    : 'border-transparent text-slate-700 hover:text-blue-800 hover:bg-blue-50'
-                }`}
-              >
-                <Icon
-                  className="hidden xl:block w-6 h-6 shrink-0"
-                  aria-hidden="true"
-                />
-                {label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
-      <main className="flex-1">
-        <MemberSessionGate key={pathname}>{children}</MemberSessionGate>
-      </main>
-      <MemberFooter />
+      <div className="flex flex-1">
+        <div className="hidden lg:block w-60 shrink-0 bg-white border-r border-slate-300">
+          <nav
+            aria-label="組合員専用ページのメニュー"
+            className="sticky top-16 max-h-[calc(100dvh-4rem)] overflow-y-auto py-3"
+          >
+            <ul>
+              {MEMBER_MENU.map(({ href, label, icon: Icon }) => (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    aria-current={current?.href === href ? 'page' : undefined}
+                    className={`flex items-center gap-3 min-h-13 pl-4 pr-3 border-l-4 text-lg whitespace-nowrap ${
+                      current?.href === href
+                        ? 'border-blue-700 bg-blue-50 text-blue-800 font-bold'
+                        : 'border-transparent text-slate-700 hover:text-blue-800 hover:bg-blue-50'
+                    }`}
+                  >
+                    <Icon className="w-6 h-6 shrink-0" aria-hidden="true" />
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+        <div className="flex-1 min-w-0 flex flex-col">
+          <main className="flex-1">
+            <MemberSessionGate key={pathname}>{children}</MemberSessionGate>
+          </main>
+          <MemberFooter />
+        </div>
+      </div>
       <BottomMenu
         label="組合員専用ページの下のメニュー"
         color="blue"
