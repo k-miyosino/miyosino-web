@@ -1,17 +1,12 @@
 'use client';
 
-import { ReactNode, useSyncExternalStore } from 'react';
-import {
-  ArrowDownTrayIcon,
-  ChartBarIcon,
-  PaperAirplaneIcon,
-} from '@heroicons/react/24/outline';
+import { ReactNode } from 'react';
+import { ChartBarIcon, PaperAirplaneIcon } from '@heroicons/react/24/outline';
 import { GroupTitle } from '@/components/member/MemberMenu';
 import { OperationId } from '@/shared/permissions/opsOperations';
 import { importAttention, publishAttention } from './attention';
 import OpsAnalytics from './OpsAnalytics';
 import OpsAttention from './OpsAttention';
-import OpsImportStatus from './OpsImportStatus';
 import OpsPageTitle from './OpsPageTitle';
 import OpsPublishStatus, {
   ANNOUNCEMENT_SOURCE,
@@ -19,22 +14,17 @@ import OpsPublishStatus, {
   MEETING_SOURCE,
   PublishState,
 } from './OpsPublishStatus';
-import { OpsIcon, currentOperations } from './opsMenu';
+import type { OpsIcon } from './opsMenu';
 import { useImportLog, usePublishRows } from './useDashboardStatus';
-
-// 役割は JWT から読む。サーバーで書き出すとき（localStorage がない）は何も持っていないとみなす
-const subscribe = () => () => {};
-const readOperations = () => currentOperations().join(',');
-const nothing = () => '';
+import { useCan } from './useOperations';
 
 /**
  * ダッシュボード（/ops/）。メニューは左にあるので、ここには今の状況だけを出す（OPS-PORTAL.md 3-3）:
- * 確かめてほしいこと・発信の状況・自動登録の結果・アクセス解析。それぞれ、見られる役割の人にだけ出す。
+ * 確かめてほしいこと・発信の状況・アクセス解析。それぞれ、見られる役割の人にだけ出す。
  * 役割がない人には、外枠（OpsShell）が案内を出すので、ここには来ない
  */
 export default function OpsPortalHome() {
-  const operationIds = useSyncExternalStore(subscribe, readOperations, nothing);
-  const can = (id: OperationId) => operationIds.split(',').includes(id);
+  const can = useCan();
 
   return (
     <div className="max-w-6xl space-y-8">
@@ -51,7 +41,10 @@ export default function OpsPortalHome() {
   );
 }
 
-/** 確かめてほしいことは、発信の状況と自動登録の結果の両方から集めるので、ここでまとめて読む */
+/**
+ * 確かめてほしいことは、発信の状況と自動登録の記録の両方から集めるので、ここでまとめて読む。
+ * 自動登録の結果そのものは「組合員への発信」に出す（OpsPublishHome）
+ */
 function Status({
   can,
   showImport,
@@ -66,7 +59,13 @@ function Status({
     { source: MEETING_SOURCE, ...meetings },
   ];
   const items = [
-    ...(importLog.data ? importAttention(importLog.data, new Date()) : []),
+    ...(importLog.data
+      ? importAttention(
+          importLog.data,
+          new Date(),
+          can('circulars') ? '/ops/publish' : null
+        )
+      : []),
     ...states.flatMap(({ source, data }) =>
       publishAttention(
         source.title,
@@ -89,15 +88,6 @@ function Status({
       >
         <OpsPublishStatus states={states} can={can} />
       </Section>
-      {showImport && (
-        <Section
-          title="自動登録の結果"
-          icon={ArrowDownTrayIcon}
-          description="NAS のフォルダに置いた配布資料・会議情報を、kintone に登録した結果です"
-        >
-          <OpsImportStatus {...importLog} />
-        </Section>
-      )}
     </>
   );
 }

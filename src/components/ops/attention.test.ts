@@ -26,8 +26,8 @@ const log = (overrides = {}): KohoImportLog =>
 
 describe('importAttention', () => {
   it('うまくいっていれば何も出さない。記録がないときも出さない', () => {
-    expect(importAttention(log(), now)).toEqual([]);
-    expect(importAttention({ ...log(), runs: [] }, now)).toEqual([]);
+    expect(importAttention(log(), now, null)).toEqual([]);
+    expect(importAttention({ ...log(), runs: [] }, now, null)).toEqual([]);
   });
 
   it('登録できなかった件数と、止まっていることを知らせる', () => {
@@ -37,14 +37,27 @@ describe('importAttention', () => {
         rejected: 1,
         failed: 2,
         runAt: '2026-12-20T03:00:00Z',
+        errors: '名前が違う\n2 行目',
       }),
-      now
+      now,
+      '/ops/publish'
     );
     expect(items.map((item) => item.id)).toEqual([
       'import-error',
       'import-stale',
     ]);
     expect(items[0].title).toContain('3 件');
+    expect(items[0].detail).toBe('名前が違う');
+    expect(items[0]).toMatchObject({ href: '/ops/publish', external: false });
+  });
+
+  it('結果のページを開けない役割には、kintone の記録へつなぐ', () => {
+    const [item] = importAttention(
+      log({ result: 'エラーあり', rejected: 1 }),
+      now,
+      null
+    );
+    expect(item).toMatchObject({ href: log().listUrl, external: true });
   });
 });
 
