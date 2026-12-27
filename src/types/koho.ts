@@ -17,8 +17,10 @@ export interface KohoMicrocms {
 
 export interface KohoLinks {
   me: { code: string; name: string };
+  /** 使える操作のアプリだけ */
   kintone: KohoKintoneApp[];
-  microcms: KohoMicrocms;
+  /** 公開ページの中身を直せる人（広報委員）にだけ返る */
+  microcms?: KohoMicrocms;
 }
 
 /** 「言葉で頼む」の依頼（workers/api/_koho-requests.ts の KohoRequestView と合わせる） */
