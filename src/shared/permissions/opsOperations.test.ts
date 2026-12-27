@@ -15,16 +15,17 @@ const MEMBER_OPERATIONS = [
 ];
 
 describe('allowedOperations', () => {
-  it('事務員は、組合員への発信・台帳（ホームページの中身・言葉で頼むは使えない）', () => {
+  it('事務員は、組合員への発信・台帳・引落の状況（ホームページの中身・言葉で頼むは使えない）', () => {
     expect(allowedOperations({ clerk: true })).toEqual([
       ...MEMBER_OPERATIONS,
       'ledger',
+      'dues',
       'publishStatus',
       'importLog',
     ]);
   });
 
-  it('広報委員は、組合員への発信・ホームページの中身・言葉で頼む（台帳は使えない）', () => {
+  it('広報委員は、組合員への発信・ホームページの中身・言葉で頼む（台帳・引落の状況は使えない）', () => {
     expect(allowedOperations({ koho: true })).toEqual([
       ...MEMBER_OPERATIONS,
       'siteContent',
@@ -33,7 +34,7 @@ describe('allowedOperations', () => {
     ]);
   });
 
-  it('システム管理だけなら、お知らせも台帳も使えない。役割なしでは、どれも使えない', () => {
+  it('システム管理だけなら、お知らせも台帳も引落の状況も使えない。役割なしでは、どれも使えない', () => {
     expect(allowedOperations({ admin: true })).toEqual([
       'system',
       'publishStatus',

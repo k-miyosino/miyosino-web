@@ -1,5 +1,6 @@
 import {
   MemberParkingReservation,
+  OfficeDues,
   OfficeLedgerInput,
   OfficeLedgerLog,
   OfficeLedgerPreview,
@@ -144,6 +145,11 @@ export function fetchOfficeUnitDetail(
 /** 駐車場の契約の一覧（終わったもの・無効のものも含む） */
 export function fetchOfficeParking(): Promise<OfficeParkingList> {
   return requestOfficeApi<OfficeParkingList>('/office/parking');
+}
+
+/** 引落の状況（請求・入金と、未入金の住戸。見るだけ） */
+export function fetchOfficeDues(): Promise<OfficeDues> {
+  return requestOfficeApi<OfficeDues>('/office/dues');
 }
 
 /** 台帳がどう変わるかを確かめる（書き込まない）。入力の誤りは OfficeInputError で返る */

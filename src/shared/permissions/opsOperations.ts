@@ -7,7 +7,7 @@
  * このファイルは Worker（workers/api/koho.ts）からも読み込むので、ほかのファイルを読み込まないこと。
  * 広報の依頼（koho-edit.yml）が直してよい範囲（src/shared/constants/）には置かないこと。
  *
- * ledger と system は画面の出し分けだけに使う。データは office・ops の Worker が、今までどおり自分で判定する
+ * ledger・dues・system は画面の出し分けだけに使う。データは office・ops の Worker が、今までどおり自分で判定する
  */
 
 /** 役割。JWT の印の名前と同じ（clerk: 事務員、koho: 広報委員、admin: システム管理） */
@@ -31,6 +31,8 @@ export const OPERATION_ROLES = {
   siteRequests: ['koho'],
   /** 台帳の管理（住戸・名義変更・駐車場の契約と予約） */
   ledger: ['clerk'],
+  /** 引落の状況（請求・入金と未入金の住戸。見るだけ）。滞納の情報なので、広げるときは OPS-PORTAL.md 2-2 を見る */
+  dues: ['clerk'],
   /** システム管理（ホームページの運用など） */
   system: ['admin'],
   /** ダッシュボードの「発信の状況」（組合員専用ページに出ているもの。組合員ならだれでも読める API を使う） */

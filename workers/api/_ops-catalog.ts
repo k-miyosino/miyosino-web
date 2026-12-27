@@ -388,6 +388,21 @@ export const OPS_SECRETS: OpsSecret[] = [
     after: 'トークンが 1 つでも足りないと、そのアプリを使うところが 500 になり、Worker のログに「app ○○ のトークンがありません」と出る',
   },
   {
+    id: 'kintone-billing-read-token',
+    category: 'office',
+    name: 'KINTONE_BILLING_READ_TOKEN',
+    purpose:
+      '組合運用ページの「引落の状況」が T_請求を読む（閲覧だけ。滞納の情報なので事務員にだけ返す。OPS-PORTAL.md 2-2）。書き込みのトークンのまとまり（KINTONE_API_TOKEN_OFFICE）には入れない',
+    registeredIn: [worker('office')],
+    issuer: { label: 'kintone の T_請求の設定 → API トークン（閲覧だけ。請求アプリのトークンとは分ける）' },
+    rotate: [
+      'T_請求（本番 137・開発用 46）で、閲覧だけの API トークンを作り直して「アプリを更新」する',
+      'トークンの文字列だけを（アプリ ID は付けない）、wrangler secret put KINTONE_BILLING_READ_TOKEN --config wrangler.office.toml で設定する',
+      '「引落の状況」が開くのを確かめてから、古いトークンを消す（請求アプリのトークンは消さない）',
+    ],
+    after: 'トークンが違うと「引落の状況」だけが読めなくなる。台帳の管理には影響しない',
+  },
+  {
     id: 'koho-github-token',
     category: 'koho',
     name: 'KOHO_GITHUB_TOKEN',
@@ -784,6 +799,14 @@ export const OPS_SETTINGS: OpsSetting[] = [
       '事務員ページ: M_組合員駐車場契約（任意。設定しないと駐車場の表示・登録・更新ができない。設定するときは、このアプリのトークンも KINTONE_API_TOKEN_OFFICE に入れる）',
     registeredIn: [worker('office')],
     values: appIds('136', '43'),
+  },
+  {
+    id: 'kintone-app-id-billing',
+    name: 'KINTONE_APP_ID_BILLING',
+    purpose:
+      '組合運用ページの「引落の状況」: T_請求（任意。KINTONE_BILLING_READ_TOKEN と一緒に設定する。どちらかがないと「準備がまだできていません」と出る）',
+    registeredIn: [worker('office')],
+    values: appIds('137', '46'),
   },
   {
     id: 'kintone-app-id-parking-section',
