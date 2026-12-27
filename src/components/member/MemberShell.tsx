@@ -117,7 +117,9 @@ function MemberFrame({ children }: Readonly<{ children: ReactNode }>) {
             </span>
           </Link>
           <div className="ml-auto hidden lg:flex items-center gap-3 min-w-0">
-            {userName && <UserLabel name={userName} textSize="text-base" />}
+            {userName && (
+              <UserLabel name={userName} className="text-base text-white" />
+            )}
             {roles.length > 0 && (
               <OpsPageLink className="flex shrink-0 items-center gap-1 h-12 rounded-lg bg-white hover:bg-blue-50 text-blue-900 text-base font-bold px-3" />
             )}
@@ -151,7 +153,9 @@ function MemberFrame({ children }: Readonly<{ children: ReactNode }>) {
             id="member-account"
             className="lg:hidden absolute inset-x-0 top-16 max-h-[calc(100dvh-4rem)] overflow-y-auto flex flex-col gap-3 bg-blue-800 border-t border-blue-600 shadow-lg p-4"
           >
-            {userName && <UserLabel name={userName} textSize="text-lg" />}
+            {userName && (
+              <UserLabel name={userName} className="text-lg text-white" />
+            )}
             {roles.length > 0 && (
               <OpsPageLink className="flex items-center justify-center gap-2 min-h-12 rounded-xl bg-white text-blue-900 text-lg font-bold" />
             )}
