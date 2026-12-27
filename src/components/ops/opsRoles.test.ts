@@ -3,7 +3,12 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { OPS_ROLES, findRoleForPath, rolesFromFlags } from './opsRoles';
+import {
+  OPS_ROLES,
+  findOperationForPath,
+  findRoleForPath,
+  rolesFromFlags,
+} from './opsRoles';
 
 describe('rolesFromFlags', () => {
   it('持っている役割だけを、決まった順に並べる', () => {
@@ -49,5 +54,13 @@ describe('findRoleForPath', () => {
     for (const role of OPS_ROLES) {
       expect(role.href.startsWith('/ops/')).toBe(true);
     }
+  });
+});
+
+describe('findOperationForPath', () => {
+  it('お知らせを出すページだけを見分ける', () => {
+    expect(findOperationForPath('/ops/notice/')?.id).toBe('announcements');
+    expect(findOperationForPath('/ops/notices')).toBeUndefined();
+    expect(findOperationForPath('/ops/koho')).toBeUndefined();
   });
 });

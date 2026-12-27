@@ -11,10 +11,10 @@ const KOHO_API_ENDPOINT =
   process.env.NEXT_PUBLIC_KOHO_API_URL ||
   'https://miyosino-koho.anorimura-miyosino.workers.dev';
 
-/** 広報委員でないとき（koho Worker が 403 を返したとき）に投げる */
+/** 使える役割でないとき（koho Worker が 403 を返したとき）に投げる */
 export class KohoForbiddenError extends Error {
   constructor() {
-    super('このページは広報委員だけが使えます');
+    super('今のアカウントの役割では使えません');
     this.name = 'KohoForbiddenError';
   }
 }
