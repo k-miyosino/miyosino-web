@@ -81,14 +81,16 @@ export function addMinutes(local: string, minutes: number): string {
 const minutesBetween = (start: string, end: string) =>
   (Date.parse(`${end}:00Z`) - Date.parse(`${start}:00Z`)) / 60_000;
 
-export function newDraft(date: string): EventDraft {
+export function newDraft(date: string, startTime = DEFAULT_START): EventDraft {
+  // 遅い時刻から始めると、終わりは次の日になる
+  const end = addMinutes(`${date}T${startTime}`, DEFAULT_MINUTES);
   return {
     title: '',
     date,
-    endDate: date,
+    endDate: datePart(end),
     allDay: false,
-    startTime: DEFAULT_START,
-    endTime: timePart(addMinutes(`${date}T${DEFAULT_START}`, DEFAULT_MINUTES)),
+    startTime,
+    endTime: timePart(end),
     venue: '',
     category: '',
     owners: [],
@@ -265,7 +267,10 @@ export function draftErrors(
 }
 
 /** 予定がふさぐ時間。時刻なしはその日の終わりまで、終わりの時刻がなければ 1 時間とみなす */
-function span(event: { start: string; end: string | null }): [string, string] {
+export function eventSpan(event: {
+  start: string;
+  end: string | null;
+}): [string, string] {
   if (event.end && timePart(event.end) !== NO_TIME) {
     return [event.start, event.end];
   }
@@ -288,10 +293,10 @@ export function overlappingEvents(
 ): KohoEvent[] {
   if (!draft.venue || !draft.date || !draft.endDate) return [];
   if (!draft.allDay && !draft.startTime) return [];
-  const [start, end] = span(toInput(draft));
+  const [start, end] = eventSpan(toInput(draft));
   return events.filter((event) => {
     if (event.id === selfId || event.venue !== draft.venue) return false;
-    const [otherStart, otherEnd] = span(event);
+    const [otherStart, otherEnd] = eventSpan(event);
     return start < otherEnd && otherStart < end;
   });
 }

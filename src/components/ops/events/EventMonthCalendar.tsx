@@ -1,31 +1,16 @@
 'use client';
 
-import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 import { ColorScheme } from '@/components/member/colorSchemes';
 import {
-  addMonths,
   monthCalendarDays,
   weekday,
 } from '@/components/member/office/officeReservations';
-import { selectableYears } from '@/components/member/office/ParkingMonthCalendar';
 import { KohoEvent } from '@/types/koho';
 import { eventsOnDay } from './eventDraft';
+import { WEEKDAYS, weekdayColor } from './weekdays';
 
-const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
-const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 /** パソコンの升目に名前を出す数・スマホの升目に印を出す数 */
 const MAX_NAMES = 3;
-
-function weekdayColor(day: number): string {
-  if (day === 0) return 'text-red-700';
-  if (day === 6) return 'text-blue-700';
-  return 'text-gray-900';
-}
-
-const NAV_BUTTON =
-  'inline-flex items-center justify-center min-h-12 min-w-12 rounded-xl border-2 border-slate-300 bg-white text-gray-900 hover:border-ops';
-const SELECT =
-  'min-h-12 rounded-xl border-2 border-slate-300 bg-white pl-1 sm:pl-2 text-base sm:text-lg font-bold hover:border-ops';
 
 /** 予定の月のカレンダー。日を押すと、その日の予定を下（パソコンでは横）に出す */
 export default function EventMonthCalendar({
@@ -34,7 +19,6 @@ export default function EventMonthCalendar({
   selected,
   events,
   colorOf,
-  onChangeMonth,
   onPickDay,
 }: Readonly<{
   /** YYYY-MM */
@@ -43,7 +27,6 @@ export default function EventMonthCalendar({
   selected: string;
   events: KohoEvent[];
   colorOf: (category: string) => ColorScheme;
-  onChangeMonth: (month: string) => void;
   onPickDay: (date: string) => void;
 }>) {
   const [year, m] = month.split('-');
@@ -52,58 +35,6 @@ export default function EventMonthCalendar({
       aria-label={`${year}年${Number(m)}月のカレンダー`}
       className="flex flex-col gap-3"
     >
-      <div className="flex flex-wrap items-center gap-1 sm:gap-2">
-        <button
-          type="button"
-          aria-label="前の月"
-          className={NAV_BUTTON}
-          onClick={() => onChangeMonth(addMonths(month, -1))}
-        >
-          <ChevronLeftIcon className="w-6 h-6" aria-hidden="true" />
-        </button>
-        <select
-          aria-label="年"
-          className={SELECT}
-          value={Number(year)}
-          onChange={(e) => onChangeMonth(`${e.target.value}-${m}`)}
-        >
-          {selectableYears(month, today).map((y) => (
-            <option key={y} value={y}>
-              {y}年
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="月"
-          className={SELECT}
-          value={Number(m)}
-          onChange={(e) =>
-            onChangeMonth(`${year}-${e.target.value.padStart(2, '0')}`)
-          }
-        >
-          {MONTHS.map((n) => (
-            <option key={n} value={n}>
-              {n}月
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          aria-label="次の月"
-          className={NAV_BUTTON}
-          onClick={() => onChangeMonth(addMonths(month, 1))}
-        >
-          <ChevronRightIcon className="w-6 h-6" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className={`${NAV_BUTTON} px-2 sm:px-4 text-base font-bold`}
-          onClick={() => onPickDay(today)}
-        >
-          今日
-        </button>
-      </div>
-
       <div className="bg-white border border-slate-300 rounded-2xl overflow-hidden">
         <div
           className="grid grid-cols-7 bg-slate-100 border-b border-slate-300 text-base font-bold"
