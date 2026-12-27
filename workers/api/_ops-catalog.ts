@@ -446,6 +446,34 @@ export const OPS_SECRETS: OpsSecret[] = [
       'ホームページの「イベント情報」を読む events の KINTONE_API_TOKEN_EVENTS（閲覧だけ）や、自動登録のパソコンに入れたトークンとは別のもの。そちらは消さない',
   },
   {
+    id: 'kintone-circulars-write-token',
+    category: 'koho',
+    name: 'KINTONE_CIRCULARS_WRITE_TOKEN',
+    purpose: '組合運用ページで、回覧板・配布資料を配布資料アプリ（54）に登録する（OPS-PORTAL.md 2-6）',
+    registeredIn: [worker('koho')],
+    issuer: { label: 'kintone の配布資料アプリ（54）の設定 → API トークン（閲覧・追加）' },
+    rotate: [
+      '配布資料アプリ（54）の「アプリの設定 → API トークン」で、漏れたトークンを消して新しく作り（閲覧・追加）、「アプリを更新」する',
+      'wrangler secret put KINTONE_CIRCULARS_WRITE_TOKEN --config wrangler.koho.toml で設定する',
+    ],
+    after:
+      '組合員専用ページで読むトークンや、自動登録のパソコンに入れたトークンとは別のもの。そちらは消さない',
+  },
+  {
+    id: 'kintone-minutes-write-token',
+    category: 'koho',
+    name: 'KINTONE_MINUTES_WRITE_TOKEN',
+    purpose: '組合運用ページで、会議情報を会議情報アプリ（48）に登録し、議事録・音声をあとから足す（OPS-PORTAL.md 2-6）。予定とつなぐため KINTONE_EVENTS_WRITE_TOKEN も使う',
+    registeredIn: [worker('koho')],
+    issuer: { label: 'kintone の会議情報アプリ（48）の設定 → API トークン（閲覧・追加・編集）' },
+    rotate: [
+      '会議情報アプリ（48）の「アプリの設定 → API トークン」で、漏れたトークンを消して新しく作り（閲覧・追加・編集）、「アプリを更新」する',
+      'wrangler secret put KINTONE_MINUTES_WRITE_TOKEN --config wrangler.koho.toml で設定する',
+    ],
+    after:
+      '組合員専用ページで読むトークンや、自動登録のパソコンに入れたトークンとは別のもの。そちらは消さない',
+  },
+  {
     id: 'kintone-import-log-token',
     category: 'koho',
     name: 'KINTONE_IMPORT_LOG_TOKEN',
