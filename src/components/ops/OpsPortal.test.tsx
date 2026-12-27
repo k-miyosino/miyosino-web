@@ -4,7 +4,13 @@
  * ダッシュボードに役割に合う状況だけが出ること。Worker への通信とログインは差し替える
  */
 
-import { cleanup, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const flags = { clerk: false, koho: false, admin: false };
@@ -104,31 +110,20 @@ describe('ダッシュボード', () => {
     expect(overviewMock).not.toHaveBeenCalled();
   });
 
-  it('事務員には自動登録の結果を出し、失敗の理由も出す。アクセス解析は出さない', async () => {
+  it('自動登録のエラーは「確かめてほしいこと」で知らせ、結果のページへつなぐ', async () => {
     flags.clerk = true;
     importLogMock.mockResolvedValue({
       listUrl,
       runs: [run({ result: 'エラーあり', rejected: 1, errors: '名前が違う' })],
     });
     render(<OpsPortalHome />);
-    expect(await screen.findByText('エラーあり')).toBeTruthy();
-    expect(screen.getByText('名前が違う')).toBeTruthy();
-    expect(screen.queryByText(/新しい記録がありません/)).toBeNull();
-    expect(screen.queryByText('アクセス解析')).toBeNull();
-  });
-
-  it('自動登録の記録が途切れていれば知らせる。トークンがなければ準備中と出す', async () => {
-    flags.clerk = true;
-    importLogMock.mockResolvedValue({
-      listUrl,
-      runs: [run({ runAt: '2026-01-01T00:00:00Z' })],
+    const link = await screen.findByRole('link', {
+      name: /自動登録で 1 件登録できませんでした/,
     });
-    render(<OpsPortalHome />);
-    expect(await screen.findByText(/新しい記録がありません/)).toBeTruthy();
-    cleanup();
-    importLogMock.mockRejectedValue(new KohoNotConfiguredError());
-    render(<OpsPortalHome />);
-    expect(await screen.findByText(/準備がまだできていません/)).toBeTruthy();
+    expect(link.textContent).toContain('名前が違う');
+    expect(link.getAttribute('href')).toMatch(/^\/ops\/publish\/?$/);
+    expect(screen.queryByText('自動登録の結果')).toBeNull();
+    expect(screen.queryByText('アクセス解析')).toBeNull();
   });
 
   it('システム管理には、アクセス解析を出す', async () => {
@@ -141,8 +136,10 @@ describe('ダッシュボード', () => {
 });
 
 describe('外枠', () => {
-  const menu = () =>
-    screen
+  const nav = (name = '組合運用ページのメニュー') =>
+    within(screen.getByRole('navigation', { name }));
+  const menu = (name?: string) =>
+    nav(name)
       .getAllByRole('listitem')
       .map((item) => item.textContent)
       .filter(Boolean);
@@ -153,11 +150,40 @@ describe('外枠', () => {
     render(<OpsShell>中身</OpsShell>);
     expect(menu()).toEqual(['ダッシュボード', '組合員への発信', '台帳の管理']);
     expect(
-      screen
+      nav()
         .getByRole('link', { name: '組合員への発信' })
         .getAttribute('aria-current')
     ).toBe('page');
     expect(screen.getByText('中身')).toBeTruthy();
+  });
+
+  it('スマホの下のメニューは短い名前で同じものを出し、読み上げには元の名前を使う', () => {
+    flags.clerk = true;
+    pathname = '/ops/office/';
+    render(<OpsShell>中身</OpsShell>);
+    const bottom = '組合運用ページの下のメニュー';
+    expect(menu(bottom)).toEqual(['ホーム', '発信', '台帳']);
+    expect(
+      nav(bottom)
+        .getByRole('link', { name: '台帳の管理' })
+        .getAttribute('aria-current')
+    ).toBe('page');
+  });
+
+  it('スマホのアカウントの欄を開くと、名前・役割・ログアウトが出る', () => {
+    flags.clerk = true;
+    render(<OpsShell>中身</OpsShell>);
+    expect(
+      screen.queryByRole('region', { name: 'ログイン中のアカウント' })
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'アカウントとログアウト' })
+    );
+    const card = within(
+      screen.getByRole('region', { name: 'ログイン中のアカウント' })
+    );
+    expect(card.getByText('練習 太郎 さん')).toBeTruthy();
+    expect(card.getByText('事務員')).toBeTruthy();
   });
 
   it('使えないページを直接開いたら、中身を出さずに断る', () => {
@@ -208,5 +234,56 @@ describe('組合員への発信', () => {
     render(<OpsPublishHome />);
     expect(await screen.findByText(/読み込みに失敗しました/)).toBeTruthy();
     expect(screen.getByRole('link', { name: /お知らせを出す/ })).toBeTruthy();
+  });
+
+  describe('自動登録の結果', () => {
+    beforeEach(() => {
+      linksMock.mockResolvedValue({
+        kintone: [
+          app('minutes', '会議情報'),
+          app('applications', '届出・申請書'),
+        ],
+      });
+    });
+
+    it('資料・予定と、あまり変えないものの間に出す', async () => {
+      flags.clerk = true;
+      importLogMock.mockResolvedValue({
+        listUrl,
+        runs: [
+          run({ result: 'エラーあり', rejected: 1, errors: '名前が違う' }),
+        ],
+      });
+      render(<OpsPublishHome />);
+      expect(await screen.findByText('名前が違う')).toBeTruthy();
+      expect(screen.queryByText(/新しい記録がありません/)).toBeNull();
+      expect(
+        screen
+          .getAllByRole('heading', { level: 2 })
+          .map((heading) => heading.textContent)
+      ).toEqual(['資料・予定', '自動登録の結果', 'あまり変えないもの']);
+    });
+
+    it('記録が途切れていれば知らせる。トークンがなければ準備中と出す', async () => {
+      flags.clerk = true;
+      importLogMock.mockResolvedValue({
+        listUrl,
+        runs: [run({ runAt: '2026-01-01T00:00:00Z' })],
+      });
+      render(<OpsPublishHome />);
+      expect(await screen.findByText(/新しい記録がありません/)).toBeTruthy();
+      cleanup();
+      importLogMock.mockRejectedValue(new KohoNotConfiguredError());
+      render(<OpsPublishHome />);
+      expect(await screen.findByText(/準備がまだできていません/)).toBeTruthy();
+    });
+
+    it('広報委員には出さず、問い合わせもしない', async () => {
+      flags.koho = true;
+      render(<OpsPublishHome />);
+      await screen.findByRole('heading', { name: '会議情報' });
+      expect(screen.queryByText('自動登録の結果')).toBeNull();
+      expect(importLogMock).not.toHaveBeenCalled();
+    });
   });
 });

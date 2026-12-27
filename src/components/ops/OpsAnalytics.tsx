@@ -30,7 +30,7 @@ export default function OpsAnalytics() {
 
   if (url) return <OpsLookerStudioFrame src={url} />;
   return (
-    <p className="bg-white border border-slate-200 rounded-2xl p-5 text-base text-gray-600">
+    <p className="bg-white border border-slate-300 rounded-2xl p-5 text-base text-gray-600">
       {message}
     </p>
   );

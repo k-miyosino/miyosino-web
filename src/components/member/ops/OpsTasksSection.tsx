@@ -16,7 +16,7 @@ interface Props {
 
 // 表の列（md 以上で揃える。スマホでは折り返す）
 const ROW_GRID =
-  'md:grid md:grid-cols-[6.5rem_minmax(0,1fr)_9rem_7rem_12rem] md:items-center';
+  'lg:grid lg:grid-cols-[6.5rem_minmax(0,1fr)_9rem_7rem_12rem] lg:items-center';
 
 /** 定期タスクの一覧（表の形。行を押すと手順・記録・「対応した」が開く） */
 export default function OpsTasksSection({
@@ -27,10 +27,10 @@ export default function OpsTasksSection({
   const [openId, setOpenId] = useState<string | null>(null);
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+    <div className="bg-white rounded-2xl border border-slate-300 overflow-hidden">
       {showColumns && (
         <div
-          className={`hidden ${ROW_GRID} gap-3 px-4 py-2 bg-gray-50 border-b border-gray-200 text-xs font-medium text-gray-500`}
+          className={`hidden ${ROW_GRID} gap-3 px-4 py-2 bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-500`}
         >
           <span>状態</span>
           <span>タスク</span>
@@ -53,23 +53,23 @@ export default function OpsTasksSection({
                 className={`w-full text-left px-4 py-3 hover:bg-gray-50 flex flex-wrap items-center gap-x-3 gap-y-1 ${showColumns ? ROW_GRID : ''}`}
               >
                 <span
-                  className={`text-xs font-semibold px-2 py-0.5 rounded w-fit ${badge.className}`}
+                  className={`text-sm font-semibold px-2 py-0.5 rounded w-fit ${badge.className}`}
                 >
                   {badge.label}
                 </span>
                 <span className="font-medium text-gray-900 flex-1 min-w-[10rem]">
                   {task.title}
                 </span>
-                <span className="text-sm text-gray-600">
+                <span className="text-base text-gray-600">
                   {cadenceLabel(task.cadence)}
                 </span>
                 {showColumns && (
                   <>
-                    <span className="text-sm text-gray-600">
-                      <span className="md:hidden">次の期限 </span>
+                    <span className="text-base text-gray-600">
+                      <span className="lg:hidden">次の期限 </span>
                       {dueLabel(task)}
                     </span>
-                    <span className="text-sm text-gray-500">
+                    <span className="text-base text-gray-500">
                       {last
                         ? `${last.done_at.slice(0, 10)}（${last.done_by}）`
                         : '記録なし'}
@@ -79,7 +79,7 @@ export default function OpsTasksSection({
               </button>
               {isOpen && (
                 <div className="px-4 pb-4 pt-1 space-y-3 bg-gray-50 border-t border-gray-100">
-                  <ol className="list-decimal pl-5 space-y-1 text-sm text-gray-800">
+                  <ol className="list-decimal pl-5 space-y-1 text-base text-gray-800">
                     {task.steps.map((step) => (
                       <li key={step}>{step}</li>
                     ))}

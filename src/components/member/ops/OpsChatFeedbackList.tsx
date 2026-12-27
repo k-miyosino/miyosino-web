@@ -48,14 +48,14 @@ export default function OpsChatFeedbackList({
       </div>
 
       {!logging && (
-        <p className="text-sm text-gray-600 mb-2">
+        <p className="text-base text-gray-600 mb-2">
           質問ログを保存していないので、評価だけが残り、質問と答えは表示できません（npm
           run chat:log -- on でオンにする）
         </p>
       )}
 
       {shown.length === 0 ? (
-        <p className="text-sm text-gray-600 bg-white rounded-lg border border-gray-200 p-4">
+        <p className="text-base text-gray-600 bg-white rounded-2xl border border-slate-300 p-4">
           この評価はありません
         </p>
       ) : (
@@ -69,7 +69,7 @@ export default function OpsChatFeedbackList({
             ))}
           </div>
           {count > shown.length && (
-            <p className="text-xs text-gray-500 mt-2">
+            <p className="text-sm text-gray-500 mt-2">
               新しい {shown.length} 件を表示しています（全 {count} 件）
             </p>
           )}

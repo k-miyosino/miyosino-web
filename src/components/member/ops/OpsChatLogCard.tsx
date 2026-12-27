@@ -52,8 +52,8 @@ export default function OpsChatLogCard({
   }, [item.answer, expanded]);
 
   return (
-    <article className="bg-white rounded-lg border border-gray-200 p-4 space-y-3">
-      <header className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+    <article className="bg-white rounded-2xl border border-slate-300 p-4 space-y-3">
+      <header className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
         <time dateTime={item.at.replace(' ', 'T')}>{shortTime(item.at)}</time>
         <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
           {pageName(item.page)}
@@ -66,7 +66,7 @@ export default function OpsChatLogCard({
         {badges}
       </header>
 
-      <p className="bg-gray-100 rounded-lg px-3 py-2 text-sm font-medium text-gray-900 whitespace-pre-wrap">
+      <p className="bg-gray-100 rounded-lg px-3 py-2 text-base font-medium text-gray-900 whitespace-pre-wrap">
         {item.question ?? '（質問ログなし）'}
       </p>
 
@@ -74,7 +74,7 @@ export default function OpsChatLogCard({
         <div>
           <div
             ref={answerRef}
-            className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap overflow-hidden"
+            className="text-base text-gray-800 leading-relaxed whitespace-pre-wrap overflow-hidden"
             style={
               expanded
                 ? undefined
@@ -91,7 +91,7 @@ export default function OpsChatLogCard({
             <button
               type="button"
               onClick={() => setExpanded(!expanded)}
-              className="mt-1 text-xs text-blue-700 hover:text-blue-900"
+              className="mt-1 text-sm text-blue-700 hover:text-blue-900"
             >
               {expanded ? 'たたむ' : '続きを読む'}
             </button>

@@ -32,7 +32,7 @@ export default function OpsNoticeHome() {
     <div className="flex flex-col gap-6 text-gray-900">
       <Link
         href="/ops/publish"
-        className="self-start inline-flex items-center text-lg font-medium text-blue-700 hover:text-blue-900 min-h-11"
+        className="self-start inline-flex items-center text-lg font-medium text-ops hover:text-ops-strong min-h-11"
       >
         ← 組合員への発信に戻る
       </Link>

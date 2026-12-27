@@ -31,9 +31,9 @@ function SectionTitle({
 }: Readonly<{ title: string; description?: string }>) {
   return (
     <div className="mb-3">
-      <h2 className="text-lg font-bold text-gray-900">{title}</h2>
+      <h2 className="text-xl font-bold text-gray-800">{title}</h2>
       {description && (
-        <p className="text-sm text-gray-600 mt-0.5">{description}</p>
+        <p className="text-base text-gray-600 mt-0.5">{description}</p>
       )}
     </div>
   );
@@ -73,11 +73,11 @@ export default function OpsDashboard() {
 
   if (forbidden) {
     return (
-      <div className="bg-white rounded-lg border border-gray-200 p-8 text-center">
+      <div className="bg-white rounded-2xl border border-slate-300 p-8 text-center">
         <p className="text-gray-800 font-medium">
           このページは管理者だけが見られます
         </p>
-        <p className="text-sm text-gray-600 mt-2">
+        <p className="text-base text-gray-600 mt-2">
           kintone
           の「システム管理」グループに入っている方は、一度ログアウトしてログインし直してください
         </p>
@@ -98,7 +98,7 @@ export default function OpsDashboard() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-gray-600">今日 {data.today}</p>
+        <p className="text-base text-gray-600">今日 {data.today}</p>
         <OpsLinksSection groups={data.linkGroups} />
       </div>
 
@@ -122,7 +122,7 @@ export default function OpsDashboard() {
             aria-selected={tab === id}
             aria-controls={`ops-panel-${id}`}
             onClick={() => selectTab(id)}
-            className={`py-2 -mb-px whitespace-nowrap text-sm border-b-2 transition-colors ${
+            className={`py-2 -mb-px whitespace-nowrap text-base border-b-2 transition-colors ${
               tab === id
                 ? 'border-slate-800 text-slate-900 font-semibold'
                 : 'border-transparent text-gray-500 hover:text-gray-800'
@@ -130,7 +130,7 @@ export default function OpsDashboard() {
           >
             {label}
             {(badges[id] ?? 0) > 0 && (
-              <span className="ml-1.5 text-xs bg-red-100 text-red-800 rounded-full px-1.5">
+              <span className="ml-1.5 text-sm bg-red-100 text-red-800 rounded-full px-1.5">
                 {badges[id]}
               </span>
             )}
@@ -157,11 +157,11 @@ export default function OpsDashboard() {
                   showColumns={false}
                 />
               ) : (
-                <p className="text-sm text-gray-600 bg-white rounded-lg border border-gray-200 p-4">
+                <p className="text-base text-gray-600 bg-white rounded-2xl border border-slate-300 p-4">
                   期限が近いタスクはありません
                 </p>
               )}
-              <p className="text-sm text-gray-500 mt-2">
+              <p className="text-base text-gray-500 mt-2">
                 ほかの {data.tasks.length - attentionTasks.length}{' '}
                 件は「定期タスク」のタブで見られます
               </p>

@@ -14,7 +14,7 @@ interface Props {
 }
 
 const ROW_GRID =
-  'md:grid md:grid-cols-[minmax(0,13rem)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,11rem)_8.5rem] md:items-start';
+  'lg:grid lg:grid-cols-[minmax(0,13rem)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,11rem)_8.5rem] lg:items-start';
 
 // 古い ops Worker の形（location・usedBy）でも表示できるようにそろえる
 function purposeOf(secret: OpsSecret): string {
@@ -75,27 +75,27 @@ function SecretRow({
   return (
     <li>
       <div
-        className={`px-4 py-3 flex flex-col gap-1.5 md:gap-3 hover:bg-gray-50 ${ROW_GRID}`}
+        className={`px-4 py-3 flex flex-col gap-1.5 lg:gap-3 hover:bg-gray-50 ${ROW_GRID}`}
       >
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={isOpen}
-          className="text-left font-mono text-sm font-semibold text-gray-900 break-words hover:text-blue-800"
+          className="text-left font-mono text-base font-semibold text-gray-900 break-words hover:text-blue-800"
         >
           <span aria-hidden="true" className="inline-block w-4 text-gray-400">
             {isOpen ? '▾' : '▸'}
           </span>
           {secret.name}
         </button>
-        <p className="text-sm text-gray-700">
-          <span className="md:hidden text-xs text-gray-500">用途：</span>
+        <p className="text-base text-gray-700">
+          <span className="lg:hidden text-sm text-gray-500">用途：</span>
           {purposeOf(secret)}
         </p>
         <ul className="flex flex-wrap gap-1">
           {registeredInOf(secret).map(({ place, items }) => (
             <li key={place || 'other'} className="w-full">
-              {place && <p className="text-xs text-gray-500">{place}</p>}
+              {place && <p className="text-sm text-gray-500">{place}</p>}
               <div className="flex flex-wrap gap-1">
                 {items.map((item) =>
                   item.url ? (
@@ -104,14 +104,14 @@ function SecretRow({
                       href={item.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-800 underline hover:bg-blue-100 break-words"
+                      className="text-sm px-2 py-0.5 rounded bg-blue-50 text-blue-800 underline hover:bg-blue-100 break-words"
                     >
                       {item.label}
                     </a>
                   ) : (
                     <span
                       key={item.label}
-                      className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 break-words"
+                      className="text-sm px-2 py-0.5 rounded bg-slate-100 text-slate-700 break-words"
                     >
                       {item.label}
                     </span>
@@ -121,8 +121,8 @@ function SecretRow({
             </li>
           ))}
         </ul>
-        <p className="text-sm">
-          <span className="md:hidden text-xs text-gray-500">発行元：</span>
+        <p className="text-base">
+          <span className="lg:hidden text-sm text-gray-500">発行元：</span>
           {secret.issuer?.url ? (
             <a
               href={secret.issuer.url}
@@ -136,15 +136,15 @@ function SecretRow({
             <span className="text-gray-700">{secret.issuer?.label ?? '—'}</span>
           )}
         </p>
-        <p className="text-sm text-gray-500">
-          <span className="md:hidden text-xs">前回の入れ替え：</span>
+        <p className="text-base text-gray-500">
+          <span className="lg:hidden text-sm">前回の入れ替え：</span>
           {last
             ? `${last.done_at.slice(0, 10)}（${last.done_by}）`
             : '記録なし'}
         </p>
       </div>
       {isOpen && (
-        <div className="px-4 pb-4 pt-1 space-y-3 text-sm bg-gray-50 border-t border-gray-100">
+        <div className="px-4 pb-4 pt-1 space-y-3 text-base bg-gray-50 border-t border-gray-100">
           <div>
             <p className="font-medium text-gray-700 mb-1">
               漏れたとき・担当が替わったときの入れ替え手順
@@ -191,11 +191,11 @@ export default function OpsSecretsSection({
         <section key={group.id}>
           <h3 className="font-semibold text-gray-900">{group.label}</h3>
           {group.description && (
-            <p className="text-sm text-gray-600 mb-2">{group.description}</p>
+            <p className="text-base text-gray-600 mb-2">{group.description}</p>
           )}
-          <div className="bg-white rounded-lg border border-gray-200 overflow-hidden mt-2">
+          <div className="bg-white rounded-2xl border border-slate-300 overflow-hidden mt-2">
             <div
-              className={`hidden ${ROW_GRID} gap-3 px-4 py-2 bg-gray-50 border-b border-gray-200 text-xs font-medium text-gray-500`}
+              className={`hidden ${ROW_GRID} gap-3 px-4 py-2 bg-gray-50 border-b border-gray-200 text-sm font-medium text-gray-500`}
             >
               <span>名前</span>
               <span>用途</span>

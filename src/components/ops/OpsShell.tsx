@@ -5,7 +5,11 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import MemberAuthWrapper from '@/components/member/MemberAuthWrapper';
-import { parseDisplayName } from '@/components/member/MemberMenu';
+import { Squares2X2Icon, UserCircleIcon } from '@heroicons/react/24/outline';
+import {
+  MemberIdentityCard,
+  parseDisplayName,
+} from '@/components/member/MemberMenu';
 import {
   AUTH_CHANGE_EVENT,
   getRefreshToken,
@@ -15,8 +19,10 @@ import {
   redirectToLogin,
 } from '@/shared/utils/auth';
 import {
+  OpsIcon,
   OpsMenuItem,
   currentOperations,
+  currentRoleLabels,
   findMenuForPath,
   menuForOperations,
 } from './opsMenu';
@@ -24,7 +30,7 @@ import {
 /**
  * 組合運用ページ（/ops/）の外枠（OPS-PORTAL.md 3-2）。
  * ホームページのヘッダー・フッター・チャット欄は出さず、上のバー（ページ名・ログイン中の人・ログアウト）と
- * 左のメニュー（ダッシュボードと、使える仕事のページ）を出す
+ * メニュー（ダッシュボードと、使える仕事のページ）を出す。メニューは、パソコンでは左、スマホでは画面の下に置く
  */
 export default function OpsShell({ children }: { children: ReactNode }) {
   return (
@@ -39,9 +45,10 @@ function OpsFrame({ children }: { children: ReactNode }) {
   // JWT を読むのは画面に出てから（サーバーで書き出すときには localStorage がない）
   const [menu, setMenu] = useState<OpsMenuItem[] | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
-  // スマホでメニューを開いたときのパス。ページを移ったら（パスが変わったら）閉じたことになる
-  const [menuOpenedAt, setMenuOpenedAt] = useState<string | null>(null);
-  const menuOpen = menuOpenedAt === pathname;
+  const [role, setRole] = useState('');
+  // スマホでアカウントの欄を開いたときのパス。ページを移ったら（パスが変わったら）閉じたことになる
+  const [accountOpenedAt, setAccountOpenedAt] = useState<string | null>(null);
+  const accountOpen = accountOpenedAt === pathname;
   const [loggedOut, setLoggedOut] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -54,6 +61,7 @@ function OpsFrame({ children }: { children: ReactNode }) {
       }
       setMenu(menuForOperations(currentOperations()));
       setUserName(getTokenUserName());
+      setRole(currentRoleLabels().join('・'));
     };
     refresh();
     window.addEventListener(AUTH_CHANGE_EVENT, refresh);
@@ -93,33 +101,19 @@ function OpsFrame({ children }: { children: ReactNode }) {
   const canSeePage =
     page === undefined || menu.some((item) => item.href === page.href);
 
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    await logout();
+  };
+  const logoutLabel = isLoggingOut ? 'ログアウト中...' : 'ログアウト';
+
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col">
-      <header className="bg-slate-900 text-white">
+    <div
+      data-ops-theme={page?.theme}
+      className="min-h-screen bg-slate-100 flex flex-col"
+    >
+      <header className="relative bg-slate-900 text-white">
         <div className="flex items-center gap-3 px-4 h-14">
-          <button
-            type="button"
-            onClick={() => setMenuOpenedAt(menuOpen ? null : pathname)}
-            aria-expanded={menuOpen}
-            aria-controls="ops-menu"
-            className="md:hidden -ml-1 p-2 rounded hover:bg-slate-800"
-          >
-            <span className="sr-only">メニューを開く</span>
-            <svg
-              className="w-6 h-6"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 6h16M4 12h16M4 18h16"
-              />
-            </svg>
-          </button>
           {/* ホームページのヘッダーと同じアイコンと団地名。押すと運用ダッシュボードに戻る */}
           <Link href="/ops" className="flex items-center gap-2 shrink-0">
             <span className="w-7 h-7 lg:w-8 lg:h-8 rounded-lg flex items-center justify-center overflow-hidden bg-white">
@@ -141,31 +135,54 @@ function OpsFrame({ children }: { children: ReactNode }) {
               </span>
             </span>
           </Link>
-          <div className="ml-auto flex items-center gap-3 min-w-0">
+          <div className="ml-auto hidden md:flex items-center gap-3 min-w-0">
             {userName && <UserLabel name={userName} />}
             <button
               type="button"
-              onClick={async () => {
-                setIsLoggingOut(true);
-                await logout();
-              }}
+              onClick={handleLogout}
               disabled={isLoggingOut}
               className="shrink-0 bg-slate-700 hover:bg-slate-600 disabled:opacity-60 text-white text-sm px-3 py-2 rounded-lg"
             >
-              {isLoggingOut ? 'ログアウト中...' : 'ログアウト'}
+              {logoutLabel}
             </button>
           </div>
+          <button
+            type="button"
+            onClick={() => setAccountOpenedAt(accountOpen ? null : pathname)}
+            aria-expanded={accountOpen}
+            aria-controls="ops-account"
+            className="md:hidden ml-auto -mr-2 p-2 rounded-lg hover:bg-slate-800"
+          >
+            <span className="sr-only">アカウントとログアウト</span>
+            <UserCircleIcon className="w-8 h-8" aria-hidden="true" />
+          </button>
         </div>
+        {accountOpen && (
+          <div
+            id="ops-account"
+            className="md:hidden absolute z-30 inset-x-0 top-14 flex flex-col gap-3 bg-white border-b border-slate-300 shadow-lg p-4 text-gray-900"
+          >
+            {userName && <MemberIdentityCard name={userName} role={role} />}
+            <MemberPageLink className="flex items-center min-h-12 px-1 text-base text-slate-700 underline" />
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              className="min-h-12 rounded-xl bg-slate-700 hover:bg-slate-900 disabled:opacity-60 text-white text-lg font-bold"
+            >
+              {logoutLabel}
+            </button>
+          </div>
+        )}
       </header>
 
       <div className="flex flex-1 min-h-0">
         <nav
-          id="ops-menu"
           aria-label="組合運用ページのメニュー"
-          className={`${menuOpen ? 'block' : 'hidden'} md:block absolute md:static z-20 top-14 left-0 right-0 md:w-60 shrink-0 bg-white border-b md:border-b-0 md:border-r border-slate-200 shadow md:shadow-none`}
+          className="hidden md:block w-60 shrink-0 bg-white border-r border-slate-200"
         >
           <ul className="py-3">
-            <MenuLink href="/ops" current={isDashboard}>
+            <MenuLink href="/ops" current={isDashboard} icon={Squares2X2Icon}>
               ダッシュボード
             </MenuLink>
             {menu.map((item) => (
@@ -173,25 +190,19 @@ function OpsFrame({ children }: { children: ReactNode }) {
                 key={item.href}
                 href={item.href}
                 current={page?.href === item.href}
-                accent={item.accent}
+                icon={item.icon}
+                theme={item.theme}
               >
                 {item.label}
               </MenuLink>
             ))}
           </ul>
           <div className="border-t border-slate-200 py-3">
-            <a
-              href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/member/`}
-              target="_blank"
-              rel="noopener"
-              className="block px-5 py-2 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-            >
-              組合員専用ページを開く ↗
-            </a>
+            <MemberPageLink className="block px-5 py-2 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900" />
           </div>
         </nav>
 
-        <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6">
+        <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 pt-5 pb-24 md:py-6">
           {menu.length === 0 ? (
             <NoRoleNotice />
           ) : canSeePage ? (
@@ -204,7 +215,45 @@ function OpsFrame({ children }: { children: ReactNode }) {
           )}
         </main>
       </div>
+
+      {menu.length > 0 && (
+        <nav
+          aria-label="組合運用ページの下のメニュー"
+          className="md:hidden fixed z-20 inset-x-0 bottom-0 bg-white border-t border-slate-300 pb-[env(safe-area-inset-bottom)]"
+        >
+          <ul className="flex">
+            <TabLink href="/ops" current={isDashboard} icon={Squares2X2Icon}>
+              ホーム
+            </TabLink>
+            {menu.map((item) => (
+              <TabLink
+                key={item.href}
+                href={item.href}
+                current={page?.href === item.href}
+                icon={item.icon}
+                theme={item.theme}
+                label={item.label}
+              >
+                {item.shortLabel}
+              </TabLink>
+            ))}
+          </ul>
+        </nav>
+      )}
     </div>
+  );
+}
+
+function MemberPageLink({ className }: { className: string }) {
+  return (
+    <a
+      href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/member/`}
+      target="_blank"
+      rel="noopener"
+      className={className}
+    >
+      組合員専用ページを開く ↗
+    </a>
   );
 }
 
@@ -229,32 +278,59 @@ function UserLabel({ name }: { name: string }) {
   );
 }
 
+interface MenuLinkProps {
+  href: string;
+  current: boolean;
+  icon: OpsIcon;
+  theme?: OpsMenuItem['theme'];
+  children: ReactNode;
+}
+
 function MenuLink({
   href,
   current,
-  accent,
+  icon: Icon,
+  theme,
   children,
-}: {
-  href: string;
-  current: boolean;
-  accent?: string;
-  children: ReactNode;
-}) {
+}: MenuLinkProps) {
   return (
-    <li>
+    <li data-ops-theme={theme ?? 'system'}>
       <Link
         href={href}
         aria-current={current ? 'page' : undefined}
         className={`flex items-center gap-3 px-5 py-2.5 ${
           current
-            ? 'bg-slate-100 font-bold text-slate-900'
+            ? 'bg-ops-soft font-bold text-ops-strong'
             : 'text-slate-700 hover:bg-slate-50'
         }`}
       >
-        <span
-          aria-hidden="true"
-          className={`w-2.5 h-2.5 rounded-full ${accent ?? 'bg-slate-300'}`}
-        />
+        <Icon className="w-6 h-6 shrink-0 text-ops" aria-hidden="true" />
+        {children}
+      </Link>
+    </li>
+  );
+}
+
+/** スマホの下のメニューの 1 つ。短い名前を出し、読み上げには元の名前（label）を使う */
+function TabLink({
+  href,
+  current,
+  icon: Icon,
+  theme,
+  label,
+  children,
+}: MenuLinkProps & { label?: string }) {
+  return (
+    <li data-ops-theme={theme ?? 'system'} className="flex-1">
+      <Link
+        href={href}
+        aria-label={label}
+        aria-current={current ? 'page' : undefined}
+        className={`flex flex-col items-center justify-center gap-0.5 h-16 text-sm ${
+          current ? 'font-bold text-ops bg-ops-soft' : 'text-slate-600'
+        }`}
+      >
+        <Icon className="w-6 h-6" aria-hidden="true" />
         {children}
       </Link>
     </li>

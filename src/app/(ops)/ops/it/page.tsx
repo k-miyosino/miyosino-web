@@ -1,4 +1,5 @@
 import OpsItHome from '@/components/ops/OpsItHome';
+import OpsPageTitle from '@/components/ops/OpsPageTitle';
 import { opsPortalMetadata } from '@/shared/metadata';
 
 export const metadata = opsPortalMetadata('システム管理');
@@ -8,7 +9,7 @@ export const metadata = opsPortalMetadata('システム管理');
 export default function OpsItPage() {
   return (
     <div className="max-w-7xl space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">システム管理</h1>
+      <OpsPageTitle href="/ops/it" />
       <OpsItHome />
     </div>
   );

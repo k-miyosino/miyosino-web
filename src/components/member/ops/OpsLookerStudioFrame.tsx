@@ -40,7 +40,7 @@ export default function OpsLookerStudioFrame({
   return (
     <div
       ref={wrapperRef}
-      className="mx-auto bg-white rounded-lg border border-gray-200 overflow-hidden"
+      className="mx-auto bg-white rounded-2xl border border-slate-300 overflow-hidden"
       style={{ maxWidth: MAX_FRAME_WIDTH }}
     >
       <iframe

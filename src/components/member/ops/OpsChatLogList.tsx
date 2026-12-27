@@ -42,13 +42,13 @@ export default function OpsChatLogList({
       </div>
 
       {!logging && (
-        <p className="text-sm text-gray-600 mb-2">
+        <p className="text-base text-gray-600 mb-2">
           質問ログは保存していません（npm run chat:log -- on でオンにする）
         </p>
       )}
 
       {shown.length === 0 ? (
-        <p className="text-sm text-gray-600 bg-white rounded-lg border border-gray-200 p-4">
+        <p className="text-base text-gray-600 bg-white rounded-2xl border border-slate-300 p-4">
           {filter === 'refused'
             ? '断った質問はありません'
             : '質問ログはありません'}

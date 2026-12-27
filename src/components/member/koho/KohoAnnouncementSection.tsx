@@ -177,7 +177,7 @@ function errorMessages(e: unknown, fallback: string): string[] {
 }
 
 const BUTTON = 'min-h-12 px-6 rounded-xl text-lg font-bold disabled:opacity-50';
-const PRIMARY = `${BUTTON} bg-emerald-700 hover:bg-emerald-800 text-white`;
+const PRIMARY = `${BUTTON} bg-ops hover:bg-ops-strong text-white`;
 const SECONDARY = `${BUTTON} border-2 border-gray-500 bg-white`;
 
 /**
@@ -395,7 +395,7 @@ export default function KohoAnnouncementSection({
       aria-labelledby="koho-announcement"
     >
       <div className="flex flex-col gap-1">
-        <h2 id="koho-announcement" className="text-2xl font-bold">
+        <h2 id="koho-announcement" className="text-xl font-bold">
           お知らせを出す
         </h2>
         <p className="text-base text-gray-600">
@@ -436,7 +436,7 @@ export default function KohoAnnouncementSection({
 
               {preview ? (
                 <div className="flex flex-col gap-4">
-                  <h3 className="text-xl font-bold">
+                  <h3 className="text-lg font-bold">
                     この内容で出します（確認）
                   </h3>
                   <dl className="grid gap-2 text-lg sm:grid-cols-[8rem_1fr]">

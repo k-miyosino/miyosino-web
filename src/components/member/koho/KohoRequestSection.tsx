@@ -106,7 +106,7 @@ export default function KohoRequestSection() {
   return (
     <section className="flex flex-col gap-4" aria-labelledby="koho-request">
       <div className="flex flex-col gap-1">
-        <h2 id="koho-request" className="text-2xl font-bold">
+        <h2 id="koho-request" className="text-xl font-bold">
           ページの文章を言葉で頼む
         </h2>
         <p className="text-base text-gray-600">
@@ -144,7 +144,7 @@ export default function KohoRequestSection() {
 
               {confirming ? (
                 <div className="flex flex-col gap-4">
-                  <h3 className="text-xl font-bold">
+                  <h3 className="text-lg font-bold">
                     この内容で頼みます（確認）
                   </h3>
                   <p className="text-lg">ページ: {pageName}</p>
@@ -156,7 +156,7 @@ export default function KohoRequestSection() {
                       type="button"
                       onClick={send}
                       disabled={sending}
-                      className="min-h-12 px-6 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-lg font-bold disabled:opacity-50"
+                      className="min-h-12 px-6 rounded-xl bg-ops hover:bg-ops-strong text-white text-lg font-bold disabled:opacity-50"
                     >
                       {sending ? '送っています...' : '頼む'}
                     </button>
@@ -202,7 +202,7 @@ export default function KohoRequestSection() {
                     type="button"
                     onClick={toConfirm}
                     disabled={remaining === 0}
-                    className="self-start min-h-12 px-6 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-lg font-bold disabled:opacity-50"
+                    className="self-start min-h-12 px-6 rounded-xl bg-ops hover:bg-ops-strong text-white text-lg font-bold disabled:opacity-50"
                   >
                     {remaining === 0 ? '今月はここまで' : '確認へ →'}
                   </button>
