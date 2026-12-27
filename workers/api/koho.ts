@@ -6,6 +6,7 @@
  * 設計と設定の手順は KOHO.md。
  *
  * エンドポイント（すべて Authorization: Bearer <JWT> が必要）:
+ * - /koho/circulars・/koho/minutes  回覧板・配布資料と会議情報の登録（_koho-circulars.ts・_koho-minutes.ts）
  * - GET  /koho/links     リンク集（kintone のアプリ・microCMS。使える操作のものだけ）
  * - GET  /koho/requests  「言葉で頼む」の依頼と状態、今月の件数（段階 2）
  * - POST /koho/requests  依頼する（月の上限まで。D1 に記録し、GitHub の repository_dispatch で Action に渡す）
@@ -18,6 +19,8 @@
  * リンク集は kintone・microCMS には問い合わせない（リンクを作って返すだけ）。
  * D1: KOHO_DB（miyosino-koho）。GitHub: KOHO_GITHUB_TOKEN（このリポジトリだけの fine-grained トークン）
  * 予定: KINTONE_EVENTS_WRITE_TOKEN（アプリ 49 の閲覧・追加・編集・削除）
+ * 回覧板・配布資料: KINTONE_CIRCULARS_WRITE_TOKEN（アプリ 54 の閲覧・追加）
+ * 会議情報: KINTONE_MINUTES_WRITE_TOKEN（アプリ 48 の閲覧・追加・編集）と、KINTONE_EVENTS_WRITE_TOKEN
  * お知らせ: KINTONE_ANNOUNCEMENTS_WRITE_TOKEN（アプリ 53 の閲覧・追加）、LINE_CHANNEL_ACCESS_TOKEN、LINE_TEST_USER_IDS
  */
 
@@ -51,6 +54,8 @@ import {
   handleTestSend,
 } from './_koho-announcements';
 import { handleEvents } from './_koho-events';
+import { handleCirculars } from './_koho-circulars';
+import { handleMinutes } from './_koho-minutes';
 import { handleImportLog } from './_koho-import-log';
 import {
   OperationId,
@@ -71,6 +76,10 @@ interface Env extends KohoCatalogEnv {
   KINTONE_ANNOUNCEMENTS_WRITE_TOKEN?: string;
   /** イベントアプリ（49）の API トークン（閲覧・追加・編集・削除。なければ予定のカレンダーが使えない） */
   KINTONE_EVENTS_WRITE_TOKEN?: string;
+  /** 配布資料アプリ（54）の API トークン（閲覧・追加。なければ画面から登録できない） */
+  KINTONE_CIRCULARS_WRITE_TOKEN?: string;
+  /** 会議情報アプリ（48）の API トークン（閲覧・追加・編集。なければ画面から登録できない） */
+  KINTONE_MINUTES_WRITE_TOKEN?: string;
   /** 「配布資料 自動登録の記録」（152）の API トークン（閲覧だけ。なければ結果を出せないだけ） */
   KINTONE_IMPORT_LOG_TOKEN?: string;
   /** LINE のチャネルアクセストークン（どのアカウントから送るかは、これだけで決まる。LINE.md 5-6） */
@@ -309,6 +318,8 @@ function operationForPath(path: string): OperationId | null {
   }
   if (path === '/koho/import-log') return 'importLog';
   if (path === '/koho/events' || path.startsWith('/koho/events/')) return 'events';
+  if (path === '/koho/circulars' || path.startsWith('/koho/circulars/')) return 'circulars';
+  if (path === '/koho/minutes' || path.startsWith('/koho/minutes/')) return 'minutes';
   return null;
 }
 
@@ -359,6 +370,22 @@ export default {
         ? { kintoneDomain: env.KINTONE_DOMAIN, kintoneToken: env.KINTONE_EVENTS_WRITE_TOKEN }
         : null;
       return handleEvents(request, path, config, auth, origin);
+    }
+    if (operation === 'circulars') {
+      const config = env.KINTONE_CIRCULARS_WRITE_TOKEN
+        ? { kintoneDomain: env.KINTONE_DOMAIN, kintoneToken: env.KINTONE_CIRCULARS_WRITE_TOKEN }
+        : null;
+      return handleCirculars(request, path, config, auth, origin);
+    }
+    if (operation === 'minutes') {
+      const config =
+        env.KINTONE_MINUTES_WRITE_TOKEN && env.KINTONE_EVENTS_WRITE_TOKEN
+          ? {
+              kintoneDomain: env.KINTONE_DOMAIN,
+              kintoneToken: `${env.KINTONE_MINUTES_WRITE_TOKEN},${env.KINTONE_EVENTS_WRITE_TOKEN}`,
+            }
+          : null;
+      return handleMinutes(request, path, config, auth, origin);
     }
     if (path === '/koho/requests' && (request.method === 'GET' || request.method === 'POST')) {
       const config = requestsConfig(env);
