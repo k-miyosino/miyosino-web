@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   ArchiveBoxIcon,
   ArrowDownTrayIcon,
+  CalendarDaysIcon,
   ChevronRightIcon,
   FolderOpenIcon,
   MegaphoneIcon,
@@ -23,8 +24,9 @@ import { useImportLog } from './useDashboardStatus';
 import { useCan } from './useOperations';
 
 /**
- * 組合員への発信（/ops/publish/）。お知らせを出す画面（/ops/notice/）への入口と、会議情報・配布資料・イベントなどの kintone へのリンク。
- * 資料・予定の下に、NAS からの自動登録の結果を出す（見られる役割の人にだけ）。
+ * 組合員への発信（/ops/publish/）。お知らせ・予定・資料に分ける。
+ * お知らせと予定は専用の画面（/ops/notice/・/ops/events/）で、資料は kintone で登録する。
+ * 資料の中に、NAS からの自動登録の結果を出す（見られる役割の人にだけ）。
  * リンクは koho Worker が、使える役割の人にだけ返す
  */
 export default function OpsPublishHome() {
@@ -61,22 +63,46 @@ export default function OpsPublishHome() {
         </span>
         <ChevronRightIcon className="w-7 h-7 shrink-0" aria-hidden="true" />
       </Link>
-      {failed && (
-        <p className="bg-yellow-50 border border-yellow-300 text-yellow-900 rounded-lg p-6 text-lg">
-          資料・予定の読み込みに失敗しました。時間をおいて、もう一度開いてください。
-        </p>
-      )}
-      {!failed && !apps && (
-        <p className="text-lg text-gray-600">読み込み中...</p>
-      )}
-      {apps && (
-        <MenuGroup title="資料・予定" icon={FolderOpenIcon} layout="cards">
-          {groupKintoneApps(apps).frequent.map((app) => (
-            <KintoneAppCard key={app.key} app={app} />
-          ))}
-        </MenuGroup>
-      )}
-      {can('importLog') && <ImportSection />}
+
+      <section className="flex flex-col gap-3">
+        <GroupTitle icon={CalendarDaysIcon}>予定</GroupTitle>
+        <Link
+          href="/ops/events"
+          className="flex items-center gap-4 rounded-2xl border border-slate-300 bg-white hover:border-ops hover:bg-ops-soft/50 p-4 sm:p-5 transition-colors"
+        >
+          <IconTile icon={CalendarDaysIcon} />
+          <span className="flex-1 min-w-0">
+            <span className="block text-lg font-bold">予定のカレンダー</span>
+            <span className="block text-base leading-snug text-gray-600 mt-0.5">
+              行事や会議の予定を、登録・直す・消す
+            </span>
+          </span>
+          <ChevronRightIcon
+            className="w-6 h-6 shrink-0 text-slate-400"
+            aria-hidden="true"
+          />
+        </Link>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <GroupTitle icon={FolderOpenIcon}>資料</GroupTitle>
+        {failed && (
+          <p className="bg-yellow-50 border border-yellow-300 text-yellow-900 rounded-lg p-6 text-lg">
+            資料の読み込みに失敗しました。時間をおいて、もう一度開いてください。
+          </p>
+        )}
+        {!failed && !apps && (
+          <p className="text-lg text-gray-600">読み込み中...</p>
+        )}
+        {apps && (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {groupKintoneApps(apps).frequent.map((app) => (
+              <KintoneAppCard key={app.key} app={app} />
+            ))}
+          </div>
+        )}
+        {can('importLog') && <ImportSection />}
+      </section>
       {apps && <OtherDocs apps={apps} />}
     </div>
   );
@@ -86,15 +112,21 @@ export default function OpsPublishHome() {
 function ImportSection() {
   const importLog = useImportLog(true);
   return (
-    <section className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 mt-2">
       <div>
-        <GroupTitle icon={ArrowDownTrayIcon}>自動登録の結果</GroupTitle>
+        <h3 className="flex items-center gap-2 text-lg font-bold text-gray-800">
+          <ArrowDownTrayIcon
+            className="w-6 h-6 shrink-0 text-ops"
+            aria-hidden="true"
+          />
+          自動登録の結果
+        </h3>
         <p className="text-base text-gray-600 mt-1">
           NAS のフォルダに置いた配布資料・会議情報を、kintone に登録した結果です
         </p>
       </div>
       <OpsImportStatus {...importLog} />
-    </section>
+    </div>
   );
 }
 
@@ -114,7 +146,7 @@ function OtherDocs({ apps }: Readonly<{ apps: KohoKintoneApp[] }>) {
         </MenuGroup>
       )}
       <p className="text-base text-gray-600">
-        資料・予定と、あまり変えないものは、kintone
+        資料と、あまり変えないものは、kintone
         の画面が新しいタブで開きます。kintone
         に保存すると、組合員専用ページにも出ます。
       </p>

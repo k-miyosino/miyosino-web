@@ -34,7 +34,8 @@ describe('groupKintoneApps', () => {
   it('よく足すもの・ホームページの中身・あまり変えない資料に分ける', () => {
     const grouped = groupKintoneApps(ALL);
     expect(grouped.announcements?.key).toBe('announcements');
-    expect(keys(grouped.frequent)).toEqual(['events', 'circulars', 'minutes']);
+    expect(keys(grouped.frequent)).toEqual(['circulars', 'minutes']);
+    expect(grouped.events?.key).toBe('events');
     expect(keys(grouped.site)).toEqual(['history', 'places']);
     expect(keys(grouped.memberDocs)).toEqual(['greenwellness', 'applications']);
   });

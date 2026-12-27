@@ -10,12 +10,14 @@
  * - GET  /koho/requests  「言葉で頼む」の依頼と状態、今月の件数（段階 2）
  * - POST /koho/requests  依頼する（月の上限まで。D1 に記録し、GitHub の repository_dispatch で Action に渡す）
  * - GET  /koho/import-log 配布資料・会議情報の自動登録の結果（事務員・システム管理。_koho-import-log.ts）
+ * - /koho/events…  予定の登録・編集・削除（イベントアプリ 49。_koho-events.ts）
  * - /koho/announcements…・/koho/line/test  お知らせを出す（kintone に登録し、LINE でも知らせる。LINE.md。_koho-announcements.ts）
  *
  * ログインなしで答えるのは、LINE が画像を読みに来る GET /line/images/:id.jpg だけ（LINE.md 7 章）
  *
  * リンク集は kintone・microCMS には問い合わせない（リンクを作って返すだけ）。
  * D1: KOHO_DB（miyosino-koho）。GitHub: KOHO_GITHUB_TOKEN（このリポジトリだけの fine-grained トークン）
+ * 予定: KINTONE_EVENTS_WRITE_TOKEN（アプリ 49 の閲覧・追加・編集・削除）
  * お知らせ: KINTONE_ANNOUNCEMENTS_WRITE_TOKEN（アプリ 53 の閲覧・追加）、LINE_CHANNEL_ACCESS_TOKEN、LINE_TEST_USER_IDS
  */
 
@@ -48,6 +50,7 @@ import {
   handleSendLine,
   handleTestSend,
 } from './_koho-announcements';
+import { handleEvents } from './_koho-events';
 import { handleImportLog } from './_koho-import-log';
 import {
   OperationId,
@@ -66,6 +69,8 @@ interface Env extends KohoCatalogEnv {
   KOHO_MONTHLY_LIMIT?: string;
   /** お知らせアプリ（53）の API トークン（閲覧・追加。なければ「お知らせを出す」が使えない） */
   KINTONE_ANNOUNCEMENTS_WRITE_TOKEN?: string;
+  /** イベントアプリ（49）の API トークン（閲覧・追加・編集・削除。なければ予定のカレンダーが使えない） */
+  KINTONE_EVENTS_WRITE_TOKEN?: string;
   /** 「配布資料 自動登録の記録」（152）の API トークン（閲覧だけ。なければ結果を出せないだけ） */
   KINTONE_IMPORT_LOG_TOKEN?: string;
   /** LINE のチャネルアクセストークン（どのアカウントから送るかは、これだけで決まる。LINE.md 5-6） */
@@ -122,8 +127,8 @@ function routeAnnouncements(
   return handleSendLine(config, Number(sendLine?.[1]), auth, origin);
 }
 
-// 依頼（POST /koho/requests）があるので、プリフライトで POST を許す
-const METHODS = 'GET, POST, OPTIONS';
+// プリフライトで許すもの（PUT・DELETE は予定を直す・消すため）
+const METHODS = 'GET, POST, PUT, DELETE, OPTIONS';
 const REPO_PATTERN = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
 // 一度に状態を問い合わせる依頼の数（GitHub API の回数を抑える）
 const MAX_STATUS_LOOKUPS = 10;
@@ -303,6 +308,7 @@ function operationForPath(path: string): OperationId | null {
     return 'announcements';
   }
   if (path === '/koho/import-log') return 'importLog';
+  if (path === '/koho/events' || path.startsWith('/koho/events/')) return 'events';
   return null;
 }
 
@@ -347,6 +353,12 @@ export default {
     }
     if (request.method === 'GET' && path === '/koho/import-log') {
       return handleImportLog(env.KINTONE_DOMAIN, env.KINTONE_IMPORT_LOG_TOKEN, origin);
+    }
+    if (operation === 'events') {
+      const config = env.KINTONE_EVENTS_WRITE_TOKEN
+        ? { kintoneDomain: env.KINTONE_DOMAIN, kintoneToken: env.KINTONE_EVENTS_WRITE_TOKEN }
+        : null;
+      return handleEvents(request, path, config, auth, origin);
     }
     if (path === '/koho/requests' && (request.method === 'GET' || request.method === 'POST')) {
       const config = requestsConfig(env);

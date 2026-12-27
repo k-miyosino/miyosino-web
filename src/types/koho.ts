@@ -108,3 +108,49 @@ export interface KohoImportLog {
   /** 新しい順 */
   runs: KohoImportRun[];
 }
+
+/** 予定（workers/api/_koho-events.ts の EventView と合わせる）。日時は日本時間の YYYY-MM-DDTHH:mm、0:00 は時刻なし */
+export interface KohoEvent {
+  id: string;
+  /** 直す・消すときに付ける。ほかの人が先に直していたら断られる */
+  revision: string;
+  title: string;
+  start: string;
+  end: string | null;
+  venue: string;
+  category: string;
+  owners: KohoEventOwner[];
+  /** kintone のリッチエディターの HTML */
+  description: string;
+}
+
+export interface KohoEventOwner {
+  code: string;
+  name: string;
+}
+
+export interface KohoEventInput {
+  title: string;
+  start: string;
+  end: string | null;
+  venue: string;
+  category: string;
+  /** 主催の組織コード */
+  owners: string[];
+  /** ふつうの文章。直すときに送らなければ、今の説明（書式つき）がそのまま残る */
+  description?: string;
+}
+
+export type KohoEventField = 'venue' | 'category' | 'owners' | 'description';
+
+export interface KohoEvents {
+  /** kintone のイベントの一覧 */
+  listUrl: string;
+  events: KohoEvent[];
+  venues: string[];
+  categories: string[];
+  /** これまでの予定で使った主催（よく使う順） */
+  owners: KohoEventOwner[];
+  /** kintone で必須になっている項目 */
+  required: KohoEventField[];
+}
