@@ -371,26 +371,29 @@ export async function handleSendLine(
   return jsonResponse({ notice: toNoticeView(notice) }, 200, origin);
 }
 
+/** テスト送信の入力。画像があれば multipart、なければ JSON（画像のない画面からも送れるように、どちらも受け付ける） */
+async function readTestSend(
+  request: Request
+): Promise<{ fields: unknown; images: LineImageUpload[]; imageErrors: string[] }> {
+  if (!(request.headers.get('Content-Type') ?? '').startsWith('multipart/form-data')) {
+    return { fields: await request.json().catch(() => null), images: [], imageErrors: [] };
+  }
+  const form = await request.formData().catch(() => null);
+  if (!form) return { fields: null, images: [], imageErrors: [] };
+  const { images, previewCount } = await readLineImages(form);
+  return {
+    fields: { title: form.get('title'), body: form.get('body'), importance: form.get('importance') },
+    images,
+    imageErrors: checkLineImages(images, previewCount),
+  };
+}
+
 export async function handleTestSend(
   request: Request,
   config: AnnouncementsConfig,
   origin?: string
 ): Promise<Response> {
-  // 画像があれば multipart、なければ JSON（画像のない画面からも送れるように、どちらも受け付ける）
-  let fields: unknown = null;
-  let images: LineImageUpload[] = [];
-  let imageErrors: string[] = [];
-  if ((request.headers.get('Content-Type') ?? '').startsWith('multipart/form-data')) {
-    const form = await request.formData().catch(() => null);
-    if (form) {
-      fields = { title: form.get('title'), body: form.get('body'), importance: form.get('importance') };
-      const read = await readLineImages(form);
-      images = read.images;
-      imageErrors = checkLineImages(read.images, read.previewCount);
-    }
-  } else {
-    fields = await request.json().catch(() => null);
-  }
+  const { fields, images, imageErrors } = await readTestSend(request);
   const parsed = parseAnnouncement(fields);
   if (!parsed.ok || imageErrors.length > 0) {
     return invalid([...(parsed.ok ? [] : parsed.errors), ...imageErrors], origin);
