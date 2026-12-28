@@ -67,7 +67,7 @@ export function buildKintoneApps(
       operation: 'events',
       name: 'イベント',
       appId: '49',
-      where: '組合員専用ページの「イベント情報」に出ます',
+      where: '組合員専用ページの「予定」に出ます',
     },
     {
       key: 'greenwellness',

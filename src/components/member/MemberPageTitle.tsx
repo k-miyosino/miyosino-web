@@ -17,7 +17,7 @@ export default function MemberPageTitle({
         >
           <Icon className="w-6 h-6" />
         </span>
-        {item.label}
+        {item.pageTitle ?? item.label}
       </h1>
       {description && (
         <p className="mt-2 text-base text-gray-600">{description}</p>
