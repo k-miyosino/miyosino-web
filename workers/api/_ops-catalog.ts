@@ -443,7 +443,7 @@ export const OPS_SECRETS: OpsSecret[] = [
       'wrangler secret put KINTONE_EVENTS_WRITE_TOKEN --config wrangler.koho.toml で設定する',
     ],
     after:
-      '自動登録のパソコンにも同じトークンを入れているときは、そちらも新しいものに入れ替える。ホームページの「イベント情報」を読む events の KINTONE_API_TOKEN_EVENTS（閲覧だけ）は別のものなので消さない',
+      '自動登録のパソコンにも同じトークンを入れているときは、そちらも新しいものに入れ替える。ホームページの「団地の予定」を読む events の KINTONE_API_TOKEN_EVENTS（閲覧だけ）は別のものなので消さない',
   },
   {
     id: 'kintone-circulars-write-token',
