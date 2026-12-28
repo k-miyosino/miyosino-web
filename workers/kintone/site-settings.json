@@ -1,0 +1,89 @@
+{
+  "_説明": "サイト設定アプリの定義（SITE-SETTINGS.md）。workers/scripts/create-kintone-apps.mjs --definition site-settings.json がこのとおりに作る。設定キーと値の選択肢は workers/api/_site-settings.ts と合わせる（workers/test/site-settings.test.ts が確かめる）",
+  "name": "サイト設定",
+  "description": "ホームページと組合運用ページの、機能の ON・OFF などの設定。1 つの設定が 1 レコード。「値」を変えると、画面を開き直したときから効く。「設定キー」はプログラムが探す名前なので変えない。パスワードやトークンは入れない",
+  "properties": {
+    "name": {
+      "type": "SINGLE_LINE_TEXT",
+      "code": "name",
+      "label": "設定名",
+      "noLabel": false,
+      "required": true,
+      "unique": false,
+      "minLength": "",
+      "maxLength": "",
+      "expression": "",
+      "hideExpression": false,
+      "defaultValue": ""
+    },
+    "value": {
+      "type": "DROP_DOWN",
+      "code": "value",
+      "label": "値",
+      "noLabel": false,
+      "required": true,
+      "options": {
+        "ON": { "label": "ON", "index": "0" },
+        "OFF": { "label": "OFF", "index": "1" }
+      },
+      "defaultValue": "OFF"
+    },
+    "description": {
+      "type": "MULTI_LINE_TEXT",
+      "code": "description",
+      "label": "説明",
+      "noLabel": false,
+      "required": false,
+      "defaultValue": ""
+    },
+    "key": {
+      "type": "SINGLE_LINE_TEXT",
+      "code": "key",
+      "label": "設定キー（変えない）",
+      "noLabel": false,
+      "required": true,
+      "unique": true,
+      "minLength": "",
+      "maxLength": "64",
+      "expression": "",
+      "hideExpression": false,
+      "defaultValue": ""
+    }
+  },
+  "rights": {
+    "clerkGroup": {
+      "recordViewable": false,
+      "recordAddable": false,
+      "recordEditable": false,
+      "recordDeletable": false,
+      "recordImportable": false,
+      "recordExportable": false,
+      "appEditable": false
+    },
+    "adminGroup": {
+      "recordViewable": true,
+      "recordAddable": true,
+      "recordEditable": true,
+      "recordDeletable": false,
+      "recordImportable": false,
+      "recordExportable": true,
+      "appEditable": true
+    }
+  },
+  "initialRecords": [
+    {
+      "key": { "value": "line_notice" },
+      "name": { "value": "お知らせの LINE 配信" },
+      "value": { "value": "OFF" },
+      "description": {
+        "value": "ON にすると、組合運用ページの「お知らせを出す」に「LINE でも知らせる」が出て、LINE公式アカウントの友だち全員に送れるようになります。OFF のあいだは画面に出ず、送ることもできません。理事会で正式に使うと決まったら ON にします。"
+      }
+    }
+  ],
+  "nextSteps": [
+    "kintone の画面で、サイト設定アプリの API トークンを作り（アプリの設定 → API トークン。レコード閲覧だけ）、「アプリを更新」する",
+    "koho Worker にそのトークンを設定する: npx wrangler secret put KINTONE_SITE_SETTINGS_TOKEN --config wrangler.koho.toml"
+  ],
+  "worker": "koho",
+  "secret": "KINTONE_APP_ID_SITE_SETTINGS"
+}

@@ -98,6 +98,9 @@ JWT_SECRET=your-random-secret
 # KINTONE_MINUTES_WRITE_TOKEN=
 # 「配布資料 自動登録の記録」（152）の API トークン（閲覧だけ。ダッシュボードの自動登録の結果）
 # KINTONE_IMPORT_LOG_TOKEN=
+# サイト設定アプリの ID と API トークン（閲覧だけ。機能の ON・OFF。SITE-SETTINGS.md。なければ LINE 配信は OFF）
+# KINTONE_APP_ID_SITE_SETTINGS=
+# KINTONE_SITE_SETTINGS_TOKEN=
 # LINE のチャネルアクセストークン（手元で試すときは入れない。入れると本物の友だちに届く）
 # LINE_CHANNEL_ACCESS_TOKEN=
 # テスト送信の宛先（運営の LINE のユーザー ID。カンマ区切り）

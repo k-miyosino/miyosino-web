@@ -495,7 +495,8 @@ function readForm(req) {
 
 async function handleKohoAnnouncements(req, res, path) {
   if (path === '/koho/announcements' && req.method === 'GET') {
-    send(res, 200, { notices: [...practiceNotices].reverse() });
+    // LINE の表示も練習できるよう、サイト設定の LINE 配信は ON にしたことにする
+    send(res, 200, { notices: [...practiceNotices].reverse(), lineEnabled: true });
     return true;
   }
   if (req.method !== 'POST') return false;

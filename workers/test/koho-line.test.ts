@@ -27,6 +27,8 @@ silenceConsole();
 
 const WORKER = 'https://miyosino-koho.example.workers.dev';
 const SITE = 'https://k-miyosino.github.io/miyosino-web';
+/** 「サイト設定」アプリの ID（_site-settings.ts） */
+const SETTINGS_APP = '160';
 const TEST_USER = `U${'a'.repeat(32)}`;
 
 /** line_notices だけを扱う、D1 の小さな代わり（_koho-announcements.ts が使う SQL だけに答える） */
@@ -146,6 +148,8 @@ function makeEnv(db: D1Database, overrides: Record<string, unknown> = {}) {
     LINE_CHANNEL_ACCESS_TOKEN: 'line-token',
     LINE_TEST_USER_IDS: TEST_USER,
     LINE_SITE_URL: SITE,
+    KINTONE_APP_ID_SITE_SETTINGS: SETTINGS_APP,
+    KINTONE_SITE_SETTINGS_TOKEN: 'settings-token',
     ...overrides,
   };
 }
@@ -155,13 +159,22 @@ interface FakeOptions {
   followers?: number;
   broadcast?: () => Response;
   kintoneFails?: boolean;
+  /** サイト設定の「お知らせの LINE 配信」。null なら、サイト設定を読めない */
+  lineNotice?: string | null;
 }
+
+const isSettingsRead = (url: URL) =>
+  url.pathname === '/k/v1/records.json' && url.searchParams.get('app') === SETTINGS_APP;
 
 /** kintone と LINE の偽物。送った中身を調べられるよう、呼ばれた通信を返す */
 function fakeServices(options: FakeOptions = {}) {
-  const { remaining = 190, followers = 30, broadcast = () => json({}), kintoneFails = false } = options;
+  const { remaining = 190, followers = 30, broadcast = () => json({}), kintoneFails = false, lineNotice = 'ON' } = options;
   return stubFetch((url) => {
     if (url.hostname === 'example.cybozu.com') {
+      if (isSettingsRead(url)) {
+        if (lineNotice === null) return json({ message: 'error' }, 520);
+        return json({ records: [{ key: { value: 'line_notice' }, value: { value: lineNotice } }] });
+      }
       if (kintoneFails) return json({ message: 'error' }, 520);
       if (url.pathname === '/k/v1/file.json') return json({ fileKey: 'file-key-1' });
       if (url.pathname === '/k/v1/record.json') return json({ id: '101', revision: '1' });
@@ -178,6 +191,8 @@ function fakeServices(options: FakeOptions = {}) {
 }
 
 type Call = { url: URL; init: RequestInit | undefined };
+/** サイト設定を読む通信のほか */
+const otherCalls = (calls: Call[]) => calls.filter((c) => !isSettingsRead(c.url));
 const sentTo = (calls: Call[], path: string) => calls.filter((c) => c.url.pathname === path);
 const headerOf = (init: RequestInit | undefined, name: string) => new Headers(init?.headers).get(name);
 
@@ -358,7 +373,7 @@ describe('POST /koho/announcements', () => {
     const response = await koho.fetch(await postForm({ ...input, notifyLine: 'true' }), makeEnv(db));
     expect(response.status).toBe(409);
     expect(((await response.json()) as { messages: string[] }).messages[0]).toContain('通数');
-    expect(calls.some((c) => c.url.hostname === 'example.cybozu.com')).toBe(false);
+    expect(otherCalls(calls).some((c) => c.url.hostname === 'example.cybozu.com')).toBe(false);
     expect(sentTo(calls, '/v2/bot/message/broadcast')).toHaveLength(0);
     expect(rows).toHaveLength(0);
   });
@@ -466,7 +481,7 @@ describe('確認画面・一覧・テスト送信', () => {
       remaining: null,
       blocked: true,
     });
-    expect(calls).toHaveLength(0);
+    expect(otherCalls(calls)).toHaveLength(0);
   });
 
   it('一覧は新しい順', async () => {
@@ -492,7 +507,7 @@ describe('確認画面・一覧・テスト送信', () => {
     const { db } = fakeNoticesDb();
     const response = await koho.fetch(await postJson('/koho/line/test', input), makeEnv(db, { LINE_TEST_USER_IDS: '' }));
     expect(response.status).toBe(409);
-    expect(calls).toHaveLength(0);
+    expect(otherCalls(calls)).toHaveLength(0);
   });
 });
 
@@ -593,7 +608,7 @@ describe('LINE に載せる画像（段階 2。LINE.md 7 章）', () => {
     const response = await koho.fetch(await postForm({ ...input, notifyLine: 'true' }, [], undefined, 1), makeEnv(db));
     expect(response.status).toBe(409);
     expect(((await response.json()) as { messages: string[] }).messages[0]).toContain('準備中');
-    expect(calls.some((c) => c.url.hostname === 'example.cybozu.com')).toBe(false);
+    expect(otherCalls(calls).some((c) => c.url.hostname === 'example.cybozu.com')).toBe(false);
     expect(rows).toHaveLength(0);
   });
 
@@ -608,7 +623,7 @@ describe('LINE に載せる画像（段階 2。LINE.md 7 章）', () => {
     expect(response.status).toBe(502);
     // KV の 1 日の書き込みの上限を超えたときにも、どうすればよいかが分かる
     expect(((await response.json()) as { messages: string[] }).messages[0]).toContain('1 日に置ける写真の数');
-    expect(calls.some((c) => c.url.hostname === 'example.cybozu.com')).toBe(false);
+    expect(otherCalls(calls).some((c) => c.url.hostname === 'example.cybozu.com')).toBe(false);
     expect(sentTo(calls, '/v2/bot/message/broadcast')).toHaveLength(0);
     expect(rows).toHaveLength(0);
   });
@@ -637,5 +652,55 @@ describe('LINE に載せる画像（段階 2。LINE.md 7 章）', () => {
     expect(body.messages.map((m) => m.type)).toEqual(['text', 'image']);
     expect(body.messages[0].text).toMatch(/^【テスト送信】/);
     expect(sentTo(calls, '/v2/bot/message/broadcast')).toHaveLength(0);
+  });
+});
+
+describe('サイト設定で LINE の機能が ON でないとき（SITE-SETTINGS.md）', () => {
+  const list = async (env: ReturnType<typeof makeEnv>) => {
+    const request = new Request(`${WORKER}/koho/announcements`, { headers: { Authorization: `Bearer ${await token()}` } });
+    return (await (await koho.fetch(request, env)).json()) as { lineEnabled: boolean };
+  };
+
+  it('一覧の lineEnabled は、設定が ON のときだけ true', async () => {
+    const { db } = fakeNoticesDb();
+    for (const [lineNotice, expected] of [['ON', true], ['OFF', false], [null, false]] as const) {
+      fakeServices({ lineNotice });
+      expect((await list(makeEnv(db))).lineEnabled).toBe(expected);
+    }
+    fakeServices();
+    expect((await list(makeEnv(db, { KINTONE_SITE_SETTINGS_TOKEN: '' }))).lineEnabled).toBe(false);
+  });
+
+  it.each(['OFF', null])('設定が %s なら、LINE に送る操作をすべて断り、kintone にも登録しない', async (lineNotice) => {
+    const calls = fakeServices({ lineNotice });
+    const { db, rows } = fakeNoticesDb([{ status: 'failed' }]);
+    const { bucket, objects } = fakeBucket();
+    const env = makeEnv(db, { LINE_IMAGES: bucket });
+    const requests = [
+      await postForm({ ...input, notifyLine: 'true' }, [], undefined, 1),
+      await postJson('/koho/announcements/preview', { ...input, notifyLine: true }),
+      await postJson('/koho/announcements/1/line'),
+      await postJson('/koho/line/test', input),
+    ];
+    for (const request of requests) {
+      const response = await koho.fetch(request, env);
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ error: 'line_disabled' });
+    }
+    expect(otherCalls(calls)).toHaveLength(0);
+    expect(objects.size).toBe(0);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].status).toBe('failed');
+  });
+
+  it('OFF でも、LINE で知らせないお知らせは kintone に出せる', async () => {
+    const calls = fakeServices({ lineNotice: 'OFF' });
+    const { db } = fakeNoticesDb();
+    const preview = await koho.fetch(await postJson('/koho/announcements/preview', { ...input, notifyLine: false }), makeEnv(db));
+    expect(preview.status).toBe(200);
+    const response = await koho.fetch(await postForm({ ...input, notifyLine: 'false' }), makeEnv(db));
+    expect(response.status).toBe(201);
+    expect(sentTo(calls, '/k/v1/record.json')).toHaveLength(1);
+    expect(calls.some((c) => c.url.hostname === 'api.line.me')).toBe(false);
   });
 });

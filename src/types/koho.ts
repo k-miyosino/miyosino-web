@@ -83,6 +83,13 @@ export interface KohoNotice {
   sentBy: string | null;
 }
 
+/** お知らせの一覧（GET /koho/announcements） */
+export interface KohoNotices {
+  notices: KohoNotice[];
+  /** LINE で知らせる機能を使うか（kintone の「サイト設定」。SITE-SETTINGS.md） */
+  lineEnabled: boolean;
+}
+
 export interface KohoAnnouncementInput {
   title: string;
   body: string;

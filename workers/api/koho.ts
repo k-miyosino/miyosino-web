@@ -22,6 +22,7 @@
  * 回覧板・配布資料: KINTONE_CIRCULARS_WRITE_TOKEN（アプリ 54 の閲覧・追加）
  * 会議情報: KINTONE_MINUTES_WRITE_TOKEN（アプリ 48 の閲覧・追加・編集）と、KINTONE_EVENTS_WRITE_TOKEN
  * お知らせ: KINTONE_ANNOUNCEMENTS_WRITE_TOKEN（アプリ 53 の閲覧・追加）、LINE_CHANNEL_ACCESS_TOKEN、LINE_TEST_USER_IDS
+ * サイト設定: KINTONE_APP_ID_SITE_SETTINGS と KINTONE_SITE_SETTINGS_TOKEN（閲覧だけ）。LINE の機能を使うかを読む（SITE-SETTINGS.md）
  */
 
 import { corsHeaders, jsonResponse } from './_cors';
@@ -57,6 +58,7 @@ import { handleEvents } from './_koho-events';
 import { handleCirculars } from './_koho-circulars';
 import { handleMinutes } from './_koho-minutes';
 import { handleImportLog } from './_koho-import-log';
+import { SiteSettingsSource } from './_site-settings';
 import {
   OperationId,
   canOperate,
@@ -90,6 +92,19 @@ interface Env extends KohoCatalogEnv {
   LINE_SITE_URL?: string;
   /** LINE に載せる画像の置き場所（KV miyosino-line-images。段階 2） */
   LINE_IMAGES?: KVNamespace;
+  /** 「サイト設定」アプリの ID（なければ、設定はすべて安全な側（LINE は OFF）になる） */
+  KINTONE_APP_ID_SITE_SETTINGS?: string;
+  /** 「サイト設定」アプリの API トークン（閲覧だけ） */
+  KINTONE_SITE_SETTINGS_TOKEN?: string;
+}
+
+function siteSettingsSource(env: Env): SiteSettingsSource | null {
+  if (!env.KINTONE_APP_ID_SITE_SETTINGS || !env.KINTONE_SITE_SETTINGS_TOKEN) return null;
+  return {
+    kintoneDomain: env.KINTONE_DOMAIN,
+    kintoneToken: env.KINTONE_SITE_SETTINGS_TOKEN,
+    appId: env.KINTONE_APP_ID_SITE_SETTINGS,
+  };
 }
 
 function announcementsConfig(env: Env, request: Request): AnnouncementsConfig | null {
@@ -105,6 +120,7 @@ function announcementsConfig(env: Env, request: Request): AnnouncementsConfig | 
     siteUrl: env.LINE_SITE_URL,
     images: env.LINE_IMAGES,
     workerOrigin: new URL(request.url).origin,
+    siteSettings: siteSettingsSource(env),
   };
 }
 

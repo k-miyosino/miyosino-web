@@ -15,6 +15,7 @@
  *     node scripts/create-kintone-apps.mjs --domain example.cybozu.com --space 20 --clerk-group clerks
  *     node scripts/create-kintone-apps.mjs --domain example.cybozu.com --space 6 --clerk-group clerks --definition parking-section.json
  *     node scripts/create-kintone-apps.mjs --domain example.cybozu.com --space 6 --clerk-group clerks --definition parking-reservation.json --lookup-apps parking=118,property=40
+ *     node scripts/create-kintone-apps.mjs --domain example.cybozu.com --clerk-group clerks --definition site-settings.json   （SITE-SETTINGS.md）
  *     Remove-Item Env:KINTONE_PASSWORD
  *
  * 引数:
@@ -119,6 +120,10 @@ async function createApp(request, definition, args) {
   await request('POST', '/k/v1/preview/app/deploy.json', { apps: [{ app: appId }] });
   await waitForDeploy(request, appId);
   console.log('  運用環境に反映しました');
+  if (definition.initialRecords?.length > 0) {
+    await request('POST', '/k/v1/records.json', { app: appId, records: definition.initialRecords });
+    console.log(`  最初のレコードを ${definition.initialRecords.length} 件入れました`);
+  }
   return appId;
 }
 
@@ -146,8 +151,9 @@ async function main() {
   console.log('\n次に行うこと:');
   for (const step of definition.nextSteps ?? []) console.log(`- ${step}`);
   if (definition.secret) {
+    const worker = definition.worker ?? 'office';
     console.log(
-      `- office Worker に「${definition.name}」アプリの ID を設定する: npx wrangler secret put ${definition.secret} --config wrangler.office.toml   （値: ${appId}）`
+      `- ${worker} Worker に「${definition.name}」アプリの ID を設定する: npx wrangler secret put ${definition.secret} --config wrangler.${worker}.toml   （値: ${appId}）`
     );
   }
 }
