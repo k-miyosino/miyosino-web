@@ -34,7 +34,7 @@ export default function EventsPage() {
           return;
         }
 
-        setError('イベントの取得に失敗しました');
+        setError('予定の取得に失敗しました');
         setUpcomingEvents([]);
         setPastEvents([]);
       } finally {
@@ -53,7 +53,7 @@ export default function EventsPage() {
           <div className="bg-white rounded-lg shadow-md p-6">
             <div className="text-center">
               <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600 mb-4"></div>
-              <p className="text-gray-600">イベントを読み込み中...</p>
+              <p className="text-gray-600">予定を読み込み中...</p>
             </div>
           </div>
         </div>
