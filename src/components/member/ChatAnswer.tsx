@@ -76,7 +76,7 @@ function findPaths(text: string): PathToken[] {
   return tokens;
 }
 
-// ページ名を囲むことのあるかぎ括弧（「イベント情報」（/member/events） のような答えに合わせる）
+// ページ名を囲むことのあるかぎ括弧（「団地の予定」（/member/events） のような答えに合わせる）
 const CLOSING_QUOTES = ['」', '』'];
 
 interface NameMatch {
@@ -106,7 +106,7 @@ interface ChatAnswerProps {
 /**
  * 答えの文章を表示する。パスそのものは画面に出さない。
  * - 「回覧板・配布資料（/member/circulars）」→「回覧板・配布資料」をリンクにして括弧を消す
- *   （「イベント情報」（/member/events） のようにかぎ括弧で囲まれていても、中の名前をリンクにする）
+ *   （「団地の予定」（/member/events） のようにかぎ括弧で囲まれていても、中の名前をリンクにする）
  * - 括弧の直前がページの呼び方でなければ、括弧の位置に「（開く）」のリンクを出す
  * - 括弧のないパスは、その位置にページ名のリンクを出す
  * - 一覧にないパスは消す

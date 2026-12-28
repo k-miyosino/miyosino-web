@@ -212,7 +212,7 @@ export default function EventForm({
         </button>
       </div>
       <p className="text-base text-gray-600">
-        保存すると、すぐに組合員専用ページの「イベント情報」に出ます。
+        保存すると、すぐに組合員専用ページの「予定」に出ます。
       </p>
     </form>
   );

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** イベント情報: はじめにカレンダーを出し、一覧へ切り替えられる */
+/** 団地の予定: はじめにカレンダーを出し、一覧へ切り替えられる */
 
 import {
   cleanup,
@@ -43,9 +43,9 @@ it('はじめにカレンダーを出し、この月のイベントを日付の�
     />
   );
   expect(
-    screen.getByRole('heading', { name: 'イベントカレンダー' })
+    screen.getByRole('heading', { name: '予定のカレンダー' })
   ).toBeTruthy();
-  const month = screen.getByRole('heading', { name: '12月のイベント' });
+  const month = screen.getByRole('heading', { name: '12月の予定' });
   const items = within(month.parentElement!).getAllByRole('listitem');
   // 2 日続くイベントも 1 回だけ。次の月のものは出さない
   expect(items).toHaveLength(2);
@@ -53,5 +53,5 @@ it('はじめにカレンダーを出し、この月のイベントを日付の�
   expect(items[1].textContent).toMatch(/12月29日（火）.*年末夜警/);
 
   fireEvent.click(screen.getByRole('button', { name: '一覧' }));
-  expect(screen.getByRole('heading', { name: 'イベント一覧' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: '予定の一覧' })).toBeTruthy();
 });

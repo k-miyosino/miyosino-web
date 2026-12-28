@@ -283,7 +283,7 @@ function formatEventPeriod(event: Event): { label: string; value: string } {
   }
 }
 
-// 過去のイベントを一度に表示する件数（「さらに表示」で増やす件数も同じ）
+// 過去の予定を一度に表示する件数（「さらに表示」で増やす件数も同じ）
 const PAST_EVENTS_PAGE_SIZE = 10;
 
 export default function EventsContent({
@@ -337,7 +337,7 @@ export default function EventsContent({
   // 選択された主催者（全主催者は空文字列）
   const [selectedOwner, setSelectedOwner] = useState<string>('');
 
-  // 過去のイベントの表示件数制限（どの絞り込みのときに増やしたかといっしょに持つ）
+  // 過去の予定の表示件数制限（どの絞り込みのときに増やしたかといっしょに持つ）
   const [pastEventsLimitState, setPastEventsLimitState] = useState({
     filterKey: '',
     limit: PAST_EVENTS_PAGE_SIZE,
@@ -434,7 +434,7 @@ export default function EventsContent({
     });
   }, [allEvents, selectedYear, selectedMonth, selectedCategory, selectedOwner]);
 
-  // フィルタリングされたイベントを今後のイベントと過去のイベントに分離
+  // フィルタリングされたイベントを今後の予定と過去の予定に分離
   const filteredUpcomingEvents = useMemo(() => {
     const now = new Date();
     return filteredEvents
@@ -466,7 +466,7 @@ export default function EventsContent({
   // 年が変わって、その年にない月が選ばれていたら月を直す
   useMonthForYear(selectedYear, months, selectedMonth, setSelectedMonth);
 
-  // 絞り込みが変わったら、過去のイベントの表示件数を最初の件数に戻す
+  // 絞り込みが変わったら、過去の予定の表示件数を最初の件数に戻す
   // （増やしたときの絞り込みと今の絞り込みが違えば、最初の件数として計算する）
   const filterKey = [
     selectedYear,
@@ -631,7 +631,7 @@ export default function EventsContent({
       <div className="bg-white rounded-lg shadow-md p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <h2 className="text-2xl font-bold text-gray-900">
-            {activeTab === 'list' ? 'イベント一覧' : 'イベントカレンダー'}
+            {activeTab === 'list' ? '予定の一覧' : '予定のカレンダー'}
           </h2>
           {/* タブ切り替え */}
           <div className="flex border border-gray-300 rounded-lg overflow-hidden">
@@ -782,10 +782,10 @@ export default function EventsContent({
             {activeTab === 'list' ? (
               /* 一覧表示 */
               <>
-                {/* 今後のイベント */}
+                {/* 今後の予定 */}
                 <div className="mb-8">
                   <h3 className="text-xl font-bold text-gray-900 mb-4">
-                    今後のイベント
+                    今後の予定
                   </h3>
                   <div className="space-y-4">
                     {filteredUpcomingEvents.length > 0 ? (
@@ -826,16 +826,16 @@ export default function EventsContent({
                       ))
                     ) : (
                       <p className="text-gray-500 text-sm">
-                        今後のイベントはありません
+                        今後の予定はありません
                       </p>
                     )}
                   </div>
                 </div>
 
-                {/* 過去のイベント */}
+                {/* 過去の予定 */}
                 <div>
                   <h3 className="text-xl font-bold text-gray-900 mb-4">
-                    過去のイベント
+                    過去の予定
                   </h3>
                   <div className="space-y-4">
                     {filteredPastEvents.length > 0 ? (
@@ -897,7 +897,7 @@ export default function EventsContent({
                       </>
                     ) : (
                       <p className="text-gray-500 text-sm">
-                        過去のイベントはありません
+                        過去の予定はありません
                       </p>
                     )}
                   </div>
@@ -1206,11 +1206,11 @@ export default function EventsContent({
                 {/* スマホ: カレンダーの下に、この月のイベントを日付の順に並べる */}
                 <section className="sm:hidden mt-6">
                   <h3 className="text-lg font-bold text-gray-900">
-                    {calendarMonth}月のイベント
+                    {calendarMonth}月の予定
                   </h3>
                   {monthEvents.length === 0 && (
                     <p className="mt-2 text-base text-gray-600">
-                      この月のイベントはありません
+                      この月の予定はありません
                     </p>
                   )}
                   <ul className="mt-2 divide-y divide-gray-200">

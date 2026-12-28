@@ -300,7 +300,7 @@ export default function OpsEventsHome() {
   );
 }
 
-/** カテゴリの色（組合員専用ページのイベント情報と同じ決め方） */
+/** カテゴリの色（組合員専用ページの「予定」と同じ決め方） */
 function colorsByCategory(events: KohoEvent[]) {
   const categories = [
     ...new Set(events.map((event) => event.category).filter(Boolean)),

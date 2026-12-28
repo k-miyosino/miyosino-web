@@ -20,8 +20,10 @@ export const MEMBER_MENU: readonly MenuItem[] = [
     icon: MegaphoneIcon,
   },
   {
-    label: 'イベント情報',
-    tabLabel: 'イベント',
+    label: '予定',
+    tabLabel: '予定',
+    // 自分の駐車場の予約などと見分けられるように、見出しには「団地の」を付ける
+    pageTitle: '団地の予定',
     href: '/member/events',
     icon: CalendarDaysIcon,
   },

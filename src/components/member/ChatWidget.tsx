@@ -48,7 +48,7 @@ const ERROR_MESSAGES: Record<ChatErrorCode, string> = {
 const SUGGESTED_QUESTIONS = [
   '回覧板はどこで見られますか？',
   '申請書はどうやって出せばいいですか？',
-  'イベントの予定はどこで確認できますか？',
+  '団地の予定はどこで確認できますか？',
 ];
 
 /** 送る会話を Worker の上限に合わせて切り出す（先頭は利用者の質問にする） */

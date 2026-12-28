@@ -175,15 +175,12 @@ export default function MemberHome() {
 
         <div className="grid gap-4 items-start md:max-xl:grid-cols-[repeat(auto-fit,minmax(18rem,1fr))]">
           <HomeCard
-            title="これからのイベント"
+            title="これからの予定"
             icon={CalendarDaysIcon}
             href="/member/events"
-            linkLabel="一覧"
+            linkLabel="カレンダー"
           >
-            <HomeCardBody
-              state={events}
-              empty="これからのイベントはありません。"
-            >
+            <HomeCardBody state={events} empty="これからの予定はありません。">
               {(items) => (
                 <ul className="divide-y divide-slate-200">
                   {items.map((e) => (
