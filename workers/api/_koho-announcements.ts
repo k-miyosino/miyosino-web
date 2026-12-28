@@ -4,7 +4,7 @@
  * - POST /koho/announcements/preview  入力を確かめ、LINE に届く文面と、届く人数・今月の残りの通数を返す（確認画面）
  * - POST /koho/announcements          添付を kintone に上げ、お知らせ（53）を「公開」で追加する。
  *                                     「LINE でも知らせる」なら、続けて友だち全員に送る
- * - GET  /koho/announcements          広報ページから出したお知らせと、LINE で送ったかどうか
+ * - GET  /koho/announcements          広報ページから出したお知らせと、LINE で送ったかどうか。LINE の機能を使うか（lineEnabled）
  * - POST /koho/announcements/:id/line LINE だけ送る・送り直す（まだ送っていないものだけ）
  * - POST /koho/line/test              運営の LINE（LINE_TEST_USER_IDS）にだけ送る
  * - GET  /line/images/:id.jpg         LINE が画像を読みに来る先（ログインなし。koho.ts が認証の前に呼ぶ）
@@ -12,11 +12,15 @@
  * LINE に載せる画像（段階 2）は、multipart の lineImages（元）と linePreviews（プレビュー）で、同じ順に受け取る。
  * ブラウザで縮めた JPEG だけを受け付け、KV（LINE_IMAGES）に 1 年の期限で置いてから kintone に登録する。
  *
+ * LINE の機能を使うかは、サイト設定（_site-settings.ts）の lineNotice で決まる。OFF なら、画面で隠すだけでなく、
+ * ここでも LINE に送るものをすべて断る（画面が古いままでも送らない）。
+ *
  * kintone の登録が先。LINE だけ失敗したら、記録を残して画面から送り直せるようにする。
  */
 
 import { jsonResponse } from './_cors';
 import { JWTPayload } from './_jwt';
+import { SiteSettingsSource, readSiteSettings } from './_site-settings';
 import {
   ANNOUNCEMENTS_APP_ID,
   IMAGE_PATH,
@@ -57,6 +61,8 @@ export interface AnnouncementsConfig {
   images?: KVNamespace;
   /** この Worker の URL（LINE が画像を読みに来る先。https://…workers.dev） */
   workerOrigin: string;
+  /** サイト設定アプリ（なければ LINE の機能は OFF） */
+  siteSettings: SiteSettingsSource | null;
 }
 
 /** 1 回に受け付ける大きさ（添付 5 つ × 10 MB ＋ LINE の画像 4 枚 ×（10 MB ＋ 1 MB）＋ 文字の項目） */
@@ -67,6 +73,18 @@ const NOTICE_COLUMNS =
 
 function invalid(messages: string[], origin?: string, status = 400): Response {
   return jsonResponse({ error: 'invalid', messages }, status, origin);
+}
+
+async function isLineEnabled(config: AnnouncementsConfig): Promise<boolean> {
+  return (await readSiteSettings(config.siteSettings)).lineNotice === 'ON';
+}
+
+/** LINE の機能が OFF なのに、LINE で知らせようとしたとき。kintone にも LINE にも送る前に返す */
+function lineOff(origin?: string): Response {
+  const messages = [
+    'LINE で知らせる機能は、いま使えません（サイト設定で OFF になっているか、設定を読めませんでした）。まだ何も送っていません',
+  ];
+  return jsonResponse({ error: 'line_disabled', messages }, 409, origin);
 }
 
 /** kintone に断られたとき（中身はログにだけ出す） */
@@ -211,11 +229,15 @@ export async function handlePreview(
 ): Promise<Response> {
   const parsed = parseAnnouncement(await request.json().catch(() => null));
   if (!parsed.ok) return invalid(parsed.errors, origin);
+  const enabled = await isLineEnabled(config);
+  if (parsed.value.notifyLine && !enabled) return lineOff(origin);
   let line = null;
-  try {
-    line = await lineStatus(config.lineToken, new Date());
-  } catch (error) {
-    console.error('[Koho] LINE status failed:', error);
+  if (enabled) {
+    try {
+      line = await lineStatus(config.lineToken, new Date());
+    } catch (error) {
+      console.error('[Koho] LINE status failed:', error);
+    }
   }
   return jsonResponse(
     { lineText: lineText(parsed.value.title, parsed.value.importance, config.siteUrl), line },
@@ -255,6 +277,7 @@ export async function handleCreate(
 
   // LINE で送れないと分かっているなら、kintone に入れる前に止める（入れてから送れないと困るため）
   if (input.notifyLine) {
+    if (!(await isLineEnabled(config))) return lineOff(origin);
     const problem = await quotaProblem(config, now);
     if (problem) return jsonResponse({ error: 'line_unavailable', messages: [problem] }, 409, origin);
   }
@@ -313,10 +336,11 @@ export async function handleCreate(
 }
 
 export async function handleList(config: AnnouncementsConfig, origin?: string): Promise<Response> {
-  const { results } = await config.db
-    .prepare(`SELECT ${NOTICE_COLUMNS} FROM line_notices ORDER BY id DESC LIMIT 30`)
-    .all<NoticeRow>();
-  return jsonResponse({ notices: (results ?? []).map(toNoticeView) }, 200, origin);
+  const [{ results }, lineEnabled] = await Promise.all([
+    config.db.prepare(`SELECT ${NOTICE_COLUMNS} FROM line_notices ORDER BY id DESC LIMIT 30`).all<NoticeRow>(),
+    isLineEnabled(config),
+  ]);
+  return jsonResponse({ notices: (results ?? []).map(toNoticeView), lineEnabled }, 200, origin);
 }
 
 export async function handleSendLine(
@@ -340,6 +364,7 @@ export async function handleSendLine(
       409
     );
   }
+  if (!(await isLineEnabled(config))) return lineOff(origin);
   const problem = await quotaProblem(config, now);
   if (problem) return jsonResponse({ error: 'line_unavailable', messages: [problem] }, 409, origin);
   const notice = await sendNotice(config, row, payload.name, now);
@@ -370,6 +395,7 @@ export async function handleTestSend(
   if (!parsed.ok || imageErrors.length > 0) {
     return invalid([...(parsed.ok ? [] : parsed.errors), ...imageErrors], origin);
   }
+  if (!(await isLineEnabled(config))) return lineOff(origin);
   const to = testUserIds(config.lineTestUserIds);
   if (!config.lineToken || to.length === 0) {
     return jsonResponse({ error: 'line_unavailable', messages: ['テスト送信の宛先が、まだ設定されていません'] }, 409, origin);

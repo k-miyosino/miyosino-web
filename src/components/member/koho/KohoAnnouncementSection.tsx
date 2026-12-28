@@ -15,7 +15,6 @@ import {
   KohoAnnouncementPreview,
   KohoNotice,
 } from '@/types/koho';
-import { LINE_NOTICE_ENABLED } from '@/shared/constants/features';
 import KohoNoticeList from './KohoNoticeList';
 import {
   LineImage,
@@ -184,15 +183,12 @@ const SECONDARY = `${BUTTON} border-2 border-gray-500 bg-white`;
  * 「お知らせを出す」（LINE.md）。
  * kintone のお知らせ（53）に「公開」で登録し（組合員には kintone の通知が届く）、
  * 「LINE でも知らせる」なら LINE公式アカウントの友だちにタイトルとリンクを送る。
- * lineEnabled が false なら、LINE に関わる表示をすべて隠し、kintone に出すだけにする（LINE.md 11 章）
+ * LINE の機能を使うかは kintone の「サイト設定」で決まり、一覧と一緒に Worker から届く（lineEnabled）。
+ * OFF なら、LINE に関わる表示をすべて隠し、kintone に出すだけにする（LINE.md 11 章）
  */
-export default function KohoAnnouncementSection({
-  lineEnabled = LINE_NOTICE_ENABLED,
-}: {
-  /** LINE で知らせる機能を出すか。既定は shared/constants/features.ts のフラグ（テストで切り替える） */
-  lineEnabled?: boolean;
-} = {}) {
+export default function KohoAnnouncementSection() {
   const [notices, setNotices] = useState<KohoNotice[] | null>(null);
+  const [lineEnabled, setLineEnabled] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -213,8 +209,9 @@ export default function KohoAnnouncementSection({
 
   const load = useCallback(() => {
     fetchAnnouncementNotices()
-      .then((n) => {
-        setNotices(n);
+      .then((result) => {
+        setNotices(result.notices);
+        setLineEnabled(result.lineEnabled);
         setLoadError(null);
       })
       .catch((e: unknown) =>
@@ -300,6 +297,8 @@ export default function KohoAnnouncementSection({
           '確かめられませんでした。時間をおいて、もう一度押してください。'
         )
       );
+      // 開いているあいだに LINE の機能が OFF になっていたら、LINE の表示を消す
+      if (input.notifyLine) load();
     } finally {
       setBusy(false);
     }
@@ -341,6 +340,7 @@ export default function KohoAnnouncementSection({
           '送れませんでした。時間をおいて、もう一度押してください。'
         )
       );
+      if (input.notifyLine) load();
     } finally {
       setBusy(false);
     }
@@ -377,7 +377,8 @@ export default function KohoAnnouncementSection({
   };
 
   let notice: ReactNode = null;
-  if (loadError) {
+  // 一度読めたあとの読み直しに失敗しても、書きかけの入力は消さない
+  if (loadError && !notices) {
     notice = (
       <p className="bg-gray-100 rounded-2xl p-6 text-base text-gray-700">
         {loadError}

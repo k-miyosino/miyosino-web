@@ -487,6 +487,18 @@ export const OPS_SECRETS: OpsSecret[] = [
     after: '自動登録のパソコンに入れた、記録を足すためのトークン（レコード追加）とは別のもの。そちらは消さない',
   },
   {
+    id: 'kintone-site-settings-token',
+    category: 'koho',
+    name: 'KINTONE_SITE_SETTINGS_TOKEN',
+    purpose: 'サイト設定アプリ（機能の ON・OFF。SITE-SETTINGS.md）を読む。読めないと、お知らせの LINE 配信は OFF になる',
+    registeredIn: [worker('koho')],
+    issuer: { label: 'kintone のサイト設定アプリの設定 → API トークン（閲覧だけ）' },
+    rotate: [
+      'サイト設定アプリの「アプリの設定 → API トークン」で、漏れたトークンを消して新しく作り（閲覧だけ）、「アプリを更新」する',
+      'wrangler secret put KINTONE_SITE_SETTINGS_TOKEN --config wrangler.koho.toml で設定する',
+    ],
+  },
+  {
     id: 'line-channel-access-token',
     category: 'koho',
     name: 'LINE_CHANNEL_ACCESS_TOKEN',
@@ -790,6 +802,13 @@ export const OPS_SETTINGS: OpsSetting[] = [
     name: 'LINE_TEST_USER_IDS',
     purpose:
       '広報ページの「テスト送信」の宛先。運営の LINE のユーザー ID（LINE Developers のチャネル基本設定の「あなたのユーザーID」）をカンマ区切りで',
+    registeredIn: [worker('koho')],
+  },
+  {
+    id: 'kintone-app-id-site-settings',
+    name: 'KINTONE_APP_ID_SITE_SETTINGS',
+    purpose:
+      'サイト設定アプリ（機能の ON・OFF。SITE-SETTINGS.md。KINTONE_SITE_SETTINGS_TOKEN と一緒に設定する。どちらかがないと、お知らせの LINE 配信は OFF になる）',
     registeredIn: [worker('koho')],
   },
   {

@@ -12,6 +12,7 @@ import {
   KohoMeetingInput,
   KohoMinutes,
   KohoNotice,
+  KohoNotices,
   KohoRequests,
 } from '@/types/koho';
 import { getToken } from '@/shared/utils/auth';
@@ -188,12 +189,17 @@ export async function createAnnouncement(
   return (await response.json()) as { recordId: string; notice: KohoNotice };
 }
 
-export async function fetchAnnouncementNotices(): Promise<KohoNotice[]> {
+export async function fetchAnnouncementNotices(): Promise<KohoNotices> {
   const response = await requestKoho('/koho/announcements');
   if (!response.ok) {
     throw new Error(`読み込みに失敗しました（${response.status}）`);
   }
-  return ((await response.json()) as { notices: KohoNotice[] }).notices;
+  const data = (await response.json()) as {
+    notices: KohoNotice[];
+    lineEnabled?: boolean;
+  };
+  // 前の Worker は lineEnabled を返さない。はっきり true のときだけ LINE の表示を出す
+  return { notices: data.notices, lineEnabled: data.lineEnabled === true };
 }
 
 /** LINE だけ送る・送り直す */

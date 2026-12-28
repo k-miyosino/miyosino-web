@@ -26,6 +26,8 @@ account_id = "e6544c934cee9bfb0cdfc5b155ce8aeb"
 # wrangler secret put KINTONE_ANNOUNCEMENTS_WRITE_TOKEN --config wrangler.koho.toml （お知らせアプリ 53 の API トークン。閲覧・追加だけ）
 # wrangler secret put LINE_CHANNEL_ACCESS_TOKEN --config wrangler.koho.toml         （LINE のチャネルアクセストークン。アカウントを替えるときは、これを入れ替える）
 # wrangler secret put LINE_TEST_USER_IDS --config wrangler.koho.toml                （テスト送信の宛先。運営の LINE のユーザー ID。カンマ区切り）
+# wrangler secret put KINTONE_APP_ID_SITE_SETTINGS --config wrangler.koho.toml      （サイト設定アプリの ID。LINE の機能を使うかを読む。SITE-SETTINGS.md。なければ LINE は OFF）
+# wrangler secret put KINTONE_SITE_SETTINGS_TOKEN --config wrangler.koho.toml       （サイト設定アプリの API トークン。閲覧だけ）
 # LINE に載せる画像の置き場所（段階 2。LINE.md 7 章）は KV。次のコマンドで作り、表示された id を下に書いた（2026-12）
 #   npx wrangler kv namespace create miyosino-line-images
 #   画像は置くときに 1 年の期限を付けるので、消す設定は要らない
