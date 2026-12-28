@@ -290,8 +290,8 @@ export default function EventsContent({
   upcomingEvents = [],
   pastEvents = [],
 }: EventsContentProps) {
-  // タブの状態（'list' | 'calendar'）
-  const [activeTab, setActiveTab] = useState<'list' | 'calendar'>('list');
+  // タブの状態。はじめはカレンダーを出す
+  const [activeTab, setActiveTab] = useState<'list' | 'calendar'>('calendar');
 
   // モーダルの状態
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
@@ -551,6 +551,23 @@ export default function EventsContent({
     return days;
   }, [calendarYear, calendarMonth, eventsByDate]);
 
+  // スマホの一覧用: 表示中の月のイベントと、その月で最初に出る日（何日も続くイベントは 1 回だけ）
+  const monthEvents = useMemo(() => {
+    const seen = new Set<string>();
+    return calendarDays
+      .filter((day) => day.isCurrentMonth)
+      .flatMap((day) => day.events.map((event) => ({ event, date: day.date })))
+      .filter(({ event }) => {
+        if (seen.has(event.id)) return false;
+        seen.add(event.id);
+        return true;
+      })
+      .sort(
+        (a, b) =>
+          Date.parse(a.event.startDateTime) - Date.parse(b.event.startDateTime)
+      );
+  }, [calendarDays]);
+
   // カレンダーの前月・次月に移動
   const goToPreviousMonth = () => {
     if (calendarMonth === 1) {
@@ -612,31 +629,31 @@ export default function EventsContent({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
       <div className="bg-white rounded-lg shadow-md p-6">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <h2 className="text-2xl font-bold text-gray-900">
             {activeTab === 'list' ? 'イベント一覧' : 'イベントカレンダー'}
           </h2>
           {/* タブ切り替え */}
           <div className="flex border border-gray-300 rounded-lg overflow-hidden">
             <button
-              onClick={() => setActiveTab('list')}
-              className={`px-4 py-2 text-sm font-medium transition-colors ${
-                activeTab === 'list'
-                  ? 'bg-purple-600 text-white'
-                  : 'bg-white text-gray-700 hover:bg-gray-50'
-              }`}
-            >
-              一覧
-            </button>
-            <button
               onClick={() => setActiveTab('calendar')}
-              className={`px-4 py-2 text-sm font-medium transition-colors ${
+              className={`px-4 min-h-11 text-base font-medium whitespace-nowrap transition-colors ${
                 activeTab === 'calendar'
                   ? 'bg-purple-600 text-white'
                   : 'bg-white text-gray-700 hover:bg-gray-50'
               }`}
             >
               カレンダー
+            </button>
+            <button
+              onClick={() => setActiveTab('list')}
+              className={`px-4 min-h-11 text-base font-medium whitespace-nowrap transition-colors ${
+                activeTab === 'list'
+                  ? 'bg-purple-600 text-white'
+                  : 'bg-white text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              一覧
             </button>
           </div>
         </div>
@@ -898,7 +915,7 @@ export default function EventsContent({
                           htmlFor="category-filter-calendar"
                           className="text-sm font-semibold text-gray-700 mb-2 block"
                         >
-                          カテゴリで絞り込み
+                          カテゴリ
                         </label>
                         <select
                           id="category-filter-calendar"
@@ -923,7 +940,7 @@ export default function EventsContent({
                           htmlFor="owner-filter-calendar"
                           className="text-sm font-semibold text-gray-700 mb-2 block"
                         >
-                          主催者で絞り込み
+                          主催者
                         </label>
                         <select
                           id="owner-filter-calendar"
@@ -1099,7 +1116,7 @@ export default function EventsContent({
                       return (
                         <div
                           key={index}
-                          className={`min-h-[100px] border-r border-b border-gray-200 p-2 ${
+                          className={`min-h-16 sm:min-h-[100px] border-r border-b border-gray-200 p-2 ${
                             day.isCurrentMonth
                               ? 'bg-white'
                               : 'bg-gray-50 text-gray-400'
@@ -1126,7 +1143,7 @@ export default function EventsContent({
                                 event.category,
                                 categoryColorMap
                               );
-                              let className = `w-full text-left text-xs px-1 py-0.5 rounded truncate transition-colors cursor-pointer ${color.bg} ${color.text} ${color.hover}`;
+                              let className = `block w-full h-2.5 sm:h-auto ring-1 ring-inset ring-current sm:ring-0 text-left text-xs px-1 sm:py-0.5 rounded truncate transition-colors cursor-pointer ${color.bg} ${color.text} ${color.hover}`;
                               let displayText = '';
 
                               // 位置に応じてスタイルとテキストを変更
@@ -1165,8 +1182,12 @@ export default function EventsContent({
                                   onClick={() => handleEventClick(event)}
                                   className={className}
                                   title={event.title}
+                                  aria-label={displayText}
                                 >
-                                  {displayText}
+                                  {/* スマホでは文字が入らないので色だけを出し、名前は下の一覧に出す */}
+                                  <span className="hidden sm:inline">
+                                    {displayText}
+                                  </span>
                                 </button>
                               );
                             })}
@@ -1181,6 +1202,49 @@ export default function EventsContent({
                     })}
                   </div>
                 </div>
+
+                {/* スマホ: カレンダーの下に、この月のイベントを日付の順に並べる */}
+                <section className="sm:hidden mt-6">
+                  <h3 className="text-lg font-bold text-gray-900">
+                    {calendarMonth}月のイベント
+                  </h3>
+                  {monthEvents.length === 0 && (
+                    <p className="mt-2 text-base text-gray-600">
+                      この月のイベントはありません
+                    </p>
+                  )}
+                  <ul className="mt-2 divide-y divide-gray-200">
+                    {monthEvents.map(({ event, date }) => {
+                      const color = getCategoryColor(
+                        event.category,
+                        categoryColorMap
+                      );
+                      return (
+                        <li key={event.id}>
+                          <button
+                            onClick={() => handleEventClick(event)}
+                            className="flex w-full items-stretch gap-3 py-3 text-left"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`w-2 shrink-0 rounded ${color.bg} border ${color.borderStrong}`}
+                            />
+                            <span className="min-w-0">
+                              <span className="block text-base text-gray-600">
+                                {date.getMonth() + 1}月{date.getDate()}日（
+                                {'日月火水木金土'[date.getDay()]}）
+                                {formatTime(event.startDateTime)}
+                              </span>
+                              <span className="block text-lg font-bold text-gray-900 wrap-anywhere">
+                                {event.title}
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
               </div>
             )}
           </div>
