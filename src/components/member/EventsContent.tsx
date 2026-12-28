@@ -147,6 +147,12 @@ function formatEventDateTime(event: Event): string {
   return `${startDateStr} ${startTime} ～ ${endDateStr} ${endTime}`;
 }
 
+// 予定の種類がひと目で分かるカテゴリの名前。「その他」は種類が伝わらないので出さず、代わりにタイトルを見せる
+function shownCategory(event: Event): string {
+  const category = event.category?.trim() ?? '';
+  return category === 'その他' ? '' : category;
+}
+
 // イベントの位置（開始日・中間日・終了日）を判定する関数
 function getEventPosition(
   event: Event,
@@ -1118,7 +1124,7 @@ export default function EventsContent({
                       return (
                         <div
                           key={index}
-                          className={`min-h-16 sm:min-h-20 xl:min-h-28 border-r border-b border-gray-200 p-1 sm:p-1.5 ${
+                          className={`min-h-16 sm:min-h-20 xl:min-h-28 border-r border-b border-gray-200 p-0.5 sm:p-1.5 ${
                             day.isCurrentMonth
                               ? 'bg-white'
                               : 'bg-gray-50 text-gray-400'
@@ -1127,7 +1133,7 @@ export default function EventsContent({
                           }`}
                         >
                           <div
-                            className={`text-base sm:text-lg font-bold h-8 mb-1 flex items-center ${
+                            className={`text-base sm:text-lg font-bold h-8 mb-1 px-1 sm:px-0 flex items-center ${
                               isToday
                                 ? 'bg-purple-600 text-white rounded-full w-8 justify-center'
                                 : ''
@@ -1145,20 +1151,21 @@ export default function EventsContent({
                                 event.category,
                                 categoryColorMap
                               );
-                              let className = `block w-full h-2.5 sm:h-3.5 xl:h-auto ring-1 ring-inset ring-current xl:ring-0 text-left xl:px-1.5 xl:py-1 rounded transition-colors cursor-pointer ${color.bg} ${color.text} ${color.hover}`;
+                              let className = `block w-full text-left px-px py-0.5 sm:px-1.5 sm:py-1 rounded transition-colors cursor-pointer ${color.bg} ${color.text} ${color.hover}`;
+                              const category = shownCategory(event);
                               // 始まりの日には始まる時刻、終わりの日には終わる時刻を添える
                               let time = '';
                               if (position === 'start') {
-                                className += ` border-l-4 ${color.borderStrong}`;
+                                className += ` sm:border-l-4 ${color.borderStrong}`;
                                 time = formatTime(event.startDateTime);
                               } else if (position === 'end') {
-                                className += ` border-r-4 ${color.borderStrong}`;
+                                className += ` sm:border-r-4 ${color.borderStrong}`;
                                 const endTime = event.endDateTime
                                   ? formatTime(event.endDateTime)
                                   : '';
                                 time = endTime && `${endTime} まで`;
                               } else if (position === 'middle') {
-                                className += ` border-l-2 ${color.borderSoft} opacity-90`;
+                                className += ` sm:border-l-2 ${color.borderSoft} opacity-90`;
                               } else {
                                 // single
                                 time = formatTime(event.startDateTime);
@@ -1170,17 +1177,24 @@ export default function EventsContent({
                                   onClick={() => handleEventClick(event)}
                                   className={className}
                                   title={event.title}
-                                  aria-label={
-                                    time
-                                      ? `${time} ${event.title}`
-                                      : event.title
-                                  }
+                                  aria-label={[time, category, event.title]
+                                    .filter(Boolean)
+                                    .join(' ')}
                                 >
-                                  {/* 升目が狭い画面では色だけを出し、名前は下の一覧に出す */}
+                                  {/* 升目が狭い画面: カテゴリだけ（「その他」はタイトル）。日時とタイトルは下の一覧に出す */}
+                                  <span className="block xl:hidden text-center sm:text-left text-xs sm:text-base font-bold leading-snug line-clamp-3 wrap-anywhere">
+                                    {category || event.title}
+                                  </span>
+                                  {/* 広い画面: 時刻・カテゴリ・タイトル */}
                                   <span className="hidden xl:block text-base leading-snug">
-                                    {time && (
-                                      <span className="block font-bold">
-                                        {time}
+                                    {(time || category) && (
+                                      <span className="flex flex-wrap gap-x-2 font-bold">
+                                        {time && <span>{time}</span>}
+                                        {category && (
+                                          <span className="wrap-anywhere">
+                                            {category}
+                                          </span>
+                                        )}
                                       </span>
                                     )}
                                     <span className="line-clamp-5 wrap-anywhere">
@@ -1202,7 +1216,7 @@ export default function EventsContent({
                   </div>
                 </div>
 
-                {/* 升目に名前が入らない画面: カレンダーの下に、この月の予定を日付の順に並べる */}
+                {/* 升目が狭い画面: カレンダーの下に、この月の予定を日付の順に並べる */}
                 <section className="xl:hidden mt-6">
                   <h3 className="text-lg font-bold text-gray-900">
                     {calendarMonth}月の予定
@@ -1233,6 +1247,13 @@ export default function EventsContent({
                                 {date.getMonth() + 1}月{date.getDate()}日（
                                 {'日月火水木金土'[date.getDay()]}）
                                 {formatTime(event.startDateTime)}
+                                {shownCategory(event) && (
+                                  <span
+                                    className={`ml-2 inline-block rounded px-2 font-bold ${color.bg} ${color.text}`}
+                                  >
+                                    {shownCategory(event)}
+                                  </span>
+                                )}
                               </span>
                               <span className="block text-lg font-bold text-gray-900 wrap-anywhere">
                                 {event.title}
