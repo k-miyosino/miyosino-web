@@ -535,8 +535,10 @@ export default function EventsContent({
     }> = [];
 
     const currentDate = new Date(startDate);
-    for (let i = 0; i < 42; i++) {
-      // 6週間分
+    // この月の日がある週だけを出す（4〜6 週）
+    const daysInMonth = new Date(calendarYear, calendarMonth, 0).getDate();
+    const cellCount = Math.ceil((firstDay.getDay() + daysInMonth) / 7) * 7;
+    for (let i = 0; i < cellCount; i++) {
       const dateKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`;
       days.push({
         date: new Date(currentDate),
@@ -551,7 +553,7 @@ export default function EventsContent({
     return days;
   }, [calendarYear, calendarMonth, eventsByDate]);
 
-  // スマホの一覧用: 表示中の月のイベントと、その月で最初に出る日（何日も続くイベントは 1 回だけ）
+  // カレンダーの下の一覧用: 表示中の月のイベントと、その月で最初に出る日（何日も続くイベントは 1 回だけ）
   const monthEvents = useMemo(() => {
     const seen = new Set<string>();
     return calendarDays
@@ -913,7 +915,7 @@ export default function EventsContent({
                       <div>
                         <label
                           htmlFor="category-filter-calendar"
-                          className="text-sm font-semibold text-gray-700 mb-2 block"
+                          className="text-base font-semibold text-gray-700 mb-2 block"
                         >
                           カテゴリ
                         </label>
@@ -921,7 +923,7 @@ export default function EventsContent({
                           id="category-filter-calendar"
                           value={selectedCategory}
                           onChange={(e) => setSelectedCategory(e.target.value)}
-                          className="w-full max-w-xs border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                          className="w-full max-w-xs border border-gray-300 rounded-lg px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                         >
                           <option value="">すべて</option>
                           {categories.map((category) => (
@@ -938,7 +940,7 @@ export default function EventsContent({
                       <div>
                         <label
                           htmlFor="owner-filter-calendar"
-                          className="text-sm font-semibold text-gray-700 mb-2 block"
+                          className="text-base font-semibold text-gray-700 mb-2 block"
                         >
                           主催者
                         </label>
@@ -946,7 +948,7 @@ export default function EventsContent({
                           id="owner-filter-calendar"
                           value={selectedOwner}
                           onChange={(e) => setSelectedOwner(e.target.value)}
-                          className="w-full max-w-xs border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                          className="w-full max-w-xs border border-gray-300 rounded-lg px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                         >
                           <option value="">すべて</option>
                           {owners.map((owner) => (
@@ -1026,7 +1028,7 @@ export default function EventsContent({
                       <div className="space-y-4">
                         {/* 年の選択 */}
                         <div>
-                          <label className="text-sm font-semibold text-gray-700 mb-2 block">
+                          <label className="text-base font-semibold text-gray-700 mb-2 block">
                             年
                           </label>
                           <div className="flex items-center gap-2">
@@ -1042,7 +1044,7 @@ export default function EventsContent({
                               onChange={(e) =>
                                 setCalendarYear(parseInt(e.target.value))
                               }
-                              className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                              className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                             >
                               {calendarYears.map((year) => (
                                 <option key={year} value={year}>
@@ -1062,7 +1064,7 @@ export default function EventsContent({
 
                         {/* 月の選択（12か月すべて表示） */}
                         <div>
-                          <label className="text-sm font-semibold text-gray-700 mb-2 block">
+                          <label className="text-base font-semibold text-gray-700 mb-2 block">
                             月
                           </label>
                           <div className="grid grid-cols-4 gap-2">
@@ -1096,7 +1098,7 @@ export default function EventsContent({
                     {['日', '月', '火', '水', '木', '金', '土'].map((day) => (
                       <div
                         key={day}
-                        className="p-2 text-center text-sm font-semibold text-gray-700"
+                        className="py-2 text-center text-base xl:text-lg font-bold text-gray-700"
                       >
                         {day}
                       </div>
@@ -1116,7 +1118,7 @@ export default function EventsContent({
                       return (
                         <div
                           key={index}
-                          className={`min-h-16 sm:min-h-[100px] border-r border-b border-gray-200 p-2 ${
+                          className={`min-h-16 sm:min-h-20 xl:min-h-28 border-r border-b border-gray-200 p-1 sm:p-1.5 ${
                             day.isCurrentMonth
                               ? 'bg-white'
                               : 'bg-gray-50 text-gray-400'
@@ -1125,9 +1127,9 @@ export default function EventsContent({
                           }`}
                         >
                           <div
-                            className={`text-sm font-medium h-7 flex items-center ${
+                            className={`text-base sm:text-lg font-bold h-8 mb-1 flex items-center ${
                               isToday
-                                ? 'bg-purple-600 text-white rounded-full w-7 justify-center'
+                                ? 'bg-purple-600 text-white rounded-full w-8 justify-center'
                                 : ''
                             }`}
                           >
@@ -1143,37 +1145,23 @@ export default function EventsContent({
                                 event.category,
                                 categoryColorMap
                               );
-                              let className = `block w-full h-2.5 sm:h-auto ring-1 ring-inset ring-current sm:ring-0 text-left text-xs px-1 sm:py-0.5 rounded truncate transition-colors cursor-pointer ${color.bg} ${color.text} ${color.hover}`;
-                              let displayText = '';
-
-                              // 位置に応じてスタイルとテキストを変更
+                              let className = `block w-full h-2.5 sm:h-3.5 xl:h-auto ring-1 ring-inset ring-current xl:ring-0 text-left xl:px-1.5 xl:py-1 rounded transition-colors cursor-pointer ${color.bg} ${color.text} ${color.hover}`;
+                              // 始まりの日には始まる時刻、終わりの日には終わる時刻を添える
+                              let time = '';
                               if (position === 'start') {
                                 className += ` border-l-4 ${color.borderStrong}`;
-                                const startTime = formatTime(
-                                  event.startDateTime
-                                );
-                                displayText = startTime
-                                  ? `${startTime} ${event.title}`
-                                  : event.title;
+                                time = formatTime(event.startDateTime);
                               } else if (position === 'end') {
                                 className += ` border-r-4 ${color.borderStrong}`;
                                 const endTime = event.endDateTime
                                   ? formatTime(event.endDateTime)
                                   : '';
-                                displayText = endTime
-                                  ? `${event.title} ${endTime}`
-                                  : event.title;
+                                time = endTime && `${endTime} まで`;
                               } else if (position === 'middle') {
                                 className += ` border-l-2 ${color.borderSoft} opacity-90`;
-                                displayText = event.title;
                               } else {
                                 // single
-                                const startTime = formatTime(
-                                  event.startDateTime
-                                );
-                                displayText = startTime
-                                  ? `${startTime} ${event.title}`
-                                  : event.title;
+                                time = formatTime(event.startDateTime);
                               }
 
                               return (
@@ -1182,17 +1170,28 @@ export default function EventsContent({
                                   onClick={() => handleEventClick(event)}
                                   className={className}
                                   title={event.title}
-                                  aria-label={displayText}
+                                  aria-label={
+                                    time
+                                      ? `${time} ${event.title}`
+                                      : event.title
+                                  }
                                 >
-                                  {/* スマホでは文字が入らないので色だけを出し、名前は下の一覧に出す */}
-                                  <span className="hidden sm:inline">
-                                    {displayText}
+                                  {/* 升目が狭い画面では色だけを出し、名前は下の一覧に出す */}
+                                  <span className="hidden xl:block text-base leading-snug">
+                                    {time && (
+                                      <span className="block font-bold">
+                                        {time}
+                                      </span>
+                                    )}
+                                    <span className="line-clamp-5 wrap-anywhere">
+                                      {event.title}
+                                    </span>
                                   </span>
                                 </button>
                               );
                             })}
                             {day.events.length > 3 && (
-                              <div className="text-xs text-gray-500">
+                              <div className="text-sm xl:text-base text-gray-600">
                                 +{day.events.length - 3}件
                               </div>
                             )}
@@ -1203,8 +1202,8 @@ export default function EventsContent({
                   </div>
                 </div>
 
-                {/* スマホ: カレンダーの下に、この月のイベントを日付の順に並べる */}
-                <section className="sm:hidden mt-6">
+                {/* 升目に名前が入らない画面: カレンダーの下に、この月の予定を日付の順に並べる */}
+                <section className="xl:hidden mt-6">
                   <h3 className="text-lg font-bold text-gray-900">
                     {calendarMonth}月の予定
                   </h3>

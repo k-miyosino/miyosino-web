@@ -52,6 +52,16 @@ it('はじめにカレンダーを出し、この月のイベントを日付の�
   expect(items[0].textContent).toMatch(/12月13日（日）.*もちつき大会/);
   expect(items[1].textContent).toMatch(/12月29日（火）.*年末夜警/);
 
+  // 升目では、時刻とタイトルを省かずに出す
+  const cell = screen.getByRole('button', { name: '09:00 もちつき大会' });
+  expect(cell.textContent).toBe('09:00もちつき大会');
+  expect(
+    screen.getByRole('button', { name: '21:00 まで 年末夜警' })
+  ).toBeTruthy();
+  // 12 月は 5 週。次の月だけの週（1月3日〜9日）は出さない
+  expect(screen.getAllByText('2')).toHaveLength(2);
+  expect(screen.getAllByText('9')).toHaveLength(1);
+
   fireEvent.click(screen.getByRole('button', { name: '一覧' }));
   expect(screen.getByRole('heading', { name: '予定の一覧' })).toBeTruthy();
 });
